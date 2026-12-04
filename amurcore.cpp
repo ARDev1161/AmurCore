@@ -105,7 +105,7 @@ void AmurCore::initialize()
             } else {
                 pipeline = sensors->video_stream().pipeline();
             }
-            if (!pipeline.empty() && pipeline != videoStreamPipeline) {
+            if (pipeline != videoStreamPipeline) {
                 videoStreamPipeline = pipeline;
                 startCap();
             }
@@ -263,16 +263,18 @@ void AmurCore::startTimer()
 void AmurCore::startCap()
 {
     capture.release();
-
+    if (captureState) {
+        captureState->stop.store(true);
+        captureState.reset();
+    }
     if (videoStreamPipeline.empty()) {
+        outputMat.release();
+        ui->OutLabel->clear();
         return;
     }
 
     const std::string pipeline = videoStreamPipeline;
     auto state = std::make_shared<CaptureState>();
-    if (captureState) {
-        captureState->stop.store(true);
-    }
     captureState = state;
 
     std::thread([state, pipeline]() {
@@ -517,7 +519,8 @@ void AmurCore::updateVideoSources()
     }
 
     if (status.sources_size() == 0) {
-        return;
+        // No cached request may suppress a new request for the next session.
+        lastVideoSourceName.clear();
     }
 
     QStringList signature_parts;

@@ -38,6 +38,8 @@ void run(const std::string &directory) {
     auto measured = std::make_shared<Robot::Sensors>();
     auto agent_sensors = std::make_shared<Robot::Sensors>();
     auto agent_controls = std::make_shared<Robot::Controls>();
+    const std::string advertised_pipeline = "videotestsrc ! fakesink";
+    agent_sensors->mutable_video_stream()->set_pipeline(advertised_pipeline);
     auto *info = agent_sensors->mutable_robot_info();
     info->set_robot_id("robot-001");
     info->set_api_major(2);
@@ -52,11 +54,14 @@ void run(const std::string &directory) {
     grpcServer svc;
     svc.setProtosPointers(controls, measured, std::make_shared<map_service::GetMapResponse>());
     std::atomic<unsigned> ticks{0}, accepted{0};
-    std::atomic<bool> stopped{false}, invalid{false};
+    std::atomic<bool> stopped{false}, invalid{false}, video_seen{false};
     // Feed a release, then a held deadman. This is the existing server
     // boundary, not a substitute for a physical joystick/Qt test.
     svc.setSensorsUpdatedCallback([&] {
         std::lock_guard<std::mutex> lock(svc.getMutex());
+        if (measured->has_video_stream() &&
+            measured->video_stream().pipeline() == advertised_pipeline)
+            video_seen = true;
         const bool pressed = ++ticks > 1 && accepted.load() == 0;
         auto &intent = svc.getTeleopIntent();
         intent.sample_time = TeleopIntent::Clock::now();
@@ -121,6 +126,11 @@ void run(const std::string &directory) {
     require(accepted.load() >= 1 && accepted.load() <= 2,
             "Expected bounded mTLS-authorized SI commands");
     require(stopped_by_release, "Deadman release did not revoke and latch a stop");
+    require(video_seen.load(), "Robot GStreamer descriptor did not arrive on the authenticated stream");
+    {
+        std::lock_guard<std::mutex> lock(svc.getMutex());
+        require(!measured->has_video_stream(), "Disconnected v2 session retained the robot video pipeline");
+    }
 }
 } // namespace
 

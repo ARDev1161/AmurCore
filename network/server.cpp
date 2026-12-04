@@ -116,6 +116,8 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
             sensors->clear_velocity_lease();
             sensors->clear_base_state();
             sensors->clear_robot_info();
+            sensors->clear_video_stream();
+            controls->clear_video_config();
         }
     }
     // Clear only this stream's state, on every return path including cancellation.
@@ -129,6 +131,8 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
                 sensors->clear_velocity_lease();
                 sensors->clear_base_state();
                 sensors->clear_robot_info();
+                sensors->clear_video_stream();
+                controls->clear_video_config();
             }
         }
         notifySensorsUpdated();
