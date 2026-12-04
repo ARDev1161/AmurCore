@@ -51,8 +51,19 @@ void run(const std::string &directory) {
     x->set_min_velocity(-0.2);
     x->set_max_velocity(0.2);
 
+    auto operator_map = std::make_shared<map_service::GetMapResponse>();
+    auto agent_map = std::make_shared<map_service::GetMapResponse>();
+    agent_map->set_map_seq(1);
+    agent_map->mutable_map()->set_width(2);
+    agent_map->mutable_map()->set_height(1);
+    agent_map->mutable_map()->set_resolution(0.05f);
+    agent_map->mutable_map()->set_data(std::string("\0\x64", 2));
+    agent_map->mutable_robotpose()->set_position_x(1.5f);
+    agent_map->set_zone_seq(1);
+    agent_map->mutable_zone_map()->add_zones()->set_name("aisle");
+
     grpcServer svc;
-    svc.setProtosPointers(controls, measured, std::make_shared<map_service::GetMapResponse>());
+    svc.setProtosPointers(controls, measured, operator_map);
     std::atomic<unsigned> ticks{0}, accepted{0};
     std::atomic<bool> stopped{false}, invalid{false}, video_seen{false};
     // Feed a release, then a held deadman. This is the existing server
@@ -88,8 +99,7 @@ void run(const std::string &directory) {
     auto channel = grpc::CreateChannel("localhost:" + std::to_string(port), grpc::SslCredentials(client_tls));
     require(channel->WaitForConnected(std::chrono::system_clock::now() + 3s), "mTLS handshake failed");
     v2::VelocityGate gate;
-    grpcClient agent(channel, agent_controls, agent_sensors,
-                     std::make_shared<map_service::GetMapResponse>(), false);
+    grpcClient agent(channel, agent_controls, agent_sensors, agent_map, false);
     agent.setVelocityCallbacks(
         [&](const std::string &session, const std::string &lease, std::chrono::milliseconds duration) {
             return gate.grant(session, lease, v2::VelocityGate::Clock::now(), duration);
@@ -117,8 +127,54 @@ void run(const std::string &directory) {
     while (!stopped.load() && !invalid.load() && std::chrono::steady_clock::now() < deadline)
         std::this_thread::sleep_for(1ms);
     const bool stopped_by_release = stopped.load();
+    // Match production: the same configured mTLS channel carries data, map,
+    // pose and zones. Backing protobufs are not shared between the peers.
+    std::thread map_transport([&] { agent.MapStream(); });
+    std::thread pose_transport([&] { agent.PoseStream(); });
+    std::thread zone_transport([&] { agent.ZoneStream(); });
+    const auto wait_map = [&](auto matches) {
+        const auto end = std::chrono::steady_clock::now() + 2s;
+        while (std::chrono::steady_clock::now() < end) {
+            {
+                std::lock_guard<std::mutex> lock(svc.getMapMutex());
+                if (matches(*operator_map)) return true;
+            }
+            std::this_thread::sleep_for(5ms);
+        }
+        return false;
+    };
+    const bool initial_map = wait_map([](const auto &m) {
+        return m.map_seq() == 1 && m.map().width() == 2 &&
+            m.map().data() == std::string("\0\x64", 2) &&
+            m.has_robotpose() && m.robotpose().position_x() == 1.5f &&
+            m.zone_seq() == 1 && m.zone_map().zones_size() == 1 &&
+            m.zone_map().zones(0).name() == "aisle";
+    });
+    {
+        std::lock_guard<std::mutex> lock(*agent.getMapMutex());
+        agent_map->mutable_robotpose()->set_position_x(2.5f);
+        agent_map->set_zone_seq(2);
+        agent_map->mutable_zone_map()->clear_zones();
+    }
+    const bool pose_and_zone_update = wait_map([](const auto &m) {
+        return m.map_seq() == 1 && m.map().data() == std::string("\0\x64", 2) &&
+            m.robotpose().position_x() == 2.5f && m.zone_seq() == 2 &&
+            m.has_zone_map() && m.zone_map().zones_size() == 0;
+    });
+    {
+        std::lock_guard<std::mutex> lock(*agent.getMapMutex());
+        agent_map->set_map_seq(2);
+        agent_map->mutable_map()->set_data(std::string("\x64\0", 2));
+    }
+    const bool map_update = wait_map([](const auto &m) {
+        return m.map_seq() == 2 && m.map().data() == std::string("\x64\0", 2) &&
+            m.robotpose().position_x() == 2.5f && m.zone_seq() == 2;
+    });
     agent.stopStream();
     transport.join();
+    map_transport.join();
+    pose_transport.join();
+    zone_transport.join();
     server->Shutdown();
     require(!invalid.load(), "Lease delivered an invalid SI command");
     // The server may have already copied one response when the simulated
@@ -126,6 +182,9 @@ void run(const std::string &directory) {
     require(accepted.load() >= 1 && accepted.load() <= 2,
             "Expected bounded mTLS-authorized SI commands");
     require(stopped_by_release, "Deadman release did not revoke and latch a stop");
+    require(initial_map, "mTLS map, live pose or initial zones not received");
+    require(pose_and_zone_update, "mTLS pose/zone update modified the occupancy grid");
+    require(map_update, "mTLS map update discarded the latest pose or zone revision");
     require(video_seen.load(), "Robot GStreamer descriptor did not arrive on the authenticated stream");
     {
         std::lock_guard<std::mutex> lock(svc.getMutex());
@@ -138,7 +197,7 @@ int main(int argc, char **argv) {
     try {
         require(argc == 2, "Pass the temporary certificate directory");
         run(argv[1]);
-        std::cout << "mTLS leased SI velocity and deadman release PASS\n";
+        std::cout << "mTLS leased SI velocity, deadman release, map/pose/zones and video descriptor PASS\n";
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';
         return 1;
