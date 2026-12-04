@@ -148,6 +148,13 @@ void MapWidget::setRobotPose(double posX, double posY, PoseQuaternion quaternion
 
     setRobotLocation(posX, posY);
     setRobotOrientation(quaternion);
+    m_hasRobotPose = true;
+}
+
+void MapWidget::clearRobotPose()
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_hasRobotPose = false;
 }
 
 void MapWidget::setZones(const std::vector<ZoneOverlay> &zones)
@@ -321,18 +328,9 @@ void MapWidget::drawZones(QPainter &painter)
 void MapWidget::drawRobot(QPainter &painter)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
-    if (m_mapImage.isNull()) {
-        return; // Нет карты — пока не рисуем робота
-    }
+    if (m_mapImage.isNull() || !m_hasRobotPose) return;
 
-    // Преобразование положения робота из метров в пиксели с учетом происхождения карты
-    double robotPixelX = (m_robot_x - m_originX) / m_mapResolution;
-    // Инверсия Y: высота - 1 - (мировая_коорд / разрешение)
-    double robotPixelY = m_mapImage.height() - (m_robot_y - m_originY) / m_mapResolution;
-
-    // "Экрание" координаты = offset + scaleFactor * (координаты на карте)
-    double screenX = m_offset.x() + m_scaleFactor * robotPixelX;
-    double screenY = m_offset.y() + m_scaleFactor * robotPixelY;
+    const auto robotScreen = mapToWidget(worldToMap(QPointF(m_robot_x, m_robot_y)));
 
     // Определяем размер робота в пикселях
     double robot_size = 20.0;
@@ -342,7 +340,7 @@ void MapWidget::drawRobot(QPainter &painter)
 
     // Создаём трансформацию для робота
     QTransform transform;
-    transform.translate(screenX, screenY);
+    transform.translate(robotScreen.x(), robotScreen.y());
     transform.rotateRadians(m_robot_theta);
 
     painter.save();
@@ -466,13 +464,9 @@ QPointF MapWidget::mapToWidget(const QPointF &mapPt) const
 
 void MapWidget::centerOnRobot()
 {
-    if (m_mapImage.isNull())
-        return;
+    if (m_mapImage.isNull() || !m_hasRobotPose) return;
 
-    // 1) Робот в координатах карты (пиксели) до масштабирования
-    double robotMapX = (m_robot_x - m_originX) / m_mapResolution;
-    double robotMapY = (m_mapImage.height() - 1)
-                       - (m_robot_y - m_originY) / m_mapResolution;
+    const auto robotMap = worldToMap(QPointF(m_robot_x, m_robot_y));
 
     // 2) Центр виджета
     QPointF widgetCenter(width()/2.0, height()/2.0);
@@ -483,8 +477,8 @@ void MapWidget::centerOnRobot()
     // => m_offset = widgetCenter - mapXY * m_scaleFactor
 
     QPointF desiredOffset = widgetCenter
-                            - QPointF(robotMapX * m_scaleFactor,
-                                      robotMapY * m_scaleFactor);
+                            - QPointF(robotMap.x() * m_scaleFactor,
+                                      robotMap.y() * m_scaleFactor);
     m_offset = desiredOffset.toPoint();
 
     update();

@@ -170,11 +170,56 @@ void run(const std::string &directory) {
         return m.map_seq() == 2 && m.map().data() == std::string("\x64\0", 2) &&
             m.robotpose().position_x() == 2.5f && m.zone_seq() == 2;
     });
+    // Keep a same-certificate auxiliary RPC alive across control teardown.
+    // Old streams must not repopulate cleared state.
+    auto stub = Robot::ClientOnRobot::NewStub(channel);
+    grpc::ClientContext delayed_context;
+    delayed_context.set_deadline(std::chrono::system_clock::now() + 3s);
+    auto delayed_pose = stub->PoseStream(&delayed_context);
+    map_service::PoseState pose;
+    map_service::PoseRequest pose_ack;
+    pose.mutable_pose()->set_position_x(3.5f);
+    const bool delayed_bound = delayed_pose->Write(pose) && delayed_pose->Read(&pose_ack);
+    // The separately running auxiliary workers represent the production
+    // reconnect policy while only the data RPC is deliberately dropped.
+    grpcClient retrying_map_peer(channel, agent_controls, agent_sensors, agent_map, true);
+    std::thread retry_map([&] { retrying_map_peer.MapStream(); });
+    std::thread retry_pose([&] { retrying_map_peer.PoseStream(); });
+    std::thread retry_zone([&] { retrying_map_peer.ZoneStream(); });
+    // Restore the agent-side cached pose after the delayed fixture write, and
+    // ensure that a quiet period follows before the data session is replaced.
+    const bool retrying_before_disconnect = wait_map([](const auto &m) {
+        return m.has_robotpose() && m.robotpose().position_x() == 2.5f;
+    });
     agent.stopStream();
     transport.join();
     map_transport.join();
     pose_transport.join();
     zone_transport.join();
+    const bool cleared = wait_map([](const auto &m) {
+        return !m.has_robotpose() && !m.has_map() && !m.has_zone_map();
+    });
+    grpc::ClientContext reconnect_context;
+    reconnect_context.set_deadline(std::chrono::system_clock::now() + 5s);
+    auto reconnected = stub->DataStreamExchange(&reconnect_context);
+    Robot::Controls reconnect_controls;
+    const bool reconnect_ok = reconnected->Write(*agent_sensors) &&
+                              reconnected->Read(&reconnect_controls);
+    pose.mutable_pose()->set_position_x(99.0f);
+    const bool stale_pose_accepted = delayed_pose->Write(pose) && delayed_pose->Read(&pose_ack);
+    delayed_pose->WritesDone();
+    delayed_pose->Finish();
+    const bool refreshed = wait_map([](const auto &m) {
+        return m.has_map() && m.map_seq() == 2 &&
+            m.has_robotpose() && m.robotpose().position_x() == 2.5f &&
+            m.has_zone_map() && m.zone_seq() == 2;
+    });
+    retrying_map_peer.stopStream();
+    retry_map.join();
+    retry_pose.join();
+    retry_zone.join();
+    reconnect_context.TryCancel();
+    reconnected->Finish();
     server->Shutdown();
     require(!invalid.load(), "Lease delivered an invalid SI command");
     // The server may have already copied one response when the simulated
@@ -185,6 +230,11 @@ void run(const std::string &directory) {
     require(initial_map, "mTLS map, live pose or initial zones not received");
     require(pose_and_zone_update, "mTLS pose/zone update modified the occupancy grid");
     require(map_update, "mTLS map update discarded the latest pose or zone revision");
+    require(delayed_bound, "Auxiliary mTLS stream did not bind to the active robot");
+    require(retrying_before_disconnect, "Retrying pose worker did not start before reconnect");
+    require(cleared, "Disconnected v2 session retained map, pose, or zones");
+    require(reconnect_ok && refreshed, "Quiet auxiliary streams did not refresh after data reconnect");
+    require(!stale_pose_accepted, "An old auxiliary stream repopulated a disconnected pose");
     require(video_seen.load(), "Robot GStreamer descriptor did not arrive on the authenticated stream");
     {
         std::lock_guard<std::mutex> lock(svc.getMutex());

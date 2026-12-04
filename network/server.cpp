@@ -48,17 +48,21 @@ void grpcServer::setProtosPointers( std::shared_ptr<Controls> controlsPtr,
                                     std::shared_ptr<Sensors> sensorsPtr,
                                     std::shared_ptr<map_service::GetMapResponse> mapPtr)
 {
-    {
-        std::lock_guard<std::mutex> control_lock(muServer);
-        controls = std::move(controlsPtr);
-        sensors = std::move(sensorsPtr);
-        ++state_generation_;
-    }
-    {
-        std::lock_guard<std::mutex> map_lock(muMap);
-        map = std::move(mapPtr);
-        ++map_generation_;
-    }
+    std::scoped_lock lock(muServer, muMap);
+    controls = std::move(controlsPtr);
+    sensors = std::move(sensorsPtr);
+    map = std::move(mapPtr);
+    ++state_generation_;
+    ++map_generation_;
+    map_robot_id_.clear();
+}
+
+bool grpcServer::mapPeerAllowed(grpc::ServerContext *context) const
+{
+    if (authenticatedTls(context))
+        return !map_robot_id_.empty() && peerMatchesRobot(context, map_robot_id_);
+    // Keep old insecure fixture coverage, but never let it write a v2 map.
+    return map_robot_id_.empty();
 }
 
 grpc::Status grpcServer::DataExchange (grpc::ServerContext* context,
@@ -106,11 +110,14 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
     }
     std::uint64_t bound_generation;
     {
-        std::lock_guard<std::mutex> lock(muServer);
+        std::scoped_lock lock(muServer, muMap);
         if (!controls || !sensors)
             return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "transport state unavailable");
         bound_generation = state_generation_;
         if (authenticated) {
+            ++map_generation_;
+            map_robot_id_.clear();
+            if (map) map->Clear();
             controls->clear_velocity_command();
             controls->clear_request_velocity_lease();
             sensors->clear_velocity_lease();
@@ -124,8 +131,11 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
     auto cleanup = [this, authenticated, bound_generation](void *) {
         if (!authenticated) return;
         {
-            std::lock_guard<std::mutex> lock(muServer);
+            std::scoped_lock lock(muServer, muMap);
             if (state_generation_ == bound_generation && controls && sensors) {
+                ++map_generation_;
+                map_robot_id_.clear();
+                if (map) map->Clear();
                 controls->clear_velocity_command();
                 controls->clear_request_velocity_lease();
                 sensors->clear_velocity_lease();
@@ -145,6 +155,7 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
     Sensors incoming;
     while (stream->Read(&incoming))
     {
+        const bool first_authenticated_snapshot = authenticated && bound_robot_id.empty();
         if (authenticated) {
             if (!incoming.has_robot_info() || !peerMatchesRobot(context, incoming.robot_info().robot_id()) ||
                 (!bound_robot_id.empty() && bound_robot_id != incoming.robot_info().robot_id()))
@@ -162,6 +173,12 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
                 return grpc::Status(grpc::StatusCode::CANCELLED, "client disconnected");
             if (!sensors || !controls || state_generation_ != bound_generation)
                 return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "transport state generation changed");
+            if (first_authenticated_snapshot) {
+                std::lock_guard<std::mutex> map_lock(muMap);
+                ++map_generation_;
+                map_robot_id_ = bound_robot_id;
+                if (map) map->Clear();
+            }
             *sensors = incoming;
             outgoing = *controls;
             // Never leak stale/unleased motion from any legacy GUI writer.
@@ -229,8 +246,9 @@ grpc::Status grpcServer::MapStream(grpc::ServerContext *context,
     std::uint64_t bound_map_generation;
     {
         std::lock_guard<std::mutex> lock(muMap);
-        if (!map)
-            return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "map state unavailable");
+        if (!map || !mapPeerAllowed(context))
+            return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION,
+                                "map stream requires the matching active data session");
         bound_map_generation = map_generation_;
     }
     while(true)
@@ -283,8 +301,9 @@ grpc::Status grpcServer::PoseStream(grpc::ServerContext* context,
     std::uint64_t bound_map_generation;
     {
         std::lock_guard<std::mutex> lock(muMap);
-        if (!map)
-            return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "map state unavailable");
+        if (!map || !mapPeerAllowed(context))
+            return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION,
+                                "map stream requires the matching active data session");
         bound_map_generation = map_generation_;
     }
     while(true)
@@ -323,8 +342,9 @@ grpc::Status grpcServer::ZoneStream(grpc::ServerContext* context,
     std::uint64_t bound_map_generation;
     {
         std::lock_guard<std::mutex> lock(muMap);
-        if (!map)
-            return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "map state unavailable");
+        if (!map || !mapPeerAllowed(context))
+            return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION,
+                                "map stream requires the matching active data session");
         bound_map_generation = map_generation_;
     }
     while(true)

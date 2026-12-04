@@ -20,6 +20,7 @@
 #include "network/networkcontroller.h"
 #include "network/protobuf/robot.pb.h"
 #include <memory>
+#include <optional>
 #include <vector>
 
 using namespace Robot;
@@ -110,9 +111,10 @@ private:
      * @brief Проверяет, изменились ли данные положения робота.
      * @return true, если положение изменилось; иначе false.
      */
-    bool hasPoseChanged() const;
+    std::optional<map_service::Pose> previousPose;
+    bool hasPoseChanged();
 
-    PoseQuaternion poseToQuaternion(map_service::Pose pose) const;
+    PoseQuaternion poseToQuaternion(const map_service::Pose &pose) const;
 
     void followWaypoints();
     void goThroughPoses();

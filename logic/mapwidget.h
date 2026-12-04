@@ -60,6 +60,7 @@ public:
     void setRobotOrientation(double yaw);
 
     void setRobotPose(double posX, double posY, PoseQuaternion quaternion);
+    void clearRobotPose();
     struct ZoneOverlay {
         std::uint32_t id{0};
         std::uint32_t typeId{0};
@@ -169,6 +170,7 @@ private:
 
     // Переменные для положения робота
     QPixmap m_robotPixmap; // Изображение робота (треугольник)
+    bool m_hasRobotPose = false;
     float m_robot_x;
     float m_robot_y;
     double m_robot_theta; // Ориентация в радианах

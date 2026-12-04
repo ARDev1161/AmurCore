@@ -26,7 +26,9 @@ class grpcServer final : public ClientOnRobot::Service
   std::mutex authenticated_stream_mutex_; // V1: one authenticated data stream at a time.
   std::uint64_t state_generation_ = 0; // Rebinding invalidates in-flight streams.
   std::mutex muMap;
-  std::uint64_t map_generation_ = 0; // Reject map/pose/zone streams from a replaced robot.
+  std::uint64_t map_generation_ = 0; // Reject auxiliary streams from an old data session.
+  std::string map_robot_id_; // Protected by muMap; identity established by the data stream.
+  bool mapPeerAllowed(grpc::ServerContext *context) const; // Caller holds muMap.
   std::mutex muSensorsUpdatedCb;
   std::function<void()> sensors_updated_cb_;
 

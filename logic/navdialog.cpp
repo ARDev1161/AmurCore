@@ -385,38 +385,28 @@ bool NavDialog::hasMapChanged() const
     return !std::equal(currentData.begin(), currentData.end(), previousData.begin());
 }
 
-bool NavDialog::hasPoseChanged() const
+bool NavDialog::hasPoseChanged()
 {
-    if (!mapPtr)
-        return false;
-
-    bool result = false;
-
-    // Первичная инициализация. +1 для того чтобы данные отличались при первом запуске
-    static int prevPoseX = mapPtr->robotpose().position_x() + 1;
-    static int prevPoseY = mapPtr->robotpose().position_y() + 1;
-    static PoseQuaternion prevQ = {0,0,0,0};
-
-    if(prevPoseX != mapPtr->robotpose().position_x() ||
-       prevPoseY != mapPtr->robotpose().position_y() ||
-       prevQ != poseToQuaternion(mapPtr->robotpose()))
-        result = true;
-
-    prevPoseX = mapPtr->robotpose().position_x();
-    prevPoseY = mapPtr->robotpose().position_y();
-    prevQ = poseToQuaternion(mapPtr->robotpose());
-
-    return result;
+    if (!mapPtr->has_robotpose()) {
+        const bool hadPose = previousPose.has_value();
+        previousPose.reset();
+        return hadPose;
+    }
+    const auto &pose = mapPtr->robotpose();
+    const bool changed = !previousPose ||
+        previousPose->position_x() != pose.position_x() ||
+        previousPose->position_y() != pose.position_y() ||
+        poseToQuaternion(*previousPose) != poseToQuaternion(pose);
+    if (changed) previousPose = pose;
+    return changed;
 }
 
-PoseQuaternion NavDialog::poseToQuaternion(map_service::Pose pose) const
+PoseQuaternion NavDialog::poseToQuaternion(const map_service::Pose &pose) const
 {
-    // Извлекаем данные позы робота
     return {pose.orientation_x(),
             pose.orientation_y(),
             pose.orientation_z(),
             pose.orientation_w()};
-
 }
 
 void NavDialog::clearGoals()
@@ -631,6 +621,7 @@ void NavDialog::onMapUpdated()
     PoseQuaternion robotQuat {};
     bool mapChanged = false;
     bool poseChanged = false;
+    bool hasPose = false;
     bool zonesChanged = false;
     std::vector<MapWidget::ZoneOverlay> zonesCopy;
 
@@ -641,8 +632,7 @@ void NavDialog::onMapUpdated()
             navContainer->setEnabled(false);
             return;
         }
-        if(!navContainer->isEnabled() && !(mapPtr->map().data().empty()))
-            navContainer->setEnabled(true);
+        navContainer->setEnabled(!mapPtr->map().data().empty());
 
         mapChanged = hasMapChanged();
         poseChanged = hasPoseChanged();
@@ -667,7 +657,8 @@ void NavDialog::onMapUpdated()
             previousHeight = height;
         }
 
-        if (poseChanged) {
+        hasPose = mapPtr->has_robotpose();
+        if (poseChanged && hasPose) {
             robotX = mapPtr->robotpose().position_x();
             robotY = mapPtr->robotpose().position_y();
             robotQuat = poseToQuaternion(mapPtr->robotpose());
@@ -702,7 +693,8 @@ void NavDialog::onMapUpdated()
 
     if (poseChanged) {
         // Обновляем позицию робота в MapWidget
-        mapWidget->setRobotPose(robotX, robotY, robotQuat);
+        if (hasPose) mapWidget->setRobotPose(robotX, robotY, robotQuat);
+        else mapWidget->clearRobotPose();
     }
 
     if (zonesChanged) {
