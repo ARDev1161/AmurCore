@@ -100,7 +100,7 @@ jobs:
       - name: Install C++ gRPC toolchain
         run: |
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y g++ pkg-config libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y g++ pkg-config libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc openssl
       - name: Compile and execute real peers over localhost
         shell: bash
         run: |
@@ -116,3 +116,12 @@ jobs:
             network/server.cpp peer/network/client.cpp tests/real_peer_smoke.cpp \
             $(pkg-config --cflags --libs grpc++ protobuf) -pthread -o generated/real_peer_smoke
           timeout 15s ./generated/real_peer_smoke
+      - name: Verify the authorized mTLS SI command and deadman release
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -O0 -I. -Ipeer -Igenerated -Igenerated/network/protobuf \
+            generated/network/protobuf/*.pb.cc \
+            network/server.cpp peer/network/client.cpp tests/leased_peer_smoke.cpp \
+            $(pkg-config --cflags --libs grpc++ protobuf) -pthread -o generated/leased_peer_smoke
+          bash tests/run_leased_peer_smoke.sh ./generated/leased_peer_smoke
