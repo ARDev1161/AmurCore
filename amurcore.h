@@ -70,8 +70,9 @@ class AmurCore : public QMainWindow
     QLabel *statusLabel;
     QLabel *batteryStatusLabel = nullptr;
     QLabel *baseStatusLabel = nullptr;
+    QLabel *videoFormatLabel = nullptr;
     bool authenticatedNetwork_ = false;
-    QComboBox *videoSourceCombo;
+    QComboBox *videoSourceCombo = nullptr;
     bool updatingVideoSources = false;
     int videoBitrateKbps = 800;
     int lastVideoWidth = 0;

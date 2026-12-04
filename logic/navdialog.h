@@ -61,6 +61,7 @@ private slots:
      */
     void onMapUpdated();
     void clearGoals();
+    void removeSelectedGoal();
     void sendGoals();
     void undoGoals();
     void redoGoals();
@@ -99,6 +100,9 @@ private:
     std::vector<int8_t> previousData;
     int previousWidth;
     int previousHeight;
+    double previousResolution{0.0};
+    double previousOriginX{0.0};
+    double previousOriginY{0.0};
     std::uint64_t previousZoneSignature {0};
     QElapsedTimer lastUpdateTimer;
 

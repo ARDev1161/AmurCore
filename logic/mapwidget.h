@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <vector>
 #include <mutex>
+#include <memory>
 #include <functional>
 
 struct PoseQuaternion {
@@ -155,8 +156,8 @@ private:
     std::mutex m_mutex;     // Мьютекс для защиты данных карты
     bool m_firstMapLoaded = false;  // Флаг, была ли карта уже загружена
 
-    double m_originX;
-    double m_originY;
+    double m_originX{0.0};
+    double m_originY{0.0};
     double m_mapResolution; // Метр/пиксель
 
     // Переменные для масштабирования и панорамирования

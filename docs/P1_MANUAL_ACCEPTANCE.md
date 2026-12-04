@@ -6,6 +6,35 @@
 > the automated loopback tests do not prove Nav2, 2D map, joystick or video
 > operation on real hardware. Record actual results in PLAN.md before closing P1.
 
+## Start safely: local software tests, no robot
+
+Use two exact feature checkouts. Set `OP` and `AGENT` to their absolute paths.
+Work in a fresh temporary directory; the test creates temporary mTLS fixtures and
+uses only ROS loopback (domain 89). Do not use this command to deploy on BeerBot.
+
+```bash
+OP=/absolute/path/to/AmurCore
+AGENT=/absolute/path/to/rc_agent
+git -C "$OP" rev-parse HEAD
+git -C "$AGENT" rev-parse HEAD
+WORK=$(mktemp -d)
+cd "$WORK"
+source /opt/ros/humble/setup.bash
+colcon build --base-paths "$AGENT" --packages-select rc_agent --cmake-args \
+  -DGRPC_FETCHCONTENT=OFF "-DRC_API_V2_OPERATOR_SOURCE=$OP"
+ctest --test-dir "$WORK/build/rc_agent" --output-on-failure -R '^v2_peer_dds_smoke$'
+cmake -S "$OP" -B "$WORK/qt-build" -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+  -DGRPC_FETCHCONTENT=OFF -DBUILD_APPIMAGE=OFF -DRC_API_V2_TESTING=ON
+cmake --build "$WORK/qt-build" --parallel 2
+ctest --test-dir "$WORK/qt-build" --output-on-failure -R '^rc_api_v2_'
+```
+
+The first test drives real gRPC peers, isolated ROS velocity topics and a fake
+Nav2 action server, not motors. The second includes an offscreen Qt dialog test.
+For hands-on testing, use the agreed TurtleBot3/Gazebo container before any
+run against a physical base. Keep test credentials separate from deployment
+keys, and do not substitute insecure transport when the certificate fails.
+
 ## Test build / environment
 
 - AmurCore branch: `feat/rc-api-v2`; build Qt5 application with the commands
@@ -30,7 +59,7 @@
 
 | Case | Action | Pass condition |
 |---|---|---|
-| P1-01 Descriptor | Connect v2 agent and open **Robot Info** in AmurCore | Stable robot ID/name, `RC API 2.0`, capabilities and axes match the robot config |
+| P1-01 Descriptor | Connect v2 agent and open **Robot Info** in AmurCore | Stable robot ID/name, `RC API 2.1`, capabilities and axes match the robot config |
 | P1-02 v2-only handshake | Connect v2 agent to v2 AmurCore | v2 handshake and capabilities work; legacy RPC is not required or accepted |
 | P1-03 v2-only wire | Exchange v2 commands and telemetry between feature builds | Commands and telemetry use only v2 messages; old dev pairing is not an acceptance requirement |
 | P1-04 Motion | In a **safe simulation or wheels-off-ground** setup, send a short v2 SI-unit velocity command through the authorized control path and release it | Robot receives expected permitted motion; zero/stop works; no unsupported 6DoF axes are assumed operational |
@@ -81,7 +110,7 @@ success does not prove VPN traversal.
 
 | Gate | Action | Evidence and pass condition |
 |---|---|---|
-| P1-01 | Start v2 agent with a unique nonempty robot_id and connect AmurCore; open Robot Info | Screenshot/log confirms exact configured ID, display name, API 2.0, capabilities and axes |
+| P1-01 | Start v2 agent with a unique nonempty robot_id and connect AmurCore; open Robot Info | Screenshot/log confirms exact configured ID, display name, API 2.1, capabilities and axes |
 | P1-02/03 | Connect v2 operator and v2 agent; exchange v2 commands and telemetry, then reconnect | Confirm v2-only handshake, descriptor and capabilities; no legacy RPC or dev pairing is required; protobuf-only CI is not sufficient |
 | P1-04 | With Nav2 idle, use an authorized v2 session/lease and deadman to send a short SI-unit velocity command, then release it | Capture `/cmd_vel` type, timestamps, m/s and rad/s values and zero stop; if authenticated v2 transport is not implemented, record BLOCKED/NOT RUN, never fall back to legacy or bypass VelocityGate |
 | P1-05 | With map, TF and Nav2 actually available, display map/pose and send a reachable Nav2 goal | Capture map/pose, Nav2 action feedback and result; goal accepted alone is not success |

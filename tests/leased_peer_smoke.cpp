@@ -175,6 +175,14 @@ void run(const std::string &directory) {
         auto *nav = controls->mutable_navcontrol();
         nav->set_command_id("route-42");
         nav->mutable_follow_waypoints()->add_waypoints()->set_x(3.0);
+        auto *config = controls->mutable_video_config();
+        config->set_use_widget_size(true);
+        config->mutable_requested_source()->set_name("/synthetic/camera");
+        config->mutable_requested_source()->set_type(video::ROS_IMAGE_TOPIC);
+        config->mutable_format()->set_width(320);
+        config->mutable_format()->set_height(240);
+        config->mutable_format()->set_fps(15);
+        config->mutable_format()->set_bitrate_kbps(350);
     }
     bool nav_arrived = false;
     for (const auto end = std::chrono::steady_clock::now() + 1s;
@@ -182,8 +190,17 @@ void run(const std::string &directory) {
         {
             std::lock_guard<std::mutex> lock(*agent.getMutex());
             const auto &nav = agent_controls->navcontrol();
-            nav_arrived = nav.command_id() == "route-42" && nav.follow_waypoints().waypoints_size() == 1;
+            const auto &config = agent_controls->video_config();
+            nav_arrived = nav.command_id() == "route-42" && nav.follow_waypoints().waypoints_size() == 1 &&
+                         config.use_widget_size() && config.format().width() == 320 &&
+                         config.format().height() == 240 && config.format().fps() == 15 &&
+                         config.format().bitrate_kbps() == 350;
             if (nav_arrived) {
+                // Simulated backend acknowledgment, independent of the real
+                // GStreamer sender/caps test in rc_agent.
+                auto *status = agent_sensors->mutable_video_stream()->mutable_status();
+                *status->mutable_format() = config.format();
+                *status->mutable_active_source() = config.requested_source();
                 // This fixture checks wire correlation only, not a ROS result.
                 auto *response = agent_sensors->mutable_navcontrolstatus();
                 response->set_command_id(nav.command_id());
@@ -197,8 +214,12 @@ void run(const std::string &directory) {
          std::chrono::steady_clock::now() < end && !nav_echo;) {
         {
             std::lock_guard<std::mutex> lock(svc.getMutex());
+            const auto &status = measured->video_stream().status();
             nav_echo = measured->navcontrolstatus().command_id() == "route-42" &&
-                       measured->navcontrolstatus().status() == Navigation::IN_PROGRESS;
+                       measured->navcontrolstatus().status() == Navigation::IN_PROGRESS &&
+                       status.active_source().name() == "/synthetic/camera" &&
+                       status.format().width() == 320 && status.format().height() == 240 &&
+                       status.format().fps() == 15 && status.format().bitrate_kbps() == 350;
         }
         std::this_thread::sleep_for(5ms);
     }
@@ -230,6 +251,7 @@ void run(const std::string &directory) {
     pose_transport.join();
     zone_transport.join();
     agent_sensors->clear_navcontrolstatus(); // agent thread has joined
+    agent_sensors->mutable_video_stream()->clear_status();
     const bool cleared = wait_map([](const auto &m) {
         return !m.has_robotpose() && !m.has_map() && !m.has_zone_map();
     });
@@ -267,8 +289,9 @@ void run(const std::string &directory) {
     require(delayed_bound, "Auxiliary mTLS stream did not bind to the active robot");
     require(retrying_before_disconnect, "Retrying pose worker did not start before reconnect");
     require(cleared, "Disconnected v2 session retained map, pose, or zones");
-    require(nav_arrived && nav_echo && !reconnect_controls.has_navcontrol(),
-            "Navigation command correlation or disconnect invalidation failed");
+    require(nav_arrived && nav_echo && !reconnect_controls.has_navcontrol() &&
+            !reconnect_controls.has_video_config(),
+            "Navigation/video request round-trip or disconnect invalidation failed");
     require(reconnect_ok && refreshed, "Quiet auxiliary streams did not refresh after data reconnect");
     require(!stale_pose_accepted, "An old auxiliary stream repopulated a disconnected pose");
     require(video_seen.load(), "Robot GStreamer descriptor did not arrive on the authenticated stream");
@@ -283,7 +306,7 @@ int main(int argc, char **argv) {
     try {
         require(argc == 2, "Pass the temporary certificate directory");
         run(argv[1]);
-        std::cout << "mTLS leased SI velocity, deadman release, map/pose/zones and video descriptor PASS\n";
+        std::cout << "mTLS leased SI velocity, deadman release, map/pose/zones, Nav ID and video format round-trip PASS\n";
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';
         return 1;

@@ -53,8 +53,10 @@ void MapWidget::setMapData(const std::vector<int8_t>& data,
     std::lock_guard<std::mutex> lock(m_mutex);
 
     // Проверка валидности
-    if (width <= 0 || height <= 0 || data.empty()) {
+    if (width <= 0 || height <= 0 || data.empty() || !std::isfinite(resolution) || resolution <= 0.0 ||
+        !std::isfinite(originX) || !std::isfinite(originY)) {
         m_mapImage = QImage();
+        m_firstMapLoaded = false;
         update();
         return;
     }
@@ -64,6 +66,7 @@ void MapWidget::setMapData(const std::vector<int8_t>& data,
         qWarning() << "MapWidget::setMapData size mismatch:" << data.size()
                    << "vs" << expectedSize << "for" << width << "x" << height;
         m_mapImage = QImage();
+        m_firstMapLoaded = false;
         update();
         return;
     }
@@ -358,7 +361,7 @@ void MapWidget::drawWaypoints(QPainter &painter)
     std::lock_guard<std::mutex> lock(m_mutex);
 
     // Если нет целей, выходим
-    if (!m_goalsWorld || m_goalsWorld->empty()) {
+    if (m_mapImage.isNull() || !m_goalsWorld || m_goalsWorld->empty()) {
         return;
     }
 
@@ -382,14 +385,7 @@ void MapWidget::drawWaypoints(QPainter &painter)
     // Проходим по всем целям
     for (const QPointF &goal : *m_goalsWorld)
     {
-        // 1) Переводим из мировых координат (ROS) -> пиксели карты
-        double mapPixelX = (goal.x() - m_originX) / m_mapResolution;
-        double mapPixelY = m_mapImage.height() - (goal.y() - m_originY) / m_mapResolution;
-
-        // 2) Переводим пиксели карты -> экран
-        double screenX = m_offset.x() + m_scaleFactor * mapPixelX;
-        double screenY = m_offset.y() + m_scaleFactor * mapPixelY;
-        QPointF screenPoint(screenX, screenY);
+        const auto screenPoint = mapToWidget(worldToMap(goal));
 
         // 3) Рисуем маркер (кружок) постоянного радиуса
         painter.drawEllipse(screenPoint, markerRadius, markerRadius);
@@ -565,24 +561,23 @@ void MapWidget::mousePressEvent(QMouseEvent* event)
         }
 
         // Если нажата правая кнопка — добавляем цель
-        if(event->button() == Qt::RightButton){
-            QPointF worldPoint = widgetToWorld(event->pos());
+        if(event->button() == Qt::RightButton && m_goalsWorld) {
+            const QPointF worldPoint = widgetToWorld(event->localPos());
+            int goalIndex;
             {
                 std::lock_guard<std::mutex> lock(m_mutex);
                 m_goalsWorld->push_back(worldPoint);
-                int goalIndex = static_cast<int>(m_goalsWorld->size());
-                qDebug() << "Добавлена цель" << goalIndex << "в" << worldPoint;
-                emit goalAdded(worldPoint, goalIndex);
+                goalIndex = static_cast<int>(m_goalsWorld->size());
             }
+            emit goalAdded(worldPoint, goalIndex);
             update();
-            // Если же это начало панорамирования, можно обрабатывать отдельно
-            // Но если вы хотите отличать клик от панорамирования, возможно, стоит добавить небольшой таймер или порог перемещения.
         }
     }
 }
 
 void MapWidget::mouseMoveEvent(QMouseEvent* event)
 {
+    if (m_mapImage.isNull()) return;
     // панорамирование при зажатой левой кнопке
     if(m_panning) {
         QPoint delta = event->pos() - m_lastMousePos;

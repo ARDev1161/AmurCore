@@ -1,3 +1,4 @@
+#include <cmath>
 #include "amurcore.h"
 #include "network/tls_credentials.h"
 #include <chrono>
@@ -74,6 +75,10 @@ void AmurCore::initialize()
     baseStatusLabel->setObjectName("baseStatusLabel");
     baseStatusLabel->hide();
     ui->statusbar->addPermanentWidget(baseStatusLabel);
+    videoFormatLabel = new QLabel(this);
+    videoFormatLabel->setObjectName("videoFormatLabel");
+    videoFormatLabel->hide();
+    ui->statusbar->addPermanentWidget(videoFormatLabel);
 
     std::mutex& mapMutex = network->getServerInstance()->getMapMutex(); // MapStream mutex
     grpcMutex = &network->getServerInstance()->getMutex(); // DataStreamExchange mutex
@@ -516,6 +521,22 @@ void AmurCore::updateVideoSources()
             lock = std::unique_lock<std::mutex>(*grpcMutex);
         }
         status = sensors->video_stream().status();
+    }
+
+    // Format may change independently of camera inventory or active source.
+    if (videoFormatLabel) {
+        const auto &format = status.format();
+        const bool confirmed = status.has_format() && status.has_active_source() &&
+            !status.active_source().name().empty() && format.width() > 0 && format.height() > 0 &&
+            std::isfinite(format.fps()) && format.fps() > 0 && format.bitrate_kbps() > 0;
+        const auto description = confirmed ? tr("Video: %1×%2 @ %3 fps")
+            .arg(format.width()).arg(format.height()).arg(format.fps(), 0, 'g', 3) : QString{};
+        videoFormatLabel->setToolTip(confirmed
+            ? tr("Encoder target: %1 kbps. This is not measured network throughput.")
+                .arg(format.bitrate_kbps())
+            : QString{});
+        if (videoFormatLabel->text() != description) videoFormatLabel->setText(description);
+        videoFormatLabel->setVisible(confirmed);
     }
 
     if (status.sources_size() == 0) {

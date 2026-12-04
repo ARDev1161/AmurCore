@@ -252,6 +252,13 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
     groupLayout->addWidget(goalListWidget);
     waypointsGroupBox->setLayout(groupLayout);
 
+    auto *removeWaypoint = new QPushButton(tr("Remove selected"), this);
+    removeWaypoint->setEnabled(false);
+    groupLayout->addWidget(removeWaypoint);
+    connect(removeWaypoint, &QPushButton::clicked, this, &NavDialog::removeSelectedGoal);
+    connect(goalListWidget, &QListWidget::currentRowChanged, removeWaypoint,
+            [removeWaypoint](int row) { removeWaypoint->setEnabled(row >= 0); });
+
     QPushButton *clearWaypoints = new QPushButton("Clear waypoints", this);
     groupLayout->addWidget(clearWaypoints);
     connect(clearWaypoints, &QPushButton::clicked, this, &NavDialog::clearGoals);
@@ -368,8 +375,11 @@ bool NavDialog::hasMapChanged() const
         return false;
 
     // Проверяем изменения в размерах карты
-    if (mapPtr->map().width() != previousWidth ||
-        mapPtr->map().height() != previousHeight) {
+    const auto &grid = mapPtr->map();
+    if (grid.width() != previousWidth || grid.height() != previousHeight ||
+        grid.resolution() != previousResolution ||
+        grid.origin().position_x() != previousOriginX ||
+        grid.origin().position_y() != previousOriginY) {
         return true;
     }
 
@@ -405,6 +415,17 @@ PoseQuaternion NavDialog::poseToQuaternion(const map_service::Pose &pose) const
             pose.orientation_y(),
             pose.orientation_z(),
             pose.orientation_w()};
+}
+
+void NavDialog::removeSelectedGoal()
+{
+    const int row = goalListWidget->currentRow();
+    if (row < 0 || static_cast<std::size_t>(row) >= navigationGoalsList->size()) return;
+    navigationGoalsList->erase(navigationGoalsList->begin() + row);
+    recordGoalsSnapshot();
+    refreshGoalList();
+    mapWidget->update();
+    updateStateFromGoals();
 }
 
 void NavDialog::clearGoals()
@@ -613,6 +634,9 @@ void NavDialog::onMapUpdated()
             previousData = dataCopy;
             previousWidth = width;
             previousHeight = height;
+            previousResolution = resolution;
+            previousOriginX = originX;
+            previousOriginY = originY;
         }
 
         hasPose = mapPtr->has_robotpose();
