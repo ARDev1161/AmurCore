@@ -9,8 +9,9 @@
 ## Start safely: local software tests, no robot
 
 Use two exact feature checkouts. Set `OP` and `AGENT` to their absolute paths.
-Work in a fresh temporary directory; the test creates temporary mTLS fixtures and
-uses only ROS loopback (domain 89). Do not use this command to deploy on BeerBot.
+Work in a fresh temporary directory. The peer test creates disposable mTLS
+credentials and uses ROS loopback on domain 89; the video service test uses
+ROS loopback on domain 90. Do not use these commands to deploy on BeerBot.
 
 ```bash
 OP=/absolute/path/to/AmurCore
@@ -22,15 +23,18 @@ cd "$WORK"
 source /opt/ros/humble/setup.bash
 colcon build --base-paths "$AGENT" --packages-select rc_agent --cmake-args \
   -DGRPC_FETCHCONTENT=OFF "-DRC_API_V2_OPERATOR_SOURCE=$OP"
-ctest --test-dir "$WORK/build/rc_agent" --output-on-failure -R '^v2_peer_dds_smoke$'
+ctest --test-dir "$WORK/build/rc_agent" --output-on-failure --no-tests=error \
+  -R '^(v2_peer_dds_smoke|video_control_service_test)$'
 cmake -S "$OP" -B "$WORK/qt-build" -G Ninja -DCMAKE_BUILD_TYPE=Debug \
   -DGRPC_FETCHCONTENT=OFF -DBUILD_APPIMAGE=OFF -DRC_API_V2_TESTING=ON
 cmake --build "$WORK/qt-build" --parallel 2
-ctest --test-dir "$WORK/qt-build" --output-on-failure -R '^rc_api_v2_'
+ctest --test-dir "$WORK/qt-build" --output-on-failure --no-tests=error -R '^rc_api_v2_'
 ```
 
-The first test drives real gRPC peers, isolated ROS velocity topics and a fake
-Nav2 action server, not motors. The second includes an offscreen Qt dialog test.
+The peer test drives real gRPC peers, isolated ROS velocity topics and fake
+Nav2 actions, not motors. The video service test checks that a delayed or
+rejected resize does not overwrite the last accepted format. It does not start
+GStreamer or open a camera. The Qt suite includes the offscreen map/dialog.
 For hands-on testing, use the agreed TurtleBot3/Gazebo container before any
 run against a physical base. Keep test credentials separate from deployment
 keys, and do not substitute insecure transport when the certificate fails.
