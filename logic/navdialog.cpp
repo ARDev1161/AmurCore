@@ -4,6 +4,7 @@
 #include <vector>
 #include <mutex>
 #include <cmath>
+#include <QUuid>
 
 namespace {
 
@@ -93,6 +94,7 @@ private:
 
         auto* navCmd = controls_->mutable_navcontrol();
         navCmd->Clear();
+        navCmd->set_command_id(QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString());
         return navCmd;
     }
 
@@ -308,11 +310,7 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
 
     statusTaskLabel = new QLabel("", this);
     commandsLayout->addWidget(statusTaskLabel);
-    connect(timer, &QTimer::timeout, this, [=]() {
-        QString newData = taskStatusAsString();
-        statusTaskLabel->setText("Status: " + newData);
-        updateStateFromStatus();
-    });
+    connect(timer, &QTimer::timeout, this, &NavDialog::updateStateFromStatus);
 
     commandsGroupBox->setLayout(commandsLayout);
 
@@ -420,21 +418,24 @@ void NavDialog::clearGoals()
 
 void NavDialog::sendGoals()
 {
-    {
-        std::scoped_lock lock(grpcMutex_);
-        lastNavStatus = static_cast<Navigation::CommandStatus>(sensors->navcontrolstatus().status());
+    std::scoped_lock lock(grpcMutex_);
+    if (!sensors->has_robot_info() || !navCmdBuilder) {
+        statusTaskLabel->setText(tr("Navigation unavailable: no active robot session"));
+        return;
     }
-    if(navTaskState == NavTaskState::Busy) {
-        stopNavigation();
-        awaitingNavAck = true;
+    if (navTaskState == NavTaskState::Busy) {
+        if (awaitingNavCancel) return;
+        navCmdBuilder->buildCancelTask();
+        awaitingNavCancel = true;
+        statusTaskLabel->setText(tr("Waiting for cancellation result"));
     } else {
-        if(isFollowWaypoints)
-            followWaypoints();
-        else
-            goThroughPoses();
-        setTaskState(NavTaskState::Busy);
-        awaitingNavAck = true;
+        if (navigationGoalsList->empty()) return;
+        if (isFollowWaypoints) navCmdBuilder->buildFollowWaypoints(*navigationGoalsList);
+        else navCmdBuilder->buildGoThroughPoses(*navigationGoalsList);
+        statusTaskLabel->setText(tr("Waiting for navigation result"));
     }
+    pendingNavId = controls->navcontrol().command_id();
+    setTaskState(NavTaskState::Busy);
 }
 
 void NavDialog::undoGoals()
@@ -453,43 +454,6 @@ void NavDialog::redoGoals()
         mapWidget->update();
         updateStateFromGoals();
     }
-}
-
-void NavDialog::followWaypoints()
-{
-    std::scoped_lock lock(grpcMutex_);
-    if(navCmdBuilder)
-        navCmdBuilder->buildFollowWaypoints(*navigationGoalsList);
-}
-
-void NavDialog::goThroughPoses()
-{
-    std::scoped_lock lock(grpcMutex_);
-    if(navCmdBuilder)
-        navCmdBuilder->buildGoThroughPoses(*navigationGoalsList);
-}
-
-void NavDialog::stopNavigation()
-{
-    std::scoped_lock lock(grpcMutex_);
-    if(navCmdBuilder)
-        navCmdBuilder->buildCancelTask();
-}
-
-QString NavDialog::taskStatusAsString()
-{
-    std::scoped_lock lock(grpcMutex_);
-    int statusValue = sensors->mutable_navcontrolstatus()->status();
-    const google::protobuf::EnumDescriptor* descriptor = Navigation::CommandStatus_descriptor();
-    if (descriptor) {
-        const google::protobuf::EnumValueDescriptor* enumValue = descriptor->FindValueByNumber(statusValue);
-        if (enumValue)
-        {
-            const auto &nameView = enumValue->name();
-            return QString::fromLatin1(nameView.data(), static_cast<int>(nameView.size()));
-        }
-    }
-    return QString("Unknown status");
 }
 
 void NavDialog::recordGoalsSnapshot()
@@ -531,51 +495,45 @@ void NavDialog::updateStateFromGoals()
 
 void NavDialog::updateStateFromStatus()
 {
-    if(!sensors)
-        return;
+    if (pendingNavId.empty()) return;
 
-    Navigation::CommandStatus status;
+    Navigation::NavCommandResponse reply;
+    bool sessionLost = false;
     {
         std::scoped_lock lock(grpcMutex_);
-        status = static_cast<Navigation::CommandStatus>(sensors->navcontrolstatus().status());
-    }
-    if(navTaskState == NavTaskState::Busy && awaitingNavAck) {
-        // Ждём подтверждения от робота; держим Busy пока статус не изменится.
-        if(status != lastNavStatus) {
-            awaitingNavAck = false;
+        if (!sensors->has_robot_info() || controls->navcontrol().command_id() != pendingNavId) {
+            sessionLost = true;
         } else {
-            lastNavStatus = status;
-            return;
+            const auto &status = sensors->navcontrolstatus();
+            if (status.command_id() != pendingNavId) return;
+            reply = status;
+            if (reply.status() != Navigation::IN_PROGRESS) controls->clear_navcontrol();
         }
     }
 
-    switch (status) {
-        case Navigation::CommandStatus::IN_PROGRESS:
-            setTaskState(NavTaskState::Busy);
-            break;
-        case Navigation::CommandStatus::SUCCESS:
-            if(navigationGoalsList && !navigationGoalsList->empty()) {
-                if(isPatrolMode) {
-                    sendGoals();
-                } else {
-                    setTaskState(NavTaskState::Ready);
-                }
-            } else {
-                setTaskState(NavTaskState::Idle);
-            }
-            break;
-        case Navigation::CommandStatus::FAILURE:
-        case Navigation::CommandStatus::CANCELED:
-            if(navigationGoalsList && !navigationGoalsList->empty())
-                setTaskState(NavTaskState::Ready);
-            else
-                setTaskState(NavTaskState::Idle);
-            break;
-        default:
-            updateStateFromGoals();
-            break;
+    if (!sessionLost && reply.status() == Navigation::IN_PROGRESS) {
+        if (!awaitingNavCancel && reply.has_response() && reply.response().has_follow_waypoints_feedback()) {
+            statusTaskLabel->setText(tr("Navigating to waypoint %1")
+                .arg(reply.response().follow_waypoints_feedback().current_waypoint() + 1));
+        }
+        return;
     }
-    lastNavStatus = status;
+
+    const bool patrolAgain = !sessionLost && reply.status() == Navigation::SUCCESS &&
+                             isPatrolMode && !awaitingNavCancel;
+    pendingNavId.clear();
+    awaitingNavCancel = false;
+    setTaskState(navigationGoalsList->empty() ? NavTaskState::Idle : NavTaskState::Ready);
+    if (sessionLost) {
+        statusTaskLabel->setText(tr("Connection lost; navigation result unavailable"));
+    } else {
+        switch (reply.status()) {
+            case Navigation::SUCCESS: statusTaskLabel->setText(tr("Navigation completed")); break;
+            case Navigation::CANCELED: statusTaskLabel->setText(tr("Navigation canceled")); break;
+            default: statusTaskLabel->setText(tr("Navigation failed")); break;
+        }
+    }
+    if (patrolAgain) sendGoals();
 }
 
 void NavDialog::setTaskState(NavTaskState state)

@@ -170,6 +170,39 @@ void run(const std::string &directory) {
         return m.map_seq() == 2 && m.map().data() == std::string("\x64\0", 2) &&
             m.robotpose().position_x() == 2.5f && m.zone_seq() == 2;
     });
+    {
+        std::lock_guard<std::mutex> lock(svc.getMutex());
+        auto *nav = controls->mutable_navcontrol();
+        nav->set_command_id("route-42");
+        nav->mutable_follow_waypoints()->add_waypoints()->set_x(3.0);
+    }
+    bool nav_arrived = false;
+    for (const auto end = std::chrono::steady_clock::now() + 1s;
+         std::chrono::steady_clock::now() < end && !nav_arrived;) {
+        {
+            std::lock_guard<std::mutex> lock(*agent.getMutex());
+            const auto &nav = agent_controls->navcontrol();
+            nav_arrived = nav.command_id() == "route-42" && nav.follow_waypoints().waypoints_size() == 1;
+            if (nav_arrived) {
+                // This fixture checks wire correlation only, not a ROS result.
+                auto *response = agent_sensors->mutable_navcontrolstatus();
+                response->set_command_id(nav.command_id());
+                response->set_status(Navigation::IN_PROGRESS);
+            }
+        }
+        std::this_thread::sleep_for(5ms);
+    }
+    bool nav_echo = false;
+    for (const auto end = std::chrono::steady_clock::now() + 1s;
+         std::chrono::steady_clock::now() < end && !nav_echo;) {
+        {
+            std::lock_guard<std::mutex> lock(svc.getMutex());
+            nav_echo = measured->navcontrolstatus().command_id() == "route-42" &&
+                       measured->navcontrolstatus().status() == Navigation::IN_PROGRESS;
+        }
+        std::this_thread::sleep_for(5ms);
+    }
+    // The robot would be a fresh producer on reconnect, without old task status.
     // Keep a same-certificate auxiliary RPC alive across control teardown.
     // Old streams must not repopulate cleared state.
     auto stub = Robot::ClientOnRobot::NewStub(channel);
@@ -196,6 +229,7 @@ void run(const std::string &directory) {
     map_transport.join();
     pose_transport.join();
     zone_transport.join();
+    agent_sensors->clear_navcontrolstatus(); // agent thread has joined
     const bool cleared = wait_map([](const auto &m) {
         return !m.has_robotpose() && !m.has_map() && !m.has_zone_map();
     });
@@ -233,6 +267,8 @@ void run(const std::string &directory) {
     require(delayed_bound, "Auxiliary mTLS stream did not bind to the active robot");
     require(retrying_before_disconnect, "Retrying pose worker did not start before reconnect");
     require(cleared, "Disconnected v2 session retained map, pose, or zones");
+    require(nav_arrived && nav_echo && !reconnect_controls.has_navcontrol(),
+            "Navigation command correlation or disconnect invalidation failed");
     require(reconnect_ok && refreshed, "Quiet auxiliary streams did not refresh after data reconnect");
     require(!stale_pose_accepted, "An old auxiliary stream repopulated a disconnected pose");
     require(video_seen.load(), "Robot GStreamer descriptor did not arrive on the authenticated stream");

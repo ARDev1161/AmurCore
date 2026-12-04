@@ -83,6 +83,7 @@ grpc::Status grpcServer::DataExchange (grpc::ServerContext* context,
   reply->mutable_basecontrol()->set_angularvelocity(0.0);
   reply->clear_velocity_command();
   reply->clear_request_velocity_lease();
+  reply->clear_navcontrol();
   reply->clear_wheelmotors();
   reply->mutable_handmotors()->set_leftpower(0);
   reply->mutable_handmotors()->set_rightpower(0);
@@ -125,6 +126,8 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
             sensors->clear_robot_info();
             sensors->clear_video_stream();
             controls->clear_video_config();
+            controls->clear_navcontrol();
+            sensors->clear_navcontrolstatus();
         }
     }
     // Clear only this stream's state, on every return path including cancellation.
@@ -143,6 +146,8 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
                 sensors->clear_robot_info();
                 sensors->clear_video_stream();
                 controls->clear_video_config();
+                controls->clear_navcontrol();
+                sensors->clear_navcontrolstatus();
             }
         }
         notifySensorsUpdated();
@@ -156,6 +161,7 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
     while (stream->Read(&incoming))
     {
         const bool first_authenticated_snapshot = authenticated && bound_robot_id.empty();
+        if (!authenticated) incoming.clear_navcontrolstatus();
         if (authenticated) {
             if (!incoming.has_robot_info() || !peerMatchesRobot(context, incoming.robot_info().robot_id()) ||
                 (!bound_robot_id.empty() && bound_robot_id != incoming.robot_info().robot_id()))
@@ -181,6 +187,7 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
             }
             *sensors = incoming;
             outgoing = *controls;
+            if (!authenticated) outgoing.clear_navcontrol();
             // Never leak stale/unleased motion from any legacy GUI writer.
             outgoing.mutable_basecontrol()->set_linearvelocity(0.0);
             outgoing.mutable_basecontrol()->set_angularvelocity(0.0);

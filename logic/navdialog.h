@@ -92,8 +92,8 @@ private:
     QCheckBox *patrolCheckBox {nullptr};
     QPushButton *sendGoalsButton {nullptr};
     QLabel *statusTaskLabel {nullptr};
-    Navigation::CommandStatus lastNavStatus {Navigation::CommandStatus::SUCCESS};
-    bool awaitingNavAck {false};
+    std::string pendingNavId;
+    bool awaitingNavCancel {false};
 
     // Предыдущие данные карты для проверки изменений
     std::vector<int8_t> previousData;
@@ -116,9 +116,6 @@ private:
 
     PoseQuaternion poseToQuaternion(const map_service::Pose &pose) const;
 
-    void followWaypoints();
-    void goThroughPoses();
-    void stopNavigation();
     void refreshGoalList();
     void recordGoalsSnapshot();
     void updateStateFromGoals();
@@ -128,7 +125,6 @@ private:
     void stopUpdates();
 
     std::shared_ptr<std::vector<QPointF>> navigationGoalsList;
-    QString taskStatusAsString();
     NavTaskState navTaskState {NavTaskState::Idle};
 };
 
