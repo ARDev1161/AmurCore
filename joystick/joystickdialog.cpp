@@ -120,7 +120,12 @@ protected:
 
         p.save();
         p.setClipRect(area.adjusted(-4, -4, 4, 4));
-        for (int axis = 0; axis < responses_.size(); ++axis) {
+        // Paint inactive curves first, then the selected axis on top.
+        QVector<int> curveOrder;
+        for (int axis = 0; axis < responses_.size(); ++axis)
+            if (axis != selected_) curveOrder.append(axis);
+        if (selected_ >= 0 && selected_ < responses_.size()) curveOrder.append(selected_);
+        for (int axis : curveOrder) {
             const auto c = joystick::sanitized(responses_[axis]);
             const int lo = std::max(joystick::rawMin, c.center - c.deadzone);
             const int hi = std::min(joystick::rawMax, c.center + c.deadzone);
@@ -145,7 +150,9 @@ protected:
                 ++groupSize;
             }
             const qreal width = groupSize > 1 ? 2.5 : (axis == selected_ ? 3.0 : 2.0);
-            QPen pen(axisColor(axis, palette()), width);
+            QColor color = axisColor(axis, palette());
+            color.setAlpha(axis == selected_ || selected_ < 0 ? 255 : 128);
+            QPen pen(color, width);
             pen.setCapStyle(Qt::FlatCap);
             if (groupSize > 1) {
                 const qreal segment = 9.0 / width;
@@ -158,7 +165,11 @@ protected:
 
         // Draw current stick positions for all axes after the curves. Nested
         // outlines keep markers distinguishable when positions coincide.
-        for (int axis = raw_.size() - 1; axis >= 0; --axis) {
+        QVector<int> markerOrder;
+        for (int axis = raw_.size() - 1; axis >= 0; --axis)
+            if (axis != selected_) markerOrder.append(axis);
+        if (selected_ >= 0 && selected_ < raw_.size()) markerOrder.append(selected_);
+        for (int axis : markerOrder) {
             if (axis >= responses_.size()) continue;
             const double y = joystick::response(raw_[axis], responses_[axis]);
             const QPointF point(px(raw_[axis]), py(y));
@@ -169,7 +180,9 @@ protected:
                     ++coincident;
             }
             const qreal radius = 4.0 + 2.0 * coincident;
-            p.setPen(QPen(axisColor(axis, palette()), axis == selected_ ? 2.5 : 1.8));
+            QColor markerColor = axisColor(axis, palette());
+            markerColor.setAlpha(axis == selected_ || selected_ < 0 ? 255 : 128);
+            p.setPen(QPen(markerColor, axis == selected_ ? 2.5 : 1.8));
             p.setBrush(Qt::NoBrush);
             p.drawEllipse(point, radius, radius);
         }
