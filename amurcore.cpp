@@ -1,5 +1,8 @@
+#include <cmath>
 #include "amurcore.h"
+#include "network/tls_credentials.h"
 #include <chrono>
+#include "logic/batterystatus.h"
 #include "ui_AmurCore.h"
 
 AmurCore::AmurCore(QWidget *parent) :
@@ -11,13 +14,12 @@ AmurCore::AmurCore(QWidget *parent) :
     config = new ConfigProcessor(configName); // Load config file
     fillFieldsByConfig(); // Fill fields by config file
 
-    outputMat = imread("data/images/no_picture.jpeg");
-
     this->initialize();
 }
 
 AmurCore::~AmurCore()
 {
+    delete joystickController;
     if (captureState) {
         captureState->stop.store(true);
     }
@@ -50,17 +52,41 @@ void AmurCore::initialize()
     }
 
     network = std::make_shared<NetworkController>(controls, sensors, map); // TODO - add robot id & &<vector> of robots id
-    network->runArpingService(arpPort, grpcPort, arpHeader); // Start listening for initial arp message from robots
-    network->runServer(address_mask); // Start AmurCore gRPC server
+    try {
+        const auto tls = rc::transport::loadTlsMaterial(*config);
+        authenticatedNetwork_ = tls.has_value();
+        auto credentials = tls ? rc::transport::makeTlsServerCredentials(*tls)
+                               : grpc::InsecureServerCredentials();
+        if (network->runServer(address_mask, std::move(credentials)) == 0)
+            network->runArpingService(arpPort, grpcPort, arpHeader);
+    } catch (const std::exception &error) {
+        qCritical() << "Network configuration rejected:" << error.what();
+    }
     connect(network.get(), &NetworkController::sensorsUpdated, this, &AmurCore::onSensorsUpdated);
     connectDialog = new ConnectDialog(this, network, repo);
     statusLabel = new QLabel(statusMessage, this);
     ui->statusbar->addPermanentWidget(statusLabel);
+    batteryStatusLabel = new QLabel(this);
+    batteryStatusLabel->setObjectName("batteryStatusLabel");
+    batteryStatusLabel->setVisible(false);
+    ui->statusbar->addPermanentWidget(batteryStatusLabel);
+    baseStatusLabel = new QLabel(this);
+    baseStatusLabel->setObjectName("baseStatusLabel");
+    baseStatusLabel->hide();
+    ui->statusbar->addPermanentWidget(baseStatusLabel);
+    videoFormatLabel = new QLabel(this);
+    videoFormatLabel->setObjectName("videoFormatLabel");
+    videoFormatLabel->hide();
+    ui->statusbar->addPermanentWidget(videoFormatLabel);
 
     std::mutex& mapMutex = network->getServerInstance()->getMapMutex(); // MapStream mutex
     grpcMutex = &network->getServerInstance()->getMutex(); // DataStreamExchange mutex
 
-    amurLogic = new Logic(joyState, controls, sensors, *grpcMutex);
+    int deadmanButton = -1;
+    if (config->searchInt("Amur.Logic.deadman_button", deadmanButton) != EXIT_SUCCESS)
+        deadmanButton = -1;
+    amurLogic = new Logic(joyState, controls, sensors, *grpcMutex,
+                        network->getServerInstance()->getTeleopIntent(), deadmanButton);
     navigationDialog = new NavDialog(controls, sensors, map, mapMutex, *grpcMutex, this);
     robotInfoDialog = new RobotInfoDialog();
 
@@ -83,11 +109,13 @@ void AmurCore::initialize()
             } else {
                 pipeline = sensors->video_stream().pipeline();
             }
-            if (!pipeline.empty() && pipeline != videoStreamPipeline) {
+            if (pipeline != videoStreamPipeline) {
                 videoStreamPipeline = pipeline;
                 startCap();
             }
             updateVideoSources();
+            updateBatteryStatus();
+            updateBaseStatus();
         });
         sensorsUpdateTimer->start();
     }
@@ -97,7 +125,6 @@ void AmurCore::initialize()
 
 void AmurCore::connMenu()
 {
-    connect(joystickDialog, &JoystickDialog::accepted, this, &AmurCore::fetchJoystickId);
 
     // File menu
     connect(ui->action_Joystick, SIGNAL(triggered()), this, SLOT(joystickDialogOpen()));
@@ -114,7 +141,11 @@ void AmurCore::connMenu()
 
 void AmurCore::joystickDialogOpen()
 {
+    // Do not teleoperate while the operator moves sticks for calibration.
+    if (joystickController) joystickController->stop();
     joystickDialog->exec();
+    // Both OK and Cancel require a fresh sample/deadman release.
+    fetchJoystickId();
 }
 
 void AmurCore::connectDialogOpen()
@@ -148,23 +179,24 @@ void AmurCore::mapDialogOpen()
 
 void AmurCore::robotInfoDialogOpen()
 {
+    rc::api::v2::RobotInfo info;
+    if (sensors) {
+        std::unique_lock<std::mutex> lock;
+        if (grpcMutex) {
+            lock = std::unique_lock<std::mutex>(*grpcMutex);
+        }
+        if (sensors->has_robot_info()) {
+            info.CopyFrom(sensors->robot_info());
+        }
+    }
+    robotInfoDialog->setRobotInfo(info);
     robotInfoDialog->show(); // Немодальное открытие
 }
 
 void AmurCore::resizeEvent(QResizeEvent *event)
 {    
-    Q_UNUSED(event);
-    Mat rgb;
-    if (outputMat.channels() == 3) {
-        cv::cvtColor(outputMat, rgb, cv::COLOR_BGR2RGB);
-    } else {
-        rgb = outputMat;
-    }
-    QImage qimgOut((uchar*) rgb.data, rgb.cols, rgb.rows, rgb.step, QImage::Format_RGB888);
-    ui->OutLabel->setPixmap(QPixmap::fromImage(qimgOut).scaled(
-                    this->width() - 16,
-                    this->height() - 60
-                    ));
+    QMainWindow::resizeEvent(event);
+    outMat(outputMat);
     if (videoSourceCombo && !updatingVideoSources) {
         if (!videoConfigTimer) {
             videoConfigTimer = new QTimer(this);
@@ -200,15 +232,15 @@ void AmurCore::onSensorsUpdated()
 
 void AmurCore::fetchJoystickId()
 {
-    if(joyThread)
     {
-        joyThread->stopThreads();
-        joyThread->deleteLater();
-        joyThread = nullptr;
+        std::lock_guard<std::mutex> lock(*joyState->mutex);
+        ++joyState->generation;
+        joyState->connected = false;
+        joyState->sample_time = {};
     }
-
-    joyThread = new Joystick(joyState);
-    joyThread->addThread();
+    delete joystickController;
+    joystickController = new Joystick(joyState, this);
+    joystickController->start();
 }
 
 void AmurCore::startTimer()
@@ -222,16 +254,21 @@ void AmurCore::startTimer()
 void AmurCore::startCap()
 {
     capture.release();
-
+    if (captureState) {
+        captureState->stop.store(true);
+        captureState.reset();
+    }
+    // Do not display or calibrate a stale frame after a stream change.
+    sourceMat.release();
+    undistortedMat.release();
+    outputMat = imread("data/images/no_picture.jpeg");
+    outMat(outputMat);
     if (videoStreamPipeline.empty()) {
         return;
     }
 
     const std::string pipeline = videoStreamPipeline;
     auto state = std::make_shared<CaptureState>();
-    if (captureState) {
-        captureState->stop.store(true);
-    }
     captureState = state;
 
     std::thread([state, pipeline]() {
@@ -282,6 +319,10 @@ void AmurCore::frameUpdate()
 
 void AmurCore::outMat(Mat &toOut)
 {
+    if (toOut.empty()) {
+        ui->OutLabel->clear();
+        return;
+    }
     Mat rgb;
     if (toOut.channels() == 3) {
         cv::cvtColor(toOut, rgb, cv::COLOR_BGR2RGB);
@@ -304,11 +345,89 @@ void AmurCore::undistortMat(Mat &inMat, Mat &outMat)
         outMat = inMat;
 }
 
+void AmurCore::updateBatteryStatus()
+{
+    if (!batteryStatusLabel || !sensors) {
+        return;
+    }
+    if (!network || (!authenticatedNetwork_ && network->getRobots().isEmpty())) {
+        batteryStatusLabel->clear();
+        batteryStatusLabel->setVisible(false);
+        return;
+    }
+
+    // Take a consistent copy; the ROS agent updates this protobuf under the
+    // same mutex used by the operator's gRPC receive path.
+    Power::BatteryState battery;
+    bool available = false;
+    {
+        std::unique_lock<std::mutex> lock;
+        if (grpcMutex) {
+            lock = std::unique_lock<std::mutex>(*grpcMutex);
+        }
+        available = sensors->has_batterystate() &&
+                    (!authenticatedNetwork_ || sensors->has_robot_info());
+        if (available) {
+            battery.CopyFrom(sensors->batterystate());
+        }
+    }
+
+    const QString display = available ? batteryStatusText(battery) : QString{};
+    batteryStatusLabel->setText(display);
+    batteryStatusLabel->setVisible(!display.isEmpty());
+}
+
+void AmurCore::updateBaseStatus()
+{
+    if (!baseStatusLabel || !sensors || !grpcMutex) return;
+    rc::api::v2::BaseState state;
+    bool available = false;
+    {
+        std::lock_guard<std::mutex> lock(*grpcMutex);
+        available = sensors->has_robot_info() && sensors->robot_info().has_base() &&
+                    sensors->has_base_state();
+        if (available) state = sensors->base_state();
+    }
+    if (!available || !state.has_velocity()) {
+        baseStatusLabel->clear();
+        baseStatusLabel->hide();
+        return;
+    }
+    const auto &v = state.velocity();
+    baseStatusLabel->setText(tr("v: %1 %2 %3 m/s | ω: %4 %5 %6 rad/s")
+        .arg(v.linear().x(), 0, 'f', 2).arg(v.linear().y(), 0, 'f', 2)
+        .arg(v.linear().z(), 0, 'f', 2).arg(v.angular().x(), 0, 'f', 2)
+        .arg(v.angular().y(), 0, 'f', 2).arg(v.angular().z(), 0, 'f', 2));
+    baseStatusLabel->show();
+}
+
 void AmurCore::updateStatusMessage()
 {
+    if (authenticatedNetwork_) {
+        rc::api::v2::RobotInfo info;
+        if (grpcMutex && sensors) {
+            std::lock_guard<std::mutex> lock(*grpcMutex);
+            if (sensors->has_robot_info()) info = sensors->robot_info();
+        }
+        currentRobotId = QString::fromStdString(info.robot_id());
+        const auto message = currentRobotId.isEmpty() ? tr("No authenticated robot connected") :
+            tr("Connected to %1 (%2) via TLS")
+                .arg(QString::fromStdString(info.display_name()), currentRobotId);
+        if (message != statusMessage) {
+            statusMessage = message;
+            statusLabel->setText(message);
+        }
+        return;
+    }
     const RobotList robots = network->getRobots();
     if (robots.isEmpty()) {
         currentRobotId.clear();
+        // The last received Sensors snapshot can outlive its gRPC peer.
+        // Never display that robot's battery after disconnect.
+        if (batteryStatusLabel) {
+            batteryStatusLabel->clear();
+            batteryStatusLabel->setVisible(false);
+        }
         if (statusMessage != "No robot connected") {
             statusMessage = "No robot connected";
             statusLabel->setText(statusMessage);
@@ -397,8 +516,25 @@ void AmurCore::updateVideoSources()
         status = sensors->video_stream().status();
     }
 
+    // Format may change independently of camera inventory or active source.
+    if (videoFormatLabel) {
+        const auto &format = status.format();
+        const bool confirmed = status.has_format() && status.has_active_source() &&
+            !status.active_source().name().empty() && format.width() > 0 && format.height() > 0 &&
+            std::isfinite(format.fps()) && format.fps() > 0 && format.bitrate_kbps() > 0;
+        const auto description = confirmed ? tr("Video: %1×%2 @ %3 fps")
+            .arg(format.width()).arg(format.height()).arg(format.fps(), 0, 'g', 3) : QString{};
+        videoFormatLabel->setToolTip(confirmed
+            ? tr("Encoder target: %1 kbps. This is not measured network throughput.")
+                .arg(format.bitrate_kbps())
+            : QString{});
+        if (videoFormatLabel->text() != description) videoFormatLabel->setText(description);
+        videoFormatLabel->setVisible(confirmed);
+    }
+
     if (status.sources_size() == 0) {
-        return;
+        // No cached request may suppress a new request for the next session.
+        lastVideoSourceName.clear();
     }
 
     QStringList signature_parts;

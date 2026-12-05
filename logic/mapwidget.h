@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <vector>
 #include <mutex>
+#include <memory>
 #include <functional>
 
 struct PoseQuaternion {
@@ -60,6 +61,7 @@ public:
     void setRobotOrientation(double yaw);
 
     void setRobotPose(double posX, double posY, PoseQuaternion quaternion);
+    void clearRobotPose();
     struct ZoneOverlay {
         std::uint32_t id{0};
         std::uint32_t typeId{0};
@@ -154,8 +156,8 @@ private:
     std::mutex m_mutex;     // Мьютекс для защиты данных карты
     bool m_firstMapLoaded = false;  // Флаг, была ли карта уже загружена
 
-    double m_originX;
-    double m_originY;
+    double m_originX{0.0};
+    double m_originY{0.0};
     double m_mapResolution; // Метр/пиксель
 
     // Переменные для масштабирования и панорамирования
@@ -169,6 +171,7 @@ private:
 
     // Переменные для положения робота
     QPixmap m_robotPixmap; // Изображение робота (треугольник)
+    bool m_hasRobotPose = false;
     float m_robot_x;
     float m_robot_y;
     double m_robot_theta; // Ориентация в радианах

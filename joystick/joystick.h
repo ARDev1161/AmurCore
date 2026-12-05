@@ -1,7 +1,7 @@
 #ifndef JOYSTICK_H
 #define JOYSTICK_H
 
-#include "joystickstateworker.h"
+#include "getstatebyjoy.h"
 #include "joystickdialog.h"
 
 class Joystick: public QObject
@@ -9,15 +9,13 @@ class Joystick: public QObject
     Q_OBJECT
 
     std::shared_ptr<JoyState> joyState;
+    std::unique_ptr<GetStateByJoystick> controller_;
 public:
-    Joystick(const std::shared_ptr<JoyState> state);
+    explicit Joystick(const std::shared_ptr<JoyState> state, QObject *parent = nullptr);
     ~Joystick();
 
-    void addThread();
-    void stopThreads();
-
-signals:
-    void stopAll(); //остановка всех потоков
+    void start();
+    void stop();
 };
 
 #endif // JOYSTICK_H

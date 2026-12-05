@@ -4,6 +4,7 @@
 #include <vector>
 #include <mutex>
 #include <cmath>
+#include <QUuid>
 
 namespace {
 
@@ -93,6 +94,7 @@ private:
 
         auto* navCmd = controls_->mutable_navcontrol();
         navCmd->Clear();
+        navCmd->set_command_id(QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString());
         return navCmd;
     }
 
@@ -250,6 +252,13 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
     groupLayout->addWidget(goalListWidget);
     waypointsGroupBox->setLayout(groupLayout);
 
+    auto *removeWaypoint = new QPushButton(tr("Remove selected"), this);
+    removeWaypoint->setEnabled(false);
+    groupLayout->addWidget(removeWaypoint);
+    connect(removeWaypoint, &QPushButton::clicked, this, &NavDialog::removeSelectedGoal);
+    connect(goalListWidget, &QListWidget::currentRowChanged, removeWaypoint,
+            [removeWaypoint](int row) { removeWaypoint->setEnabled(row >= 0); });
+
     QPushButton *clearWaypoints = new QPushButton("Clear waypoints", this);
     groupLayout->addWidget(clearWaypoints);
     connect(clearWaypoints, &QPushButton::clicked, this, &NavDialog::clearGoals);
@@ -308,11 +317,7 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
 
     statusTaskLabel = new QLabel("", this);
     commandsLayout->addWidget(statusTaskLabel);
-    connect(timer, &QTimer::timeout, this, [=]() {
-        QString newData = taskStatusAsString();
-        statusTaskLabel->setText("Status: " + newData);
-        updateStateFromStatus();
-    });
+    connect(timer, &QTimer::timeout, this, &NavDialog::updateStateFromStatus);
 
     commandsGroupBox->setLayout(commandsLayout);
 
@@ -370,8 +375,11 @@ bool NavDialog::hasMapChanged() const
         return false;
 
     // Проверяем изменения в размерах карты
-    if (mapPtr->map().width() != previousWidth ||
-        mapPtr->map().height() != previousHeight) {
+    const auto &grid = mapPtr->map();
+    if (grid.width() != previousWidth || grid.height() != previousHeight ||
+        grid.resolution() != previousResolution ||
+        grid.origin().position_x() != previousOriginX ||
+        grid.origin().position_y() != previousOriginY) {
         return true;
     }
 
@@ -385,38 +393,39 @@ bool NavDialog::hasMapChanged() const
     return !std::equal(currentData.begin(), currentData.end(), previousData.begin());
 }
 
-bool NavDialog::hasPoseChanged() const
+bool NavDialog::hasPoseChanged()
 {
-    if (!mapPtr)
-        return false;
-
-    bool result = false;
-
-    // Первичная инициализация. +1 для того чтобы данные отличались при первом запуске
-    static int prevPoseX = mapPtr->robotpose().position_x() + 1;
-    static int prevPoseY = mapPtr->robotpose().position_y() + 1;
-    static PoseQuaternion prevQ = {0,0,0,0};
-
-    if(prevPoseX != mapPtr->robotpose().position_x() ||
-       prevPoseY != mapPtr->robotpose().position_y() ||
-       prevQ != poseToQuaternion(mapPtr->robotpose()))
-        result = true;
-
-    prevPoseX = mapPtr->robotpose().position_x();
-    prevPoseY = mapPtr->robotpose().position_y();
-    prevQ = poseToQuaternion(mapPtr->robotpose());
-
-    return result;
+    if (!mapPtr->has_robotpose()) {
+        const bool hadPose = previousPose.has_value();
+        previousPose.reset();
+        return hadPose;
+    }
+    const auto &pose = mapPtr->robotpose();
+    const bool changed = !previousPose ||
+        previousPose->position_x() != pose.position_x() ||
+        previousPose->position_y() != pose.position_y() ||
+        poseToQuaternion(*previousPose) != poseToQuaternion(pose);
+    if (changed) previousPose = pose;
+    return changed;
 }
 
-PoseQuaternion NavDialog::poseToQuaternion(map_service::Pose pose) const
+PoseQuaternion NavDialog::poseToQuaternion(const map_service::Pose &pose) const
 {
-    // Извлекаем данные позы робота
     return {pose.orientation_x(),
             pose.orientation_y(),
             pose.orientation_z(),
             pose.orientation_w()};
+}
 
+void NavDialog::removeSelectedGoal()
+{
+    const int row = goalListWidget->currentRow();
+    if (row < 0 || static_cast<std::size_t>(row) >= navigationGoalsList->size()) return;
+    navigationGoalsList->erase(navigationGoalsList->begin() + row);
+    recordGoalsSnapshot();
+    refreshGoalList();
+    mapWidget->update();
+    updateStateFromGoals();
 }
 
 void NavDialog::clearGoals()
@@ -430,21 +439,24 @@ void NavDialog::clearGoals()
 
 void NavDialog::sendGoals()
 {
-    {
-        std::scoped_lock lock(grpcMutex_);
-        lastNavStatus = static_cast<Navigation::CommandStatus>(sensors->navcontrolstatus().status());
+    std::scoped_lock lock(grpcMutex_);
+    if (!sensors->has_robot_info() || !navCmdBuilder) {
+        statusTaskLabel->setText(tr("Navigation unavailable: no active robot session"));
+        return;
     }
-    if(navTaskState == NavTaskState::Busy) {
-        stopNavigation();
-        awaitingNavAck = true;
+    if (navTaskState == NavTaskState::Busy) {
+        if (awaitingNavCancel) return;
+        navCmdBuilder->buildCancelTask();
+        awaitingNavCancel = true;
+        statusTaskLabel->setText(tr("Waiting for cancellation result"));
     } else {
-        if(isFollowWaypoints)
-            followWaypoints();
-        else
-            goThroughPoses();
-        setTaskState(NavTaskState::Busy);
-        awaitingNavAck = true;
+        if (navigationGoalsList->empty()) return;
+        if (isFollowWaypoints) navCmdBuilder->buildFollowWaypoints(*navigationGoalsList);
+        else navCmdBuilder->buildGoThroughPoses(*navigationGoalsList);
+        statusTaskLabel->setText(tr("Waiting for navigation result"));
     }
+    pendingNavId = controls->navcontrol().command_id();
+    setTaskState(NavTaskState::Busy);
 }
 
 void NavDialog::undoGoals()
@@ -463,43 +475,6 @@ void NavDialog::redoGoals()
         mapWidget->update();
         updateStateFromGoals();
     }
-}
-
-void NavDialog::followWaypoints()
-{
-    std::scoped_lock lock(grpcMutex_);
-    if(navCmdBuilder)
-        navCmdBuilder->buildFollowWaypoints(*navigationGoalsList);
-}
-
-void NavDialog::goThroughPoses()
-{
-    std::scoped_lock lock(grpcMutex_);
-    if(navCmdBuilder)
-        navCmdBuilder->buildGoThroughPoses(*navigationGoalsList);
-}
-
-void NavDialog::stopNavigation()
-{
-    std::scoped_lock lock(grpcMutex_);
-    if(navCmdBuilder)
-        navCmdBuilder->buildCancelTask();
-}
-
-QString NavDialog::taskStatusAsString()
-{
-    std::scoped_lock lock(grpcMutex_);
-    int statusValue = sensors->mutable_navcontrolstatus()->status();
-    const google::protobuf::EnumDescriptor* descriptor = Navigation::CommandStatus_descriptor();
-    if (descriptor) {
-        const google::protobuf::EnumValueDescriptor* enumValue = descriptor->FindValueByNumber(statusValue);
-        if (enumValue)
-        {
-            absl::string_view nameView = enumValue->name();
-            return QString::fromLatin1(nameView.data(), static_cast<int>(nameView.size()));
-        }
-    }
-    return QString("Unknown status");
 }
 
 void NavDialog::recordGoalsSnapshot()
@@ -541,51 +516,45 @@ void NavDialog::updateStateFromGoals()
 
 void NavDialog::updateStateFromStatus()
 {
-    if(!sensors)
-        return;
+    if (pendingNavId.empty()) return;
 
-    Navigation::CommandStatus status;
+    Navigation::NavCommandResponse reply;
+    bool sessionLost = false;
     {
         std::scoped_lock lock(grpcMutex_);
-        status = static_cast<Navigation::CommandStatus>(sensors->navcontrolstatus().status());
-    }
-    if(navTaskState == NavTaskState::Busy && awaitingNavAck) {
-        // Ждём подтверждения от робота; держим Busy пока статус не изменится.
-        if(status != lastNavStatus) {
-            awaitingNavAck = false;
+        if (!sensors->has_robot_info() || controls->navcontrol().command_id() != pendingNavId) {
+            sessionLost = true;
         } else {
-            lastNavStatus = status;
-            return;
+            const auto &status = sensors->navcontrolstatus();
+            if (status.command_id() != pendingNavId) return;
+            reply = status;
+            if (reply.status() != Navigation::IN_PROGRESS) controls->clear_navcontrol();
         }
     }
 
-    switch (status) {
-        case Navigation::CommandStatus::IN_PROGRESS:
-            setTaskState(NavTaskState::Busy);
-            break;
-        case Navigation::CommandStatus::SUCCESS:
-            if(navigationGoalsList && !navigationGoalsList->empty()) {
-                if(isPatrolMode) {
-                    sendGoals();
-                } else {
-                    setTaskState(NavTaskState::Ready);
-                }
-            } else {
-                setTaskState(NavTaskState::Idle);
-            }
-            break;
-        case Navigation::CommandStatus::FAILURE:
-        case Navigation::CommandStatus::CANCELED:
-            if(navigationGoalsList && !navigationGoalsList->empty())
-                setTaskState(NavTaskState::Ready);
-            else
-                setTaskState(NavTaskState::Idle);
-            break;
-        default:
-            updateStateFromGoals();
-            break;
+    if (!sessionLost && reply.status() == Navigation::IN_PROGRESS) {
+        if (!awaitingNavCancel && reply.has_response() && reply.response().has_follow_waypoints_feedback()) {
+            statusTaskLabel->setText(tr("Navigating to waypoint %1")
+                .arg(reply.response().follow_waypoints_feedback().current_waypoint() + 1));
+        }
+        return;
     }
-    lastNavStatus = status;
+
+    const bool patrolAgain = !sessionLost && reply.status() == Navigation::SUCCESS &&
+                             isPatrolMode && !awaitingNavCancel;
+    pendingNavId.clear();
+    awaitingNavCancel = false;
+    setTaskState(navigationGoalsList->empty() ? NavTaskState::Idle : NavTaskState::Ready);
+    if (sessionLost) {
+        statusTaskLabel->setText(tr("Connection lost; navigation result unavailable"));
+    } else {
+        switch (reply.status()) {
+            case Navigation::SUCCESS: statusTaskLabel->setText(tr("Navigation completed")); break;
+            case Navigation::CANCELED: statusTaskLabel->setText(tr("Navigation canceled")); break;
+            default: statusTaskLabel->setText(tr("Navigation failed")); break;
+        }
+    }
+    if (patrolAgain) sendGoals();
 }
 
 void NavDialog::setTaskState(NavTaskState state)
@@ -631,6 +600,7 @@ void NavDialog::onMapUpdated()
     PoseQuaternion robotQuat {};
     bool mapChanged = false;
     bool poseChanged = false;
+    bool hasPose = false;
     bool zonesChanged = false;
     std::vector<MapWidget::ZoneOverlay> zonesCopy;
 
@@ -641,8 +611,7 @@ void NavDialog::onMapUpdated()
             navContainer->setEnabled(false);
             return;
         }
-        if(!navContainer->isEnabled() && !(mapPtr->map().data().empty()))
-            navContainer->setEnabled(true);
+        navContainer->setEnabled(!mapPtr->map().data().empty());
 
         mapChanged = hasMapChanged();
         poseChanged = hasPoseChanged();
@@ -665,9 +634,13 @@ void NavDialog::onMapUpdated()
             previousData = dataCopy;
             previousWidth = width;
             previousHeight = height;
+            previousResolution = resolution;
+            previousOriginX = originX;
+            previousOriginY = originY;
         }
 
-        if (poseChanged) {
+        hasPose = mapPtr->has_robotpose();
+        if (poseChanged && hasPose) {
             robotX = mapPtr->robotpose().position_x();
             robotY = mapPtr->robotpose().position_y();
             robotQuat = poseToQuaternion(mapPtr->robotpose());
@@ -702,7 +675,8 @@ void NavDialog::onMapUpdated()
 
     if (poseChanged) {
         // Обновляем позицию робота в MapWidget
-        mapWidget->setRobotPose(robotX, robotY, robotQuat);
+        if (hasPose) mapWidget->setRobotPose(robotX, robotY, robotQuat);
+        else mapWidget->clearRobotPose();
     }
 
     if (zonesChanged) {

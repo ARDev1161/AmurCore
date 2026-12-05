@@ -80,6 +80,10 @@ void CamCalibrate::getCalibInfo()
 
 void CamCalibrate::frameUpdate()
 {
+    if (!sourceMat || sourceMat->empty()) {
+        ui->OutLabel->clear();
+        return;
+    }
     if(started)
         getCalibInfo();
 

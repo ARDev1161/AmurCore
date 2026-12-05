@@ -68,7 +68,11 @@ class AmurCore : public QMainWindow
     NavDialog *navigationDialog;
     RobotInfoDialog *robotInfoDialog;
     QLabel *statusLabel;
-    QComboBox *videoSourceCombo;
+    QLabel *batteryStatusLabel = nullptr;
+    QLabel *baseStatusLabel = nullptr;
+    QLabel *videoFormatLabel = nullptr;
+    bool authenticatedNetwork_ = false;
+    QComboBox *videoSourceCombo = nullptr;
     bool updatingVideoSources = false;
     int videoBitrateKbps = 800;
     int lastVideoWidth = 0;
@@ -86,7 +90,7 @@ class AmurCore : public QMainWindow
     std::shared_ptr<map_service::GetMapResponse> map;
     std::mutex *grpcMutex = nullptr;
 
-    Joystick *joyThread = nullptr;
+    Joystick *joystickController = nullptr;
     std::shared_ptr<JoyState> joyState;
     Logic *amurLogic;
 
@@ -135,6 +139,8 @@ private:
     void connMenu();
     void worker();
     void updateStatusMessage();
+    void updateBatteryStatus();
+    void updateBaseStatus();
     void outMat(Mat &toOut);
     void undistortMat(Mat &inMat, Mat &outMat);
     void setupVideoControls();

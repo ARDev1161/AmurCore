@@ -20,6 +20,7 @@
 #include "network/networkcontroller.h"
 #include "network/protobuf/robot.pb.h"
 #include <memory>
+#include <optional>
 #include <vector>
 
 using namespace Robot;
@@ -60,6 +61,7 @@ private slots:
      */
     void onMapUpdated();
     void clearGoals();
+    void removeSelectedGoal();
     void sendGoals();
     void undoGoals();
     void redoGoals();
@@ -91,13 +93,16 @@ private:
     QCheckBox *patrolCheckBox {nullptr};
     QPushButton *sendGoalsButton {nullptr};
     QLabel *statusTaskLabel {nullptr};
-    Navigation::CommandStatus lastNavStatus {Navigation::CommandStatus::SUCCESS};
-    bool awaitingNavAck {false};
+    std::string pendingNavId;
+    bool awaitingNavCancel {false};
 
     // Предыдущие данные карты для проверки изменений
     std::vector<int8_t> previousData;
     int previousWidth;
     int previousHeight;
+    double previousResolution{0.0};
+    double previousOriginX{0.0};
+    double previousOriginY{0.0};
     std::uint64_t previousZoneSignature {0};
     QElapsedTimer lastUpdateTimer;
 
@@ -110,13 +115,11 @@ private:
      * @brief Проверяет, изменились ли данные положения робота.
      * @return true, если положение изменилось; иначе false.
      */
-    bool hasPoseChanged() const;
+    std::optional<map_service::Pose> previousPose;
+    bool hasPoseChanged();
 
-    PoseQuaternion poseToQuaternion(map_service::Pose pose) const;
+    PoseQuaternion poseToQuaternion(const map_service::Pose &pose) const;
 
-    void followWaypoints();
-    void goThroughPoses();
-    void stopNavigation();
     void refreshGoalList();
     void recordGoalsSnapshot();
     void updateStateFromGoals();
@@ -126,7 +129,6 @@ private:
     void stopUpdates();
 
     std::shared_ptr<std::vector<QPointF>> navigationGoalsList;
-    QString taskStatusAsString();
     NavTaskState navTaskState {NavTaskState::Idle};
 };
 
