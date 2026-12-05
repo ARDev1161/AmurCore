@@ -99,6 +99,16 @@ public:
         return index >= 0 && index < getJoystickNumButtons() && SDL_JoystickGetButton(m_joystick, index);
     }
 
+    QString profileKey() const {
+        if (!m_joystick) return {};
+        char guid[33] = {};
+        SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(m_joystick), guid, sizeof(guid));
+        return QString::fromLatin1(guid) + QStringLiteral("_") + QString::number(getJoystickNumAxes());
+    }
+    int hat(int index) const {
+        return index >= 0 && index < getJoystickNumHats() ? SDL_JoystickGetHat(m_joystick, index) : 0;
+    }
+
     int test_haptic();
     static void refreshDevices();
     static QVector<JoystickDevice> availableDevices();

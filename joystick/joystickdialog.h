@@ -3,52 +3,67 @@
 
 #include <QDialog>
 #include <QVector>
-
-#include "v_joystick_adapter.h"
 #include "getstatebyjoy.h"
 
-namespace Ui {
-class JoystickDialog;
-}
+class QComboBox;
+class QLabel;
+class QPushButton;
+class QSpinBox;
+class QTableWidget;
+class QTimer;
+class QShowEvent;
+class AxisCurveWidget;
 
 class JoystickDialog : public QDialog
 {
     Q_OBJECT
 
 public:
-    explicit JoystickDialog(const std::shared_ptr<JoyState> state, QWidget *parent = 0);
-    ~JoystickDialog();
+    explicit JoystickDialog(const std::shared_ptr<JoyState> state, QWidget *parent = nullptr);
+    ~JoystickDialog() override = default;
+
+public slots:
+    void accept() override;
+    void reject() override;
 
 protected:
     void showEvent(QShowEvent *event) override;
 
-private:
-    Ui::JoystickDialog *ui;
-    QVector<bool> buttonVector;
-    enum { MAX_JOYSTICK_BUTTONS = 30 };
-
-    std::shared_ptr<JoyState> joyState;
-    VJoystickAdapter* joyAdapter;
-
-    void setDefaultText();
-    void initFields();
-    void connMenu();
-    void setDialog();
-    void refreshDeviceList();
-    int loadJoy(int joyId);
-
 private slots:
-    int connectToJoystick();
+    void connectToJoystick();
     void disconnectFromJoystick();
     void scanJoystickDevice();
+    void refreshDeviceList();
+    void updatePreview();
+    void selectRateAxis(int index);
+    void storeRates();
 
-    void axisSetup(int id, int state);
-    void hatSetup(int id, int state);
-    void buttonSetup(int id, bool state);
-    void ballSetup(int id, int stateX, int stateY);
+private:
+    void buildUi();
+    void setDialog();
+    bool loadJoy(int id);
+    void buildAxisRows();
+    void saveProfile();
+    void loadProfile();
 
-    void on_JoystickDialog_accepted();
-    void on_JoystickDialog_rejected();
+    std::shared_ptr<JoyState> joyState;
+    VJoystickAdapter *joyAdapter = nullptr;
+    QVector<joystick::AxisResponse> draft;
+    QString profileKey;
+
+    QComboBox *deviceCombo = nullptr;
+    QPushButton *connectButton = nullptr;
+    QPushButton *disconnectButton = nullptr;
+    QPushButton *rescanButton = nullptr;
+    QLabel *deviceInfo = nullptr;
+    QLabel *buttonsInfo = nullptr;
+    QTableWidget *axesTable = nullptr;
+    QComboBox *rateAxis = nullptr;
+    QSpinBox *centerRate = nullptr;
+    QSpinBox *maxRate = nullptr;
+    QSpinBox *expo = nullptr;
+    AxisCurveWidget *curve = nullptr;
+    QTimer *previewTimer = nullptr;
 };
 
-#endif // JOYSTICKDIALOG_H
+#endif

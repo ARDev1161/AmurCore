@@ -125,7 +125,6 @@ void AmurCore::initialize()
 
 void AmurCore::connMenu()
 {
-    connect(joystickDialog, &JoystickDialog::accepted, this, &AmurCore::fetchJoystickId);
 
     // File menu
     connect(ui->action_Joystick, SIGNAL(triggered()), this, SLOT(joystickDialogOpen()));
@@ -142,7 +141,11 @@ void AmurCore::connMenu()
 
 void AmurCore::joystickDialogOpen()
 {
+    // Do not teleoperate while the operator moves sticks for calibration.
+    if (joystickController) joystickController->stop();
     joystickDialog->exec();
+    // Both OK and Cancel require a fresh sample/deadman release.
+    fetchJoystickId();
 }
 
 void AmurCore::connectDialogOpen()

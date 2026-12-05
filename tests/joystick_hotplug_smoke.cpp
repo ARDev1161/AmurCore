@@ -5,6 +5,10 @@
 #include <QElapsedTimer>
 #include <QPushButton>
 #include <QThread>
+#include <QTemporaryDir>
+#include <QSettings>
+#include <QSpinBox>
+#include <QTableWidget>
 #include <functional>
 
 static void require(bool ok, const char *message)
@@ -33,7 +37,7 @@ static int indexFor(SDL_JoystickID id)
 
 static SDL_JoystickID attach()
 {
-    const int index = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, 6, 16, 1);
+    const int index = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, 7, 16, 1);
     require(index >= 0, SDL_GetError());
     const auto id = SDL_JoystickGetDeviceInstanceID(index);
     require(id >= 0, "Virtual joystick instance ID missing");
@@ -50,6 +54,9 @@ static void detach(SDL_JoystickID id)
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+    QTemporaryDir profiles;
+    require(profiles.isValid(), "Cannot isolate settings");
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, profiles.path());
     auto state = std::make_shared<JoyState>();
     JoystickDialog dialog(state);
     auto *combo = dialog.findChild<QComboBox *>("joystickComboBox");
@@ -70,8 +77,31 @@ int main(int argc, char **argv)
     require(combo->currentData().toInt() == selected, "Rescan lost instance selection");
 
     connectButton->click();
+    auto *table = dialog.findChild<QTableWidget *>("axisTable");
+    require(table != nullptr, "Missing axis table");
+    auto *center = qobject_cast<QSpinBox *>(table->cellWidget(0, 2));
+    auto *deadzone = qobject_cast<QSpinBox *>(table->cellWidget(0, 3));
+    require(center && deadzone, "Missing calibration fields");
+    center->setValue(1000);
+    deadzone->setValue(90);
+    auto *rateAxis = dialog.findChild<QComboBox *>("rateAxis");
+    auto *maxRate = dialog.findChild<QSpinBox *>("maxRate");
+    auto *centerRate = dialog.findChild<QSpinBox *>("centerRate");
+    auto *expo = dialog.findChild<QSpinBox *>("expo");
+    require(rateAxis && maxRate && centerRate && expo && rateAxis->count() == 7, "Missing per-axis rates");
+    rateAxis->setCurrentIndex(6);
+    maxRate->setValue(80);
+    centerRate->setValue(30);
+    expo->setValue(60);
+    rateAxis->setCurrentIndex(0);
+    require(maxRate->value() == 100, "Rates leaked between axes");
     dialog.accept();
     require(state->joyId == selected, "Wrong device committed");
+    require(state->axisResponses.value(0).center == 1000 && state->axisResponses.value(0).deadzone == 90,
+            "Calibration not committed");
+    require(state->axisResponses.size() == 7 && state->axisResponses[6].maxRate == 80
+            && state->axisResponses[6].centerRate == 30 && state->axisResponses[6].expo == 60,
+            "Rates not committed independently");
     Joystick controller(state);
     controller.start();
     waitFor([&] { return state->connected; }, "Selected joystick was not sampled");
@@ -80,9 +110,17 @@ int main(int argc, char **argv)
     require(handle != nullptr, "Failed to open virtual joystick for input");
     require(SDL_JoystickSetVirtualAxis(handle, 0, 12345) == 0, SDL_GetError());
     require(SDL_JoystickSetVirtualButton(handle, 0, 1) == 0, SDL_GetError());
-    waitFor([&] { return state->joystickXaxis == 12345 && !state->buttonVector.isEmpty() && state->buttonVector[0]; },
+    require(SDL_JoystickSetVirtualAxis(handle, 6, 32767) == 0, SDL_GetError());
+    waitFor([&] { return state->joystickXaxis == joystick::output(12345, state->axisResponses[0]) && state->rawAxes.value(0) == 12345 && !state->buttonVector.isEmpty() && state->buttonVector[0]; },
             "Teleoperation did not receive live samples");
 
+    waitFor([&] { return state->processedAxes.value(6) == 26214; }, "Seventh axis rate not applied");
+    dialog.show();
+    center = qobject_cast<QSpinBox *>(table->cellWidget(0, 2));
+    require(center && center->value() == 1000, "Applied profile not loaded");
+    center->setValue(-10000);
+    dialog.reject();
+    require(state->axisResponses.value(0).center == 1000, "Cancel changed active profile");
     dialog.show();
     detach(selected);
     waitFor([&] { return !state->connected && combo->findData(selected) < 0; },
@@ -97,6 +135,8 @@ int main(int argc, char **argv)
     require(!state->connected && state->joyId == -1, "Reconnect rearmed control automatically");
     combo->setCurrentIndex(combo->findData(reconnected));
     connectButton->click();
+    center = qobject_cast<QSpinBox *>(table->cellWidget(0, 2));
+    require(center && center->value() == 1000, "Profile not restored after reconnect");
     dialog.accept();
     require(state->joyId == reconnected, "Explicit reconnect failed");
     controller.start();

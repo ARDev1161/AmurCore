@@ -5,10 +5,8 @@
 namespace {
 double normalized(int raw)
 {
-    constexpr double deadzone = 0.06;
-    const double v = std::clamp(raw / 32767.0, -1.0, 1.0);
-    if (std::abs(v) <= deadzone) return 0.0;
-    return std::copysign((std::abs(v) - deadzone) / (1.0 - deadzone), v);
+    // Center, deadzone and rates have already been applied by the joystick engine.
+    return std::clamp(raw / 32767.0, -1.0, 1.0);
 }
 }
 

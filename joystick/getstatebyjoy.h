@@ -7,6 +7,7 @@
 #include <QDebug>
 #include "v_joystick_adapter.h"
 #include "joystick_factory.h"
+#include "axisresponse.h"
 #include <memory>
 #include <mutex>
 #include <chrono>
@@ -21,6 +22,9 @@ struct JoyState{
     std::chrono::steady_clock::time_point sample_time{};
 
     QVector<bool> buttonVector; // Buttons state
+    QVector<joystick::AxisResponse> axisResponses; // Applied profile, immutable during a generation
+    QVector<int> rawAxes;
+    QVector<int> processedAxes;
 
     int joystickXaxis = 0;
     int joystickYaxis = 0;

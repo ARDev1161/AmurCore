@@ -38,6 +38,8 @@ void GetStateByJoystick::invalidate(bool clearSelection)
     joyState->connected = false;
     joyState->sample_time = {};
     joyState->buttonVector.clear();
+    joyState->rawAxes.clear();
+    joyState->processedAxes.clear();
     joyState->joystickXaxis = joyState->joystickYaxis = joyState->joystickXrotation = 0;
     joyState->joystickYrotation = joyState->joystickZLTaxis = joyState->joystickZRTaxis = 0;
     joyState->joystickPOV0 = 0;
@@ -64,12 +66,22 @@ void GetStateByJoystick::poll()
     const int n = std::clamp(joyAdapter->getJoystickNumButtons(), 0, int(MAX_JOYSTICK_BUTTONS));
     QVector<bool> buttons(n);
     for (int i = 0; i < n; ++i) buttons[i] = joyAdapter->button(i);
-    const int x = joyAdapter->axis(0), y = -joyAdapter->axis(1);
-    const int lt = joyAdapter->axis(2), rx = joyAdapter->axis(3);
-    const int ry = -joyAdapter->axis(4), rt = joyAdapter->axis(5);
+    QVector<int> rawAxes;
+    const int axes = joyAdapter->getJoystickNumAxes();
+    for (int i = 0; i < axes; ++i) rawAxes.append(joyAdapter->axis(i));
     if (!joyAdapter->isConnected()) { invalidate(true); return; }
     std::lock_guard<std::mutex> lock(*joyState->mutex);
     if (joyState->generation != generation_) return;
+    QVector<int> processed;
+    for (int i = 0; i < rawAxes.size(); ++i) {
+        const auto c = joyState->axisResponses.value(i, joystick::defaultResponse(i));
+        processed.append(joystick::output(rawAxes[i], c));
+    }
+    joyState->rawAxes = rawAxes;
+    joyState->processedAxes = processed;
+    const int x = processed.value(0), y = -processed.value(1);
+    const int lt = processed.value(2), rx = processed.value(3);
+    const int ry = -processed.value(4), rt = processed.value(5);
     joyState->buttonVector = buttons;
     joyState->joystickXaxis = x;
     joyState->joystickYaxis = y;
