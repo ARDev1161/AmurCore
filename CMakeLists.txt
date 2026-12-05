@@ -204,6 +204,11 @@ if(RC_API_V2_TESTING)
     target_link_libraries(rc_api_v2_nav_ui_test PRIVATE LogicCore NetworkController AMURProtos Qt5::Widgets)
     add_test(NAME rc_api_v2_nav_ui COMMAND rc_api_v2_nav_ui_test)
     set_tests_properties(rc_api_v2_nav_ui PROPERTIES TIMEOUT 12 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    add_executable(rc_api_v2_joystick_hotplug_test tests/joystick_hotplug_smoke.cpp)
+    target_include_directories(rc_api_v2_joystick_hotplug_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(rc_api_v2_joystick_hotplug_test PRIVATE JoystickHandler AMURProtos Qt5::Widgets ${SDL2_LIBRARIES})
+    add_test(NAME rc_api_v2_joystick_hotplug COMMAND rc_api_v2_joystick_hotplug_test)
+    set_tests_properties(rc_api_v2_joystick_hotplug PROPERTIES TIMEOUT 12 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     add_test(NAME rc_api_v2_ui COMMAND rc_api_v2_ui_test)
     set_tests_properties(rc_api_v2_ui PROPERTIES
         TIMEOUT 12

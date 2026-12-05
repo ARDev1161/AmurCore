@@ -14,10 +14,14 @@ GetStateByJoystick::GetStateByJoystick(const std::shared_ptr<JoyState> state,
     if (id >= 0 && joyAdapter && joyAdapter->open(id)) {
         pollTimer = new QTimer(this);
         connect(pollTimer, &QTimer::timeout, this, &GetStateByJoystick::poll);
+        connect(joyAdapter.get(), &VJoystickAdapter::disconnected, this, [this] {
+            pollTimer->stop();
+            invalidate(true);
+        });
         pollTimer->start(LoopTime);
         poll();
     } else {
-        invalidate();
+        invalidate(true);
     }
 }
 
@@ -26,10 +30,11 @@ GetStateByJoystick::~GetStateByJoystick()
     stop();
 }
 
-void GetStateByJoystick::invalidate()
+void GetStateByJoystick::invalidate(bool clearSelection)
 {
     std::lock_guard<std::mutex> lock(*joyState->mutex);
     if (joyState->generation != generation_) return;
+    if (clearSelection) joyState->joyId = -1;
     joyState->connected = false;
     joyState->sample_time = {};
     joyState->buttonVector.clear();
@@ -50,7 +55,7 @@ void GetStateByJoystick::poll()
     // Read current device state, not cached events. A stationary stick is
     // still a fresh sample; an unplugged device cannot refresh the deadman.
     if (!joyAdapter || !joyAdapter->isConnected()) {
-        invalidate();
+        invalidate(true);
         if (pollTimer) pollTimer->stop();
         if (joyAdapter) joyAdapter->close();
         return;
@@ -62,7 +67,7 @@ void GetStateByJoystick::poll()
     const int x = joyAdapter->axis(0), y = -joyAdapter->axis(1);
     const int lt = joyAdapter->axis(2), rx = joyAdapter->axis(3);
     const int ry = -joyAdapter->axis(4), rt = joyAdapter->axis(5);
-    if (!joyAdapter->isConnected()) { invalidate(); return; }
+    if (!joyAdapter->isConnected()) { invalidate(true); return; }
     std::lock_guard<std::mutex> lock(*joyState->mutex);
     if (joyState->generation != generation_) return;
     joyState->buttonVector = buttons;

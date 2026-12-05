@@ -19,6 +19,7 @@ AmurCore::AmurCore(QWidget *parent) :
 
 AmurCore::~AmurCore()
 {
+    delete joystickController;
     if (captureState) {
         captureState->stop.store(true);
     }
@@ -234,15 +235,9 @@ void AmurCore::fetchJoystickId()
         joyState->connected = false;
         joyState->sample_time = {};
     }
-    if(joyThread)
-    {
-        joyThread->stopThreads();
-        joyThread->deleteLater();
-        joyThread = nullptr;
-    }
-
-    joyThread = new Joystick(joyState);
-    joyThread->addThread();
+    delete joystickController;
+    joystickController = new Joystick(joyState, this);
+    joystickController->start();
 }
 
 void AmurCore::startTimer()

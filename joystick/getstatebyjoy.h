@@ -14,7 +14,7 @@
 #include "network/protobuf/robot.pb.h"
 
 struct JoyState{
-    int joyId = -1;
+    int joyId = -1; // SDL instance ID; never a device index
     std::shared_ptr<std::mutex> mutex = std::make_shared<std::mutex>();
     std::uint64_t generation = 0;
     bool connected = false;
@@ -53,7 +53,7 @@ public:
 private slots:
     void poll();
 private:
-    void invalidate();
+    void invalidate(bool clearSelection = false);
 };
 
 #endif // GETSTATEBYJOY_H

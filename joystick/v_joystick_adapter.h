@@ -19,13 +19,22 @@
 #ifndef __V_JOYSTICK_ADAPTER_H
 #define __V_JOYSTICK_ADAPTER_H
 
-#include <QThread>
+#include <QObject>
 #include <QString>
-#include <QStringList>
-#include <atomic>
+#include <QVector>
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_joystick.h>
 #include <SDL2/SDL_haptic.h>
+
+class SdlJoystickService;
+
+struct JoystickDevice
+{
+    SDL_JoystickID id;
+    QString name;
+    bool operator==(const JoystickDevice &other) const { return id == other.id && name == other.name; }
+    bool operator!=(const JoystickDevice &other) const { return !(*this == other); }
+};
 
 class VJoystickAdapter : public QObject
 {
@@ -50,7 +59,8 @@ public:
     explicit VJoystickAdapter(QObject *parent = 0);
     ~VJoystickAdapter();
 
-    bool open(int id);
+    // The ID is an SDL instance ID, not a transient device index.
+    bool open(SDL_JoystickID id);
     void close();
     bool isConnected() const
     {
@@ -90,37 +100,21 @@ public:
     }
 
     int test_haptic();
-    static int getNumAvailableJoystick();
-    static QStringList getAvailableJoystickName();
+    static void refreshDevices();
+    static QVector<JoystickDevice> availableDevices();
 
 signals:
+    void devicesChanged();
+    void disconnected();
     void sigButtonChanged(int id, bool state);
     void sigAxisChanged(int id, int state);
     void sigHatChanged(int id, int state);
     void sigBallChanged(int id, int stateX, int stateY);
 
 private:
-    class               VJoystickThread;
-
-    SDL_Joystick*       m_joystick;
-    VJoystickThread*    m_joystickThread;
-};
-
-class VJoystickAdapter::VJoystickThread : public QThread
-{
-    Q_OBJECT
-
-public:
-    inline VJoystickThread(VJoystickAdapter* adapter) : m_adapter(adapter) { }
-    inline void requestStop() { m_stopRequested.store(true); }
-    inline void clearStop() { m_stopRequested.store(false); }
-
-protected:
-    virtual void run();
-
-private:
-    std::atomic_bool m_stopRequested{false};
-    VJoystickAdapter *m_adapter;
+    friend class SdlJoystickService;
+    void dispatch(const SDL_Event &event);
+    SDL_Joystick *m_joystick = nullptr;
 };
 
 #endif // __V_JOYSTICK_ADAPTER_H

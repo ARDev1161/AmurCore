@@ -18,128 +18,187 @@
 
 #include "v_joystick_adapter.h"
 
-VJoystickAdapter::VJoystickAdapter(QObject *parent) :
-    QObject(parent),
-    m_joystick(0)
+#include <QCoreApplication>
+#include <QDebug>
+#include <QPointer>
+#include <QThread>
+#include <QTimer>
+#include <algorithm>
+
+// One SDL lifetime and one event pump for preview and teleoperation.
+// All SDL access runs on the Qt application thread.
+class SdlJoystickService : public QObject
 {
-    SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK);
-    SDL_JoystickEventState(SDL_ENABLE);
-    m_joystickThread = new VJoystickThread(this);
+public:
+    explicit SdlJoystickService(QObject *parent) : QObject(parent)
+    {
+        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+        if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) != 0) {
+            qWarning() << "SDL joystick initialization failed:" << SDL_GetError();
+            return;
+        }
+        ready_ = true;
+        SDL_JoystickEventState(SDL_ENABLE);
+        QObject::connect(&timer_, &QTimer::timeout, this, [this] { pump(); });
+        timer_.start(10);
+        pump();
+    }
+
+    ~SdlJoystickService() override
+    {
+        timer_.stop();
+        if (ready_) SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
+    }
+
+    void add(VJoystickAdapter *adapter) { adapters_.append(QPointer<VJoystickAdapter>(adapter)); }
+    void remove(VJoystickAdapter *adapter)
+    {
+        adapters_.erase(std::remove_if(adapters_.begin(), adapters_.end(),
+            [adapter](const QPointer<VJoystickAdapter> &p) { return p.isNull() || p.data() == adapter; }),
+            adapters_.end());
+    }
+
+    bool ready() const { return ready_; }
+    QVector<JoystickDevice> devices() const { return devices_; }
+
+    void pump()
+    {
+        if (!ready_ || pumping_) return;
+        pumping_ = true;
+        SDL_PumpEvents();
+        SDL_JoystickUpdate();
+
+        // Drain the SDL queue once and fan out events to matching handles.
+        SDL_Event events[64];
+        int count;
+        do {
+            count = SDL_PeepEvents(events, 64, SDL_GETEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT);
+            for (int i = 0; i < count; ++i) {
+                const auto adapters = adapters_;
+                for (const auto &adapter : adapters)
+                    if (adapter) adapter->dispatch(events[i]);
+            }
+        } while (count == 64);
+
+        QVector<JoystickDevice> next;
+        SDL_LockJoysticks();
+        const int n = SDL_NumJoysticks();
+        for (int i = 0; i < n; ++i) {
+            const auto id = SDL_JoystickGetDeviceInstanceID(i);
+            if (id >= 0) next.append(JoystickDevice{id, QString::fromUtf8(SDL_JoystickNameForIndex(i))});
+        }
+        SDL_UnlockJoysticks();
+
+        const bool changed = devices_ != next;
+        devices_ = next;
+        const auto adapters = adapters_;
+        for (const auto &adapter : adapters) {
+            if (adapter && adapter->m_joystick && !adapter->isConnected()) {
+                adapter->close();
+                emit adapter->disconnected();
+            }
+            if (adapter && changed) emit adapter->devicesChanged();
+        }
+        pumping_ = false;
+    }
+
+private:
+    bool ready_ = false;
+    bool pumping_ = false;
+    QTimer timer_;
+    QVector<QPointer<VJoystickAdapter>> adapters_;
+    QVector<JoystickDevice> devices_;
+};
+
+static QPointer<SdlJoystickService> &servicePointer()
+{
+    static QPointer<SdlJoystickService> instance;
+    return instance;
+}
+
+static SdlJoystickService *service()
+{
+    auto *app = QCoreApplication::instance();
+    Q_ASSERT(app && QThread::currentThread() == app->thread());
+    auto &instance = servicePointer();
+    if (!instance) instance = new SdlJoystickService(app);
+    return instance.data();
+}
+
+VJoystickAdapter::VJoystickAdapter(QObject *parent) : QObject(parent)
+{
+    service()->add(this);
 }
 
 VJoystickAdapter::~VJoystickAdapter()
 {
     close();
-    delete m_joystickThread;
-    SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK);
+    if (servicePointer()) servicePointer()->remove(this);
 }
 
-bool VJoystickAdapter::open(int id)
+bool VJoystickAdapter::open(SDL_JoystickID id)
 {
-    if(m_joystick)
-    {
-        if(SDL_JoystickGetAttached(m_joystick))
-            return false;
-        close();
-    }
+    close();
+    auto *manager = service();
+    if (id < 0 || !manager->ready()) return false;
 
-    if(id < 0 || id >= SDL_NumJoysticks())
-        return false;
-
-    m_joystick = SDL_JoystickOpen(id);
-    if(m_joystick && SDL_JoystickGetAttached(m_joystick))
-    {
-        if(!m_joystickThread->isRunning())
-        {
-            m_joystickThread->clearStop();
-            m_joystickThread->start();
-        }
+    // Resolve the instance ID now: device indices can shift on hotplug.
+    SDL_LockJoysticks();
+    const int n = SDL_NumJoysticks();
+    for (int i = 0; i < n; ++i) {
+        if (SDL_JoystickGetDeviceInstanceID(i) != id) continue;
+        m_joystick = SDL_JoystickOpen(i);
+        break;
     }
-    else if (m_joystick) {
+    const bool opened = isConnected() && getJoystickId() == id;
+    if (!opened && m_joystick) {
         SDL_JoystickClose(m_joystick);
         m_joystick = nullptr;
     }
-
-    return m_joystick;
+    SDL_UnlockJoysticks();
+    if (!opened) qWarning() << "Cannot open SDL joystick instance" << id << SDL_GetError();
+    return opened;
 }
 
 void VJoystickAdapter::close()
 {
-    if(m_joystick)
-    {
-        m_joystickThread->requestStop();
-
-        m_joystickThread->wait();
+    if (m_joystick) {
         SDL_JoystickClose(m_joystick);
-        m_joystick = 0;
+        m_joystick = nullptr;
     }
 }
 
-void VJoystickAdapter::VJoystickThread::run()
+void VJoystickAdapter::dispatch(const SDL_Event &event)
 {
-    SDL_Event joyEvent;
-    bool running = true;
-
-    while(running)
-    {
-        if(m_stopRequested.load())
-            break;
-
-        if(!SDL_WaitEventTimeout(&joyEvent, 50))
-            continue;
-
-        if(joyEvent.type == SDL_QUIT)
-        {
-            running = false;
-            continue;
-        }
-
-        const int adapterJoystickId = m_adapter->getJoystickId();
-        switch(joyEvent.type)
-        {
-        case SDL_JOYAXISMOTION:
-            if(joyEvent.jaxis.which == adapterJoystickId)
-                emit m_adapter->sigAxisChanged(joyEvent.jaxis.axis, joyEvent.jaxis.value);
-            break;
-
-        case SDL_JOYHATMOTION:
-            if(joyEvent.jhat.which == adapterJoystickId)
-                emit m_adapter->sigHatChanged(joyEvent.jhat.hat, joyEvent.jhat.value);
-            break;
-
-        case SDL_JOYBALLMOTION:
-            if(joyEvent.jball.which == adapterJoystickId)
-                emit m_adapter->sigBallChanged(joyEvent.jball.ball, joyEvent.jball.xrel, joyEvent.jball.yrel);
-            break;
-
-        case SDL_JOYBUTTONDOWN:
-        case SDL_JOYBUTTONUP:
-            if(joyEvent.jbutton.which == adapterJoystickId)
-                emit m_adapter->sigButtonChanged(joyEvent.jbutton.button, joyEvent.jbutton.state);
-            break;
-
-        default:
-            break;
-        }
+    if (!isConnected()) return;
+    const auto id = getJoystickId();
+    switch (event.type) {
+    case SDL_JOYAXISMOTION:
+        if (event.jaxis.which == id) emit sigAxisChanged(event.jaxis.axis, event.jaxis.value);
+        break;
+    case SDL_JOYHATMOTION:
+        if (event.jhat.which == id) emit sigHatChanged(event.jhat.hat, event.jhat.value);
+        break;
+    case SDL_JOYBALLMOTION:
+        if (event.jball.which == id) emit sigBallChanged(event.jball.ball, event.jball.xrel, event.jball.yrel);
+        break;
+    case SDL_JOYBUTTONDOWN:
+    case SDL_JOYBUTTONUP:
+        if (event.jbutton.which == id) emit sigButtonChanged(event.jbutton.button, event.jbutton.state);
+        break;
+    default:
+        break;
     }
 }
 
-int VJoystickAdapter::getNumAvailableJoystick()
+void VJoystickAdapter::refreshDevices()
 {
-    SDL_JoystickUpdate();
-    return SDL_NumJoysticks();
+    service()->pump();
 }
 
-QStringList VJoystickAdapter::getAvailableJoystickName()
+QVector<JoystickDevice> VJoystickAdapter::availableDevices()
 {
-    QStringList joyNames;
-
-    int joyNum = getNumAvailableJoystick();
-
-    for(int i = 0; i < joyNum; ++i)
-        joyNames.push_back(QString(SDL_JoystickNameForIndex(i)));
-
-    return joyNames;
+    return service()->devices();
 }
 
 int VJoystickAdapter::test_haptic() {

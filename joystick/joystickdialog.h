@@ -19,6 +19,9 @@ public:
     explicit JoystickDialog(const std::shared_ptr<JoyState> state, QWidget *parent = 0);
     ~JoystickDialog();
 
+protected:
+    void showEvent(QShowEvent *event) override;
+
 private:
     Ui::JoystickDialog *ui;
     QVector<bool> buttonVector;
@@ -27,12 +30,11 @@ private:
     std::shared_ptr<JoyState> joyState;
     VJoystickAdapter* joyAdapter;
 
-    int joyId = -1;
-
     void setDefaultText();
     void initFields();
     void connMenu();
     void setDialog();
+    void refreshDeviceList();
     int loadJoy(int joyId);
 
 private slots:

@@ -1,5 +1,7 @@
 #include "joystickdialog.h"
 #include "ui_joystickdialog.h"
+#include <QShowEvent>
+#include <QSignalBlocker>
 
 JoystickDialog::JoystickDialog(const std::shared_ptr<JoyState> state, QWidget *parent) :
     QDialog(parent),
@@ -18,15 +20,13 @@ JoystickDialog::JoystickDialog(const std::shared_ptr<JoyState> state, QWidget *p
 
 JoystickDialog::~JoystickDialog()
 {
-    disconnectFromJoystick();
-
-    delete ui;
     delete joyAdapter;
+    delete ui;
 }
 
 void JoystickDialog::initFields()
 {
-    joyAdapter = new VJoystickAdapter(nullptr);
+    joyAdapter = new VJoystickAdapter(this);
     buttonVector = QVector<bool>(MAX_JOYSTICK_BUTTONS);
     buttonVector.fill(false);
 
@@ -37,51 +37,75 @@ void JoystickDialog::initFields()
 
 void JoystickDialog::connMenu()
 {
-    connect(ui->connectPushButton, SIGNAL(clicked()), this, SLOT(connectToJoystick()));
-    connect(ui->disconnectPushButton, SIGNAL(clicked()), this, SLOT(disconnectFromJoystick()));
-    connect(ui->rescanPushButton, SIGNAL(clicked()), this, SLOT(scanJoystickDevice()));
+    connect(ui->connectPushButton, &QPushButton::clicked, this, &JoystickDialog::connectToJoystick);
+    connect(ui->disconnectPushButton, &QPushButton::clicked, this, &JoystickDialog::disconnectFromJoystick);
+    connect(ui->rescanPushButton, &QPushButton::clicked, this, &JoystickDialog::scanJoystickDevice);
+    connect(joyAdapter, &VJoystickAdapter::devicesChanged, this, &JoystickDialog::refreshDeviceList);
+    connect(joyAdapter, &VJoystickAdapter::disconnected, this, &JoystickDialog::disconnectFromJoystick);
+    connect(joyAdapter, &VJoystickAdapter::sigButtonChanged, this, &JoystickDialog::buttonSetup);
+    connect(joyAdapter, &VJoystickAdapter::sigAxisChanged, this, &JoystickDialog::axisSetup);
+    connect(joyAdapter, &VJoystickAdapter::sigHatChanged, this, &JoystickDialog::hatSetup);
+    connect(joyAdapter, &VJoystickAdapter::sigBallChanged, this, &JoystickDialog::ballSetup);
 }
 
-void JoystickDialog::scanJoystickDevice()
+void JoystickDialog::showEvent(QShowEvent *event)
 {
-    ui->joystickComboBox->clear();
-    ui->joystickComboBox->addItems(VJoystickAdapter::getAvailableJoystickName());
-}
-
-void JoystickDialog::setDialog()
-{
+    QDialog::showEvent(event);
+    scanJoystickDevice();
     int selected;
     {
         std::lock_guard<std::mutex> lock(*joyState->mutex);
         selected = joyState->joyId;
     }
-    if( (joyAdapter->getJoystickId() < 0) && (selected >= 0))
-        loadJoy(selected);
+    if (selected >= 0 && !joyAdapter->isConnected()) loadJoy(selected);
+    setDialog();
+}
 
-    if( joyAdapter->getJoystickId() < 0 )
-    {
+void JoystickDialog::scanJoystickDevice()
+{
+    VJoystickAdapter::refreshDevices();
+    refreshDeviceList();
+}
+
+void JoystickDialog::refreshDeviceList()
+{
+    auto *combo = ui->joystickComboBox;
+    const int selected = joyAdapter->isConnected() ? joyAdapter->getJoystickId()
+        : (combo->currentIndex() >= 0 ? combo->currentData().toInt() : -1);
+    const QSignalBlocker blocker(combo);
+    combo->clear();
+    for (const auto &device : VJoystickAdapter::availableDevices())
+        combo->addItem(device.name, int(device.id));
+    const int index = combo->findData(selected);
+    if (index >= 0) combo->setCurrentIndex(index);
+    ui->connectPushButton->setEnabled(!joyAdapter->isConnected() && combo->count() > 0);
+}
+
+void JoystickDialog::setDialog()
+{
+    const bool connected = joyAdapter->isConnected();
+    ui->joystickStateBox->setEnabled(connected);
+    ui->joystickInformationBox->setEnabled(connected);
+    ui->connectPushButton->setEnabled(!connected && ui->joystickComboBox->count() > 0);
+    ui->disconnectPushButton->setEnabled(connected);
+    ui->joystickComboBox->setEnabled(!connected);
+    ui->rescanPushButton->setEnabled(true);
+
+    if (!connected) {
+        buttonVector.fill(false);
         setDefaultText();
+        return;
     }
-    else
-    {
-        QString joyName = joyAdapter->getJoystickName();
-        if(joyName == "")
-            joyName = "Not connected";
 
-        ui->joystickNameLabel->setText(joyName);
-        ui->joystickIdLabel->setText(tr("%1").arg(joyAdapter->getJoystickId()));
-        ui->joystickAxisLabel->setText(tr("%1").arg(joyAdapter->getJoystickNumAxes()));
-        ui->joystickHatsLabel->setText(tr("%1").arg(joyAdapter->getJoystickNumHats()));
-        ui->joystickBallsLabel->setText(tr("%1").arg(joyAdapter->getJoystickNumBalls()));
-        ui->joystickButtonsLabel->setText(tr("%1").arg(joyAdapter->getJoystickNumButtons()));
-
-        ui->joystickStateBox->setEnabled(true);
-        ui->joystickInformationBox->setEnabled(true);
-        ui->connectPushButton->setDisabled(true);
-        ui->disconnectPushButton->setEnabled(true);
-        ui->joystickComboBox->setDisabled(true);
-        ui->rescanPushButton->setDisabled(true);
-    }
+    ui->joystickNameLabel->setText(joyAdapter->getJoystickName());
+    ui->joystickIdLabel->setText(QString::number(joyAdapter->getJoystickId()));
+    ui->joystickAxisLabel->setText(QString::number(joyAdapter->getJoystickNumAxes()));
+    ui->joystickHatsLabel->setText(QString::number(joyAdapter->getJoystickNumHats()));
+    ui->joystickBallsLabel->setText(QString::number(joyAdapter->getJoystickNumBalls()));
+    ui->joystickButtonsLabel->setText(QString::number(joyAdapter->getJoystickNumButtons()));
+    ui->joystickComboBox->setCurrentIndex(ui->joystickComboBox->findData(joyAdapter->getJoystickId()));
+    for (int i = 0; i < 6; ++i) axisSetup(i, joyAdapter->axis(i));
+    for (int i = 0; i < buttonVector.size(); ++i) buttonSetup(i, joyAdapter->button(i));
 }
 
 void JoystickDialog::setDefaultText()
@@ -105,66 +129,29 @@ void JoystickDialog::setDefaultText()
 
 int JoystickDialog::loadJoy(int joyId)
 {
-    if(joyAdapter->open(joyId))
-    {
-        connect(joyAdapter, SIGNAL(sigButtonChanged(int,bool)), this, SLOT(buttonSetup(int,bool)));
-        connect(joyAdapter, SIGNAL(sigAxisChanged(int,int)), this, SLOT(axisSetup(int,int)));
-        connect(joyAdapter, SIGNAL(sigHatChanged(int,int)), this, SLOT(hatSetup(int,int)));
-        connect(joyAdapter, SIGNAL(sigBallChanged(int,int,int)), this, SLOT(ballSetup(int,int,int)));
-    }
-    else
-        return -1;
-
-    return 0;
+    return joyAdapter->open(joyId) ? 0 : -1;
 }
 
 int JoystickDialog::connectToJoystick()
 {
-    int code = 0;
-    int joyComboBox = ui->joystickComboBox->currentIndex();
-
-    if(joyComboBox != -1)
-    {
-        joyId = joyComboBox;
-
-        if((code = loadJoy(joyId)) != 0)
-            return code;
-    }
-
+    if (ui->joystickComboBox->currentIndex() < 0) return -1;
+    const int code = loadJoy(ui->joystickComboBox->currentData().toInt());
     setDialog();
-
     return code;
 }
 
 void JoystickDialog::disconnectFromJoystick()
 {
-    if(joyAdapter->isConnected())
-    {
-        joyAdapter->close();
-        disconnect(joyAdapter, SIGNAL(sigButtonChanged(int, bool)), this, SLOT(buttonSetup(int,bool)));
-        disconnect(joyAdapter, SIGNAL(sigAxisChanged(int,int)), this, SLOT(axisSetup(int,int)));
-        disconnect(joyAdapter, SIGNAL(sigHatChanged(int,int)), this, SLOT(hatSetup(int,int)));
-        disconnect(joyAdapter, SIGNAL(sigBallChanged(int,int,int)), this, SLOT(ballSetup(int,int,int)));
-    }
-
-    ui->joystickStateBox->setDisabled(true);
-    ui->joystickInformationBox->setDisabled(true);
-
-    ui->connectPushButton->setEnabled(true);
-    ui->disconnectPushButton->setDisabled(true);
-    ui->joystickComboBox->setEnabled(true);
-    ui->rescanPushButton->setEnabled(true);
-
-    setDefaultText();
-    scanJoystickDevice();
+    joyAdapter->close();
+    setDialog();
+    refreshDeviceList();
 }
 
 void JoystickDialog::on_JoystickDialog_accepted()
 {
-    scanJoystickDevice();
     {
         std::lock_guard<std::mutex> lock(*joyState->mutex);
-        joyState->joyId = this->joyId;
+        joyState->joyId = joyAdapter->isConnected() ? joyAdapter->getJoystickId() : -1;
         ++joyState->generation;
         joyState->connected = false;
         joyState->sample_time = {};
