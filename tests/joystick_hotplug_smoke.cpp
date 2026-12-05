@@ -9,6 +9,10 @@
 #include <QSettings>
 #include <QSpinBox>
 #include <QTableWidget>
+#include <QToolButton>
+#include <QLabel>
+#include <QHBoxLayout>
+#include <QPixmap>
 #include <functional>
 
 static void require(bool ok, const char *message)
@@ -79,9 +83,33 @@ int main(int argc, char **argv)
     connectButton->click();
     auto *table = dialog.findChild<QTableWidget *>("axisTable");
     require(table != nullptr, "Missing axis table");
-    auto *center = qobject_cast<QSpinBox *>(table->cellWidget(0, 2));
-    auto *deadzone = qobject_cast<QSpinBox *>(table->cellWidget(0, 3));
-    require(center && deadzone, "Missing calibration fields");
+    require(table->columnCount() == 6, "Capture center must not occupy a separate column");
+    auto *centerCell = table->cellWidget(0, 2);
+    auto *deadzoneCell = table->cellWidget(0, 3);
+    require(centerCell && deadzoneCell, "Missing calibration cells");
+    auto *center = centerCell->findChild<QSpinBox *>("axisCenter0");
+    auto *capture = centerCell->findChild<QToolButton *>("axisCapture0");
+    auto *deadzone = deadzoneCell->findChild<QSpinBox *>("axisDeadzone0");
+    auto *sign = deadzoneCell->findChild<QLabel *>("axisDeadzoneSign0");
+    require(center && capture && deadzone && sign, "Missing calibration fields");
+    require(deadzone->prefix().isEmpty() && sign->text() == QString::fromUtf8("±"),
+            "Deadzone sign must be outside numeric input");
+    require(centerCell->layout()->itemAt(0)->widget() == capture &&
+            centerCell->layout()->itemAt(1)->widget() == center,
+            "Capture must be immediately before manual center input");
+    auto *calibrationHandle = SDL_JoystickOpen(indexFor(selected));
+    require(calibrationHandle != nullptr, "Could not open virtual device for calibration");
+    require(SDL_JoystickSetVirtualAxis(calibrationHandle, 0, -1234) == 0, SDL_GetError());
+    waitFor([&] { return table->item(0, 1)->text() == "-1234"; }, "Raw preview did not update");
+    capture->click();
+    require(center->value() == -1234, "Capture center did not use raw value");
+    SDL_JoystickClose(calibrationHandle);
+    auto *legend = dialog.findChild<QLabel *>("ratesLegend");
+    auto *graph = dialog.findChild<QWidget *>("axisCurves");
+    require(legend && graph, "Missing multi-axis graph or legend");
+    for (int i = 0; i < 7; ++i)
+        require(legend->text().contains(QString("Axis %1").arg(i)), "Legend missing axis");
+    require(!graph->grab().isNull(), "Graph failed to render");
     center->setValue(1000);
     deadzone->setValue(90);
     auto *rateAxis = dialog.findChild<QComboBox *>("rateAxis");
@@ -116,7 +144,7 @@ int main(int argc, char **argv)
 
     waitFor([&] { return state->processedAxes.value(6) == 26214; }, "Seventh axis rate not applied");
     dialog.show();
-    center = qobject_cast<QSpinBox *>(table->cellWidget(0, 2));
+    center = table->cellWidget(0, 2)->findChild<QSpinBox *>("axisCenter0");
     require(center && center->value() == 1000, "Applied profile not loaded");
     center->setValue(-10000);
     dialog.reject();
@@ -135,7 +163,7 @@ int main(int argc, char **argv)
     require(!state->connected && state->joyId == -1, "Reconnect rearmed control automatically");
     combo->setCurrentIndex(combo->findData(reconnected));
     connectButton->click();
-    center = qobject_cast<QSpinBox *>(table->cellWidget(0, 2));
+    center = table->cellWidget(0, 2)->findChild<QSpinBox *>("axisCenter0");
     require(center && center->value() == 1000, "Profile not restored after reconnect");
     dialog.accept();
     require(state->joyId == reconnected, "Explicit reconnect failed");

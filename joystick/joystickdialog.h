@@ -43,6 +43,7 @@ private:
     void setDialog();
     bool loadJoy(int id);
     void buildAxisRows();
+    void updateRatesLegend();
     void saveProfile();
     void loadProfile();
 
@@ -63,6 +64,7 @@ private:
     QSpinBox *maxRate = nullptr;
     QSpinBox *expo = nullptr;
     AxisCurveWidget *curve = nullptr;
+    QLabel *ratesLegend = nullptr;
     QTimer *previewTimer = nullptr;
 };
 
