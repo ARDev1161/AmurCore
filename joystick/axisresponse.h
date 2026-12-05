@@ -35,15 +35,30 @@ inline AxisResponse sanitized(AxisResponse c)
     return c;
 }
 
-inline double normalizedInput(int raw, AxisResponse c)
+// All stages use raw SDL counts. Subtract the configured center exactly
+// once, before applying the symmetric deadzone. Use int, not Sint16:
+// a centered axis can span up to 65535 counts.
+struct CenteredInput {
+    int delta = 0;
+    int afterDeadzone = 0;
+    int remainingSpan = 0;
+};
+
+inline CenteredInput centeredInput(int raw, AxisResponse c)
 {
     c = sanitized(c);
     const int delta = std::clamp(raw, rawMin, rawMax) - c.center;
     const int span = delta >= 0 ? rawMax - c.center : c.center - rawMin;
-    const int magnitude = std::abs(delta);
-    if (magnitude <= c.deadzone || span <= c.deadzone) return 0.0;
-    const double x = double(magnitude - c.deadzone) / (span - c.deadzone);
-    return std::copysign(std::clamp(x, 0.0, 1.0), double(delta));
+    const int magnitude = std::max(0, std::abs(delta) - c.deadzone);
+    return {delta, delta < 0 ? -magnitude : magnitude,
+        std::max(0, span - c.deadzone)};
+}
+
+inline double normalizedInput(int raw, AxisResponse c)
+{
+    const auto input = centeredInput(raw, c);
+    if (input.afterDeadzone == 0 || input.remainingSpan == 0) return 0.0;
+    return std::clamp(double(input.afterDeadzone) / input.remainingSpan, -1.0, 1.0);
 }
 
 inline double response(int raw, AxisResponse c)

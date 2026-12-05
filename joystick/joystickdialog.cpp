@@ -187,7 +187,7 @@ QSpinBox *spin(QWidget *parent, int minimum, int maximum, const QString &name = 
     auto *s = new QSpinBox(parent);
     s->setRange(minimum, maximum);
     s->setObjectName(name);
-    s->setKeyboardTracking(false);
+    s->setKeyboardTracking(true);
     return s;
 }
 QTableWidgetItem *readOnly(const QString &text)
@@ -281,13 +281,15 @@ void JoystickDialog::buildUi()
     auto *axisGroup = new QGroupBox(tr("Axis calibration (SDL counts)"), this);
     auto *axisLayout = new QVBoxLayout(axisGroup);
     auto *hint = new QLabel(tr("Center is the raw neutral position. Dead zone is symmetric around it. "
-        "The output is normalized separately on both sides; a center at an endpoint gives a one-sided axis."), axisGroup);
+        "After dead zone shows the centered counts with the dead zone removed. "
+        "The graph uses raw SDL input, so the neutral interval moves with Center. "
+        "The output is normalized separately on both sides."), axisGroup);
     hint->setWordWrap(true);
     axisLayout->addWidget(hint);
-    axesTable = new QTableWidget(0, 6, axisGroup);
+    axesTable = new QTableWidget(0, 7, axisGroup);
     axesTable->setObjectName("axisTable");
     axesTable->setHorizontalHeaderLabels({tr("Axis"), tr("Raw"), tr("Center"), tr("Dead zone"),
-        tr("Raw − center"), tr("Output")});
+        tr("Raw − center"), tr("After dead zone"), tr("Output")});
     axesTable->verticalHeader()->hide();
     axesTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     axesTable->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -720,6 +722,7 @@ void JoystickDialog::buildAxisRows()
         axesTable->setCellWidget(i, 3, deadzoneCell);
         axesTable->setItem(i, 4, readOnly("0"));
         axesTable->setItem(i, 5, readOnly("0"));
+        axesTable->setItem(i, 6, readOnly("0"));
         connect(center, QOverload<int>::of(&QSpinBox::valueChanged), this, [this, i](int value) {
             if (i < draft.size()) { draft[i].center = value; updatePreview(); }
         });
@@ -814,8 +817,16 @@ void JoystickDialog::updatePreview()
         const int raw = joyAdapter->axis(i);
         rawAxes.append(raw);
         axesTable->item(i, 1)->setText(QString::number(raw));
-        axesTable->item(i, 4)->setText(QString::number(raw - draft[i].center));
-        axesTable->item(i, 5)->setText(QString::number(joystick::output(raw, draft[i])));
+        const auto input = joystick::centeredInput(raw, draft[i]);
+        const auto c = joystick::sanitized(draft[i]);
+        axesTable->item(i, 4)->setText(QString::number(input.delta));
+        auto *deadzoneOutput = axesTable->item(i, 5);
+        deadzoneOutput->setText(QString::number(input.afterDeadzone));
+        deadzoneOutput->setToolTip(tr("Raw neutral interval: %1 … %2 (center %3, ±%4)")
+            .arg(std::max(joystick::rawMin, c.center - c.deadzone))
+            .arg(std::min(joystick::rawMax, c.center + c.deadzone))
+            .arg(c.center).arg(c.deadzone));
+        axesTable->item(i, 6)->setText(QString::number(joystick::output(raw, c)));
     }
     curve->setResponses(draft, rawAxes, rateAxis->currentIndex());
     updateProfileStatus();

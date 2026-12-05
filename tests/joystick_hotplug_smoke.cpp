@@ -87,7 +87,7 @@ int main(int argc, char **argv)
     connectButton->click();
     auto *table = dialog.findChild<QTableWidget *>("axisTable");
     require(table != nullptr, "Missing axis table");
-    require(table->columnCount() == 6, "Capture center must not occupy a separate column");
+    require(table->columnCount() == 7, "Missing centered/deadzone/output stages");
     auto *centerCell = table->cellWidget(0, 2);
     auto *deadzoneCell = table->cellWidget(0, 3);
     require(centerCell && deadzoneCell, "Missing calibration cells");
@@ -116,6 +116,19 @@ int main(int argc, char **argv)
     require(!graph->grab().isNull(), "Graph failed to render");
     center->setValue(1000);
     deadzone->setValue(90);
+    auto *shiftedHandle = SDL_JoystickOpen(indexFor(selected));
+    require(shiftedHandle != nullptr, "Could not open shifted test device");
+    for (int raw : {910, 950, 1000, 1050, 1090, 1100, 900, 0}) {
+        require(SDL_JoystickSetVirtualAxis(shiftedHandle, 0, raw) == 0, SDL_GetError());
+        waitFor([&] { return table->item(0, 1)->text().toInt() == raw; }, "Raw preview not updated");
+        const int delta = raw - 1000;
+        const int after = std::max(0, std::abs(delta) - 90) * (delta < 0 ? -1 : 1);
+        require(table->item(0, 4)->text().toInt() == delta, "Wrong centered preview");
+        require(table->item(0, 5)->text().toInt() == after, "Deadzone preview not centered");
+        require(table->item(0, 6)->text().toInt() == joystick::output(raw, {1000, 90, 100, 100, 0}),
+                "Wrong final preview output");
+    }
+    SDL_JoystickClose(shiftedHandle);
     auto *rateAxis = dialog.findChild<QComboBox *>("rateAxis");
     auto *maxRate = dialog.findChild<QSpinBox *>("maxRate");
     auto *centerRate = dialog.findChild<QSpinBox *>("centerRate");
@@ -157,6 +170,12 @@ int main(int argc, char **argv)
 
     auto *handle = SDL_JoystickOpen(indexFor(selected));
     require(handle != nullptr, "Failed to open virtual joystick for input");
+    for (int raw : {1050, 910, 1090, 1100, 0}) {
+        require(SDL_JoystickSetVirtualAxis(handle, 0, raw) == 0, SDL_GetError());
+        waitFor([&] { return state->rawAxes.value(0) == raw &&
+            state->joystickXaxis == joystick::output(raw, {1000, 90, 100, 100, 0}); },
+            "Applied control does not match shifted deadzone preview");
+    }
     require(SDL_JoystickSetVirtualAxis(handle, 0, 12345) == 0, SDL_GetError());
     require(SDL_JoystickSetVirtualButton(handle, 0, 1) == 0, SDL_GetError());
     require(SDL_JoystickSetVirtualAxis(handle, 6, 32767) == 0, SDL_GetError());

@@ -20,6 +20,21 @@ int main() {
     check(output(rawMax,c)==0 && output(rawMin,c)==-outputMax,"reverse one-sided throttle");
     c.center=-10000;
     check(output(-10000,c)==0 && output(-10090,c)==0 && output(-9910,c)==0,"shifted deadzone");
+    // A nonzero center must move BOTH boundaries, not just the zero point.
+    // Check the stage before output quantization (a small nonzero signal
+    // may legitimately round to zero after rates).
+    for (int center : {-32768, -32668, -10000, 10000, 32668, 32767}) {
+        c.center = center;
+        for (int raw = rawMin; raw <= rawMax; ++raw) {
+            const int delta = raw - center;
+            const auto input = centeredInput(raw,c);
+            const int expected = std::max(0, std::abs(delta) - 90) * (delta < 0 ? -1 : 1);
+            check(input.delta == delta && input.afterDeadzone == expected,"centered deadzone stage");
+            check((normalizedInput(raw,c) == 0.0) == (std::abs(delta) <= 90),
+                  "deadzone incorrectly centered at raw zero");
+        }
+        check(output(0,c) != 0,"raw zero incorrectly muted after center shift");
+    }
     c.deadzone=65535;
     check(output(rawMin,c)==0 && output(rawMax,c)==0,"fully muted axis");
     c={0,0,30,80,60};
