@@ -14,8 +14,6 @@ AmurCore::AmurCore(QWidget *parent) :
     config = new ConfigProcessor(configName); // Load config file
     fillFieldsByConfig(); // Fill fields by config file
 
-    outputMat = imread("data/images/no_picture.jpeg");
-
     this->initialize();
 }
 
@@ -193,18 +191,8 @@ void AmurCore::robotInfoDialogOpen()
 
 void AmurCore::resizeEvent(QResizeEvent *event)
 {    
-    Q_UNUSED(event);
-    Mat rgb;
-    if (outputMat.channels() == 3) {
-        cv::cvtColor(outputMat, rgb, cv::COLOR_BGR2RGB);
-    } else {
-        rgb = outputMat;
-    }
-    QImage qimgOut((uchar*) rgb.data, rgb.cols, rgb.rows, rgb.step, QImage::Format_RGB888);
-    ui->OutLabel->setPixmap(QPixmap::fromImage(qimgOut).scaled(
-                    this->width() - 16,
-                    this->height() - 60
-                    ));
+    QMainWindow::resizeEvent(event);
+    outMat(outputMat);
     if (videoSourceCombo && !updatingVideoSources) {
         if (!videoConfigTimer) {
             videoConfigTimer = new QTimer(this);
@@ -272,9 +260,12 @@ void AmurCore::startCap()
         captureState->stop.store(true);
         captureState.reset();
     }
+    // Do not display or calibrate a stale frame after a stream change.
+    sourceMat.release();
+    undistortedMat.release();
+    outputMat = imread("data/images/no_picture.jpeg");
+    outMat(outputMat);
     if (videoStreamPipeline.empty()) {
-        outputMat.release();
-        ui->OutLabel->clear();
         return;
     }
 
@@ -330,6 +321,10 @@ void AmurCore::frameUpdate()
 
 void AmurCore::outMat(Mat &toOut)
 {
+    if (toOut.empty()) {
+        ui->OutLabel->clear();
+        return;
+    }
     Mat rgb;
     if (toOut.channels() == 3) {
         cv::cvtColor(toOut, rgb, cv::COLOR_BGR2RGB);

@@ -78,6 +78,16 @@ jobs:
         run: cmake -S . -B build-ci -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGRPC_FETCHCONTENT=OFF -DBUILD_APPIMAGE=OFF -DRC_API_V2_TESTING=ON
       - name: Compile AmurCore and Qt UI
         run: cmake --build build-ci --parallel 2
+      - name: Smoke test GUI startup without a robot
+        working-directory: build-ci
+        env:
+          QT_QPA_PLATFORM: offscreen
+        shell: bash
+        run: |
+          status=0
+          timeout --kill-after=2s 5s ./AmurCore || status=$?
+          # The event loop should remain alive until timeout terminates it.
+          test "$status" -eq 124
       - name: Run real loopback gRPC transport regression
         run: ctest --test-dir build-ci --output-on-failure -R rc_api_v2_
 
