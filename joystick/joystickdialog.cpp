@@ -11,7 +11,13 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
-#include <QSettings>
+#include <QFileDialog>
+#include <QInputDialog>
+#include <QMessageBox>
+#include <QStyle>
+#include <QLineEdit>
+#include <QFileInfo>
+#include <QDir>
 #include <QShowEvent>
 #include <QSignalBlocker>
 #include <QSpinBox>
@@ -196,8 +202,8 @@ JoystickDialog::JoystickDialog(const std::shared_ptr<JoyState> state, QWidget *p
     : QDialog(parent), joyState(state)
 {
     setWindowTitle(tr("Joystick calibration and rates"));
-    resize(950, 680);
-    setMinimumSize(760, 540);
+    resize(1000, 790);
+    setMinimumSize(800, 620);
     joyAdapter = new VJoystickAdapter(this);
     buildUi();
     connect(joyAdapter, &VJoystickAdapter::devicesChanged, this, &JoystickDialog::refreshDeviceList);
@@ -207,6 +213,7 @@ JoystickDialog::JoystickDialog(const std::shared_ptr<JoyState> state, QWidget *p
     connect(previewTimer, &QTimer::timeout, this, &JoystickDialog::updatePreview);
     previewTimer->start();
     scanJoystickDevice();
+    refreshProfileList();
     setDialog();
 }
 
@@ -230,6 +237,46 @@ void JoystickDialog::buildUi()
     root->addLayout(deviceRow);
     deviceInfo = new QLabel(this);
     root->addWidget(deviceInfo);
+
+    auto *profileGroup = new QGroupBox(tr("Joystick profiles"), this);
+    auto *profileLayout = new QVBoxLayout(profileGroup);
+    auto *profileRow = new QHBoxLayout;
+    profileCombo = new QComboBox(profileGroup);
+    profileCombo->setObjectName("profileComboBox");
+    profileCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    profileCombo->setMinimumContentsLength(18);
+    profileRow->addWidget(new QLabel(tr("Profile:"), profileGroup));
+    profileRow->addWidget(profileCombo, 1);
+    saveButton = new QPushButton(style()->standardIcon(QStyle::SP_DialogSaveButton), tr("Save"), profileGroup);
+    saveButton->setObjectName("saveProfileButton");
+    saveAsButton = new QPushButton(tr("Save as…"), profileGroup);
+    saveAsButton->setObjectName("saveAsProfileButton");
+    deleteButton = new QPushButton(style()->standardIcon(QStyle::SP_TrashIcon), tr("Delete"), profileGroup);
+    deleteButton->setObjectName("deleteProfileButton");
+    profileRow->addWidget(saveButton);
+    profileRow->addWidget(saveAsButton);
+    profileRow->addWidget(deleteButton);
+    profileLayout->addLayout(profileRow);
+    auto *transferRow = new QHBoxLayout;
+    auto *importButton = new QPushButton(tr("Import…"), profileGroup);
+    importButton->setObjectName("importProfileButton");
+    exportButton = new QPushButton(tr("Export…"), profileGroup);
+    exportButton->setObjectName("exportProfileButton");
+    defaultButton = new QPushButton(tr("Set as default"), profileGroup);
+    defaultButton->setObjectName("defaultProfileButton");
+    transferRow->addWidget(importButton);
+    transferRow->addWidget(exportButton);
+    transferRow->addWidget(defaultButton);
+    transferRow->addStretch();
+    profileLayout->addLayout(transferRow);
+    root->addWidget(profileGroup);
+    connect(profileCombo, QOverload<int>::of(&QComboBox::activated), this, &JoystickDialog::selectProfile);
+    connect(saveButton, &QPushButton::clicked, this, [this] { saveProfile(false); });
+    connect(saveAsButton, &QPushButton::clicked, this, [this] { saveProfile(true); });
+    connect(deleteButton, &QPushButton::clicked, this, &JoystickDialog::deleteProfile);
+    connect(importButton, &QPushButton::clicked, this, &JoystickDialog::importProfile);
+    connect(exportButton, &QPushButton::clicked, this, &JoystickDialog::exportProfile);
+    connect(defaultButton, &QPushButton::clicked, this, &JoystickDialog::setDefaultProfile);
 
     auto *axisGroup = new QGroupBox(tr("Axis calibration (SDL counts)"), this);
     auto *axisLayout = new QVBoxLayout(axisGroup);
@@ -297,7 +344,9 @@ void JoystickDialog::buildUi()
     connect(buttons, &QDialogButtonBox::accepted, this, &JoystickDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &JoystickDialog::reject);
     connect(connectButton, &QPushButton::clicked, this, &JoystickDialog::connectToJoystick);
-    connect(disconnectButton, &QPushButton::clicked, this, &JoystickDialog::disconnectFromJoystick);
+    connect(disconnectButton, &QPushButton::clicked, this, [this] {
+        if (confirmDiscard()) disconnectFromJoystick();
+    });
     connect(rescanButton, &QPushButton::clicked, this, &JoystickDialog::scanJoystickDevice);
     connect(rateAxis, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &JoystickDialog::selectRateAxis);
     connect(axesTable, &QTableWidget::currentCellChanged, this, [this](int row, int, int, int) {
@@ -332,63 +381,304 @@ void JoystickDialog::refreshDeviceList()
         : (deviceCombo->currentIndex() >= 0 ? deviceCombo->currentData().toInt() : -1);
     const QSignalBlocker blocker(deviceCombo);
     deviceCombo->clear();
-    for (const auto &device : VJoystickAdapter::availableDevices())
-        deviceCombo->addItem(device.name, int(device.id));
+    for (const auto &device : VJoystickAdapter::availableDevices()) {
+        const auto identity = joyAdapter->isConnected() && device.id == joyAdapter->getJoystickId()
+            ? deviceIdentity : device.identity;
+        const auto preset = profileStore.defaultProfile(identity);
+        QString label = device.name;
+        if (!preset.id.isEmpty()) label += " — " + preset.name;
+        deviceCombo->addItem(label, int(device.id));
+    }
     const int index = deviceCombo->findData(selected);
     if (index >= 0) deviceCombo->setCurrentIndex(index);
     connectButton->setEnabled(!joyAdapter->isConnected() && deviceCombo->count() > 0);
+    updateProfileStatus();
 }
 
 void JoystickDialog::loadProfile()
 {
-    draft.clear();
-    const int count = joyAdapter->getJoystickNumAxes();
-    QSettings settings(QSettings::IniFormat, QSettings::UserScope, "AmurCore", "JoystickProfiles");
-    settings.beginGroup(profileKey);
-    for (int i = 0; i < count; ++i) {
-        auto c = joystick::defaultResponse(i);
-        settings.beginGroup(QString::number(i));
-        c.center = settings.value("center", c.center).toInt();
-        c.deadzone = settings.value("deadzone", c.deadzone).toInt();
-        c.centerRate = settings.value("centerRate", c.centerRate).toInt();
-        c.maxRate = settings.value("maxRate", c.maxRate).toInt();
-        c.expo = settings.value("expo", c.expo).toInt();
-        settings.endGroup();
-        draft.append(joystick::sanitized(c));
+    selectedProfileId.clear();
+    draft = joystick::defaultResponses(deviceIdentity.axes);
+    savedResponses = draft;
+    QString error;
+    if (!profileStore.migrateLegacy(deviceIdentity, &error))
+        qWarning() << "Cannot migrate joystick calibration:" << error;
+    auto preset = profileStore.defaultProfile(deviceIdentity);
+    if (!preset.id.isEmpty()) {
+        selectedProfileId = preset.id;
+        draft = savedResponses = preset.axes;
     }
-    // The active in-memory configuration wins if disk saving failed.
+    // Reopening the same active device preserves the applied (possibly
+    // unsaved) configuration rather than silently changing its response.
     std::lock_guard<std::mutex> lock(*joyState->mutex);
-    if (joyState->joyId == joyAdapter->getJoystickId() && joyState->axisResponses.size() == count)
+    if (joyState->joyId == joyAdapter->getJoystickId() &&
+        joyState->axisResponses.size() == deviceIdentity.axes) {
+        selectedProfileId = joyState->profileId;
+        const auto applied = profileStore.profile(selectedProfileId);
+        if (!applied.device.sameLayout(deviceIdentity)) {
+            selectedProfileId.clear();
+            savedResponses = joystick::defaultResponses(deviceIdentity.axes);
+        } else {
+            savedResponses = applied.axes;
+        }
         draft = joyState->axisResponses;
-}
-
-void JoystickDialog::saveProfile()
-{
-    if (profileKey.isEmpty()) return;
-    QSettings settings(QSettings::IniFormat, QSettings::UserScope, "AmurCore", "JoystickProfiles");
-    settings.beginGroup(profileKey);
-    for (int i = 0; i < draft.size(); ++i) {
-        const auto c = joystick::sanitized(draft[i]);
-        settings.beginGroup(QString::number(i));
-        settings.setValue("center", c.center);
-        settings.setValue("deadzone", c.deadzone);
-        settings.setValue("centerRate", c.centerRate);
-        settings.setValue("maxRate", c.maxRate);
-        settings.setValue("expo", c.expo);
-        settings.endGroup();
     }
-    settings.sync();
-    if (settings.status() != QSettings::NoError) qWarning() << "Cannot save joystick profile";
 }
 
 bool JoystickDialog::loadJoy(int id)
 {
     if (!joyAdapter->open(id)) return false;
-    profileKey = joyAdapter->profileKey();
+    deviceIdentity = joyAdapter->deviceIdentity();
+    if (!deviceIdentity.valid()) {
+        joyAdapter->close();
+        showProfileError(tr("Cannot determine the device identity or input layout."));
+        return false;
+    }
     loadProfile();
     buildAxisRows();
+    refreshProfileList();
+    refreshDeviceList();
     setDialog();
     return true;
+}
+
+bool JoystickDialog::hasUnsavedChanges() const
+{
+    return joyAdapter->isConnected() && !joystick::sameResponses(draft, savedResponses);
+}
+
+void JoystickDialog::commitEditors()
+{
+    if (!joyAdapter->isConnected()) return;
+    for (int i = 0; i < draft.size(); ++i) {
+        axesTable->cellWidget(i, 2)->findChild<QSpinBox *>()->interpretText();
+        axesTable->cellWidget(i, 3)->findChild<QSpinBox *>()->interpretText();
+    }
+    centerRate->interpretText();
+    maxRate->interpretText();
+    expo->interpretText();
+    storeRates();
+}
+
+bool JoystickDialog::confirmDiscard()
+{
+    commitEditors();
+    return !hasUnsavedChanges() ||
+        QMessageBox::question(this, tr("Unsaved joystick settings"),
+            tr("Discard unsaved changes and load another profile?"),
+            QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Cancel) == QMessageBox::Discard;
+}
+
+void JoystickDialog::refreshProfileList()
+{
+    catalog = profileStore.profiles();
+    defaultProfileId = profileStore.defaultProfile(deviceIdentity).id;
+    const bool connected = joyAdapter->isConnected();
+    const QSignalBlocker blocker(profileCombo);
+    profileCombo->clear();
+    if (connected) profileCombo->addItem(tr("Factory defaults"), QString{});
+    for (const auto &p : catalog) {
+        QString label = p.name;
+        if (!connected || !p.device.sameDevice(deviceIdentity))
+            label += " — " + p.device.name;
+        if (connected && p.id == defaultProfileId) label += tr(" (default)");
+        if (connected && !p.device.sameLayout(deviceIdentity)) label += tr(" (different layout)");
+        else if (connected && !p.device.sameDevice(deviceIdentity)) label += tr(" (other device)");
+        profileCombo->addItem(label, p.id);
+    }
+    const int index = profileCombo->findData(selectedProfileId);
+    if (index >= 0) profileCombo->setCurrentIndex(index);
+    else if (connected) {
+        selectedProfileId.clear();
+        profileCombo->setCurrentIndex(0);
+    } else if (profileCombo->count() > 0) {
+        profileCombo->setCurrentIndex(0);
+        selectedProfileId = profileCombo->currentData().toString();
+    } else selectedProfileId.clear();
+    updateProfileStatus();
+}
+
+void JoystickDialog::updateProfileStatus()
+{
+    if (!profileCombo) return;
+    const bool connected = joyAdapter->isConnected();
+    const bool dirty = hasUnsavedChanges();
+    const auto it = std::find_if(catalog.cbegin(), catalog.cend(),
+        [this](const joystick::Profile &p) { return p.id == selectedProfileId; });
+    const bool named = it != catalog.cend();
+    const bool compatible = connected && named && it->device.sameLayout(deviceIdentity);
+    profileCombo->setEnabled(profileCombo->count() > 0);
+    saveButton->setEnabled(connected);
+    saveAsButton->setEnabled(connected);
+    deleteButton->setEnabled(named);
+    exportButton->setEnabled(named);
+    const bool factory = connected && selectedProfileId.isEmpty();
+    defaultButton->setText(factory ? tr("Clear default") : tr("Set as default"));
+    defaultButton->setEnabled(!dirty && ((compatible && selectedProfileId != defaultProfileId) ||
+        (factory && !defaultProfileId.isEmpty())));
+    const int profileIndex = profileCombo->findData(selectedProfileId);
+    if (profileIndex >= 0) {
+        QString label = profileCombo->itemText(profileIndex);
+        const bool starred = label.endsWith(" *");
+        if (dirty && !starred) label += " *";
+        if (!dirty && starred) label.chop(2);
+        if (label != profileCombo->itemText(profileIndex)) profileCombo->setItemText(profileIndex, label);
+    }
+    if (connected) {
+        const int index = deviceCombo->findData(joyAdapter->getJoystickId());
+        if (index >= 0) {
+            QString label = joyAdapter->getJoystickName();
+            if (named) label += " — " + it->name;
+            else if (dirty) label += tr(" — Unsaved calibration");
+            if (dirty) label += " *";
+            if (deviceCombo->itemText(index) != label) deviceCombo->setItemText(index, label);
+        }
+    }
+}
+
+void JoystickDialog::selectProfile(int index)
+{
+    if (index < 0) return;
+    const QString requested = profileCombo->itemData(index).toString();
+    if (!joyAdapter->isConnected()) {
+        selectedProfileId = requested;
+        updateProfileStatus();
+        return;
+    }
+    if (requested == selectedProfileId) return;
+    const int deviceId = joyAdapter->getJoystickId();
+    const auto preset = profileStore.profile(requested);
+    if (!requested.isEmpty() && !preset.device.sameLayout(deviceIdentity)) {
+        showProfileError(tr("This profile has a different number of axes, buttons or hats. "
+                            "It cannot be applied without a compatible layout."));
+        refreshProfileList();
+        return;
+    }
+    if (!confirmDiscard()) { refreshProfileList(); return; }
+    if (!requested.isEmpty() && !preset.device.sameDevice(deviceIdentity)) {
+        if (QMessageBox::warning(this, tr("Profile for another joystick"),
+                tr("'%1' was created for '%2'. Axis order and calibration may differ. "
+                   "Load it for preview and verify every axis before applying?")
+                    .arg(preset.name, preset.device.name),
+                QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes) {
+            refreshProfileList();
+            return;
+        }
+    }
+    if (!joyAdapter->isConnected() || joyAdapter->getJoystickId() != deviceId) return;
+    selectedProfileId = requested;
+    draft = requested.isEmpty() ? joystick::defaultResponses(deviceIdentity.axes) : preset.axes;
+    savedResponses = draft;
+    buildAxisRows();
+    refreshProfileList();
+    refreshDeviceList();
+}
+
+void JoystickDialog::showProfileError(const QString &error)
+{
+    QMessageBox::warning(this, tr("Joystick profile"), error);
+}
+
+void JoystickDialog::saveProfile(bool asNew)
+{
+    if (!joyAdapter->isConnected()) return;
+    commitEditors();
+    const int deviceId = joyAdapter->getJoystickId();
+    auto preset = profileStore.profile(selectedProfileId);
+    // Editing a foreign profile creates a device-specific copy instead
+    // of silently overwriting the source controller's calibration.
+    if (asNew || preset.id.isEmpty() || !preset.device.sameDevice(deviceIdentity)) {
+        bool ok = false;
+        const QString proposed = preset.id.isEmpty() ? deviceIdentity.name : preset.name + tr(" copy");
+        const QString name = QInputDialog::getText(this, tr("Save joystick profile"),
+            tr("Profile name:"), QLineEdit::Normal, proposed, &ok).trimmed();
+        if (!ok || name.isEmpty()) return;
+        if (!joyAdapter->isConnected() || joyAdapter->getJoystickId() != deviceId) return;
+        preset = {};
+        preset.name = name;
+        preset.device = deviceIdentity;
+    }
+    preset.axes = draft;
+    QString error;
+    if (!profileStore.save(preset, &error)) { showProfileError(error); return; }
+    selectedProfileId = preset.id;
+    savedResponses = preset.axes;
+    // First saved profile becomes this device's default. Later saves do not
+    // change an explicit default choice.
+    if (profileStore.defaultProfile(deviceIdentity).id.isEmpty() &&
+        !profileStore.setDefault(deviceIdentity, preset.id, &error)) showProfileError(error);
+    refreshProfileList();
+    refreshDeviceList();
+}
+
+void JoystickDialog::deleteProfile()
+{
+    const auto preset = profileStore.profile(selectedProfileId);
+    if (preset.id.isEmpty()) return;
+    if (QMessageBox::question(this, tr("Delete profile"),
+            tr("Delete '%1' and remove all its default bindings?").arg(preset.name),
+            QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes) return;
+    QString error;
+    if (!profileStore.remove(preset.id, &error)) { showProfileError(error); return; }
+    if (selectedProfileId == preset.id) {
+        selectedProfileId.clear();
+        if (joyAdapter->isConnected()) {
+            savedResponses = joystick::defaultResponses(deviceIdentity.axes);
+            // Keep current edited values as an unsaved draft.
+        }
+    }
+    refreshProfileList();
+    refreshDeviceList();
+}
+
+void JoystickDialog::importProfile()
+{
+    const QString path = QFileDialog::getOpenFileName(this, tr("Import joystick profile"), {},
+        tr("Joystick profiles (*.joystick.json *.json);;All files (*)"));
+    if (path.isEmpty()) return;
+    joystick::Profile preset;
+    QString error;
+    if (!profileStore.importFile(path, preset, &error)) { showProfileError(error); return; }
+    // Import is library-only; it must never alter the active draft or default.
+    if (!joyAdapter->isConnected()) selectedProfileId = preset.id;
+    refreshProfileList();
+    refreshDeviceList();
+}
+
+void JoystickDialog::exportProfile()
+{
+    const auto preset = profileStore.profile(selectedProfileId);
+    if (preset.id.isEmpty()) return;
+    // Export the saved profile, not transient unsaved editor values.
+    if (hasUnsavedChanges() && QMessageBox::question(this, tr("Export saved profile"),
+        tr("The profile has unsaved changes. Export the last saved version?"),
+        QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes) return;
+    QString name = preset.name;
+    for (int i = 0; i < name.size(); ++i) {
+        const QChar ch = name.at(i);
+        if (ch == '/' || ch == '\\' || ch == ':' || ch == '*' || ch == '?' || ch == '"' ||
+            ch == '<' || ch == '>' || ch == '|') name[i] = '_';
+    }
+    QString path = QFileDialog::getSaveFileName(this, tr("Export joystick profile"),
+        QDir::home().filePath(name + ".joystick.json"), tr("Joystick profiles (*.joystick.json)"));
+    if (path.isEmpty()) return;
+    if (!path.endsWith(".json", Qt::CaseInsensitive)) path += ".joystick.json";
+    QString error;
+    if (!profileStore.exportFile(preset, path, &error)) showProfileError(error);
+}
+
+void JoystickDialog::setDefaultProfile()
+{
+    if (!joyAdapter->isConnected()) return;
+    commitEditors();
+    if (hasUnsavedChanges()) return;
+    QString error;
+    if (!profileStore.setDefault(deviceIdentity, selectedProfileId, &error)) {
+        showProfileError(error);
+        return;
+    }
+    refreshProfileList();
+    refreshDeviceList();
 }
 
 void JoystickDialog::buildAxisRows()
@@ -528,6 +818,7 @@ void JoystickDialog::updatePreview()
         axesTable->item(i, 5)->setText(QString::number(joystick::output(raw, draft[i])));
     }
     curve->setResponses(draft, rawAxes, rateAxis->currentIndex());
+    updateProfileStatus();
     QStringList pressed, hats;
     for (int i = 0; i < joyAdapter->getJoystickNumButtons(); ++i)
         if (joyAdapter->button(i)) pressed << QString::number(i);
@@ -547,8 +838,10 @@ void JoystickDialog::disconnectFromJoystick()
 {
     joyAdapter->close();
     draft.clear();
-    profileKey.clear();
+    savedResponses.clear();
+    deviceIdentity = {};
     buildAxisRows();
+    refreshProfileList();
     refreshDeviceList();
     setDialog();
 }
@@ -556,21 +849,11 @@ void JoystickDialog::disconnectFromJoystick()
 void JoystickDialog::accept()
 {
     const bool connected = joyAdapter->isConnected();
-    if (connected) {
-        // Commit a typed value even if the operator accepted via keyboard.
-        for (int i = 0; i < draft.size(); ++i) {
-            axesTable->cellWidget(i, 2)->findChild<QSpinBox *>()->interpretText();
-            axesTable->cellWidget(i, 3)->findChild<QSpinBox *>()->interpretText();
-        }
-        centerRate->interpretText();
-        maxRate->interpretText();
-        expo->interpretText();
-        storeRates();
-        saveProfile();
-    }
+    if (connected) commitEditors();
     {
         std::lock_guard<std::mutex> lock(*joyState->mutex);
         joyState->joyId = connected ? joyAdapter->getJoystickId() : -1;
+        joyState->profileId = connected ? selectedProfileId : QString{};
         joyState->axisResponses = connected ? draft : QVector<joystick::AxisResponse>{};
         ++joyState->generation;
         joyState->connected = false;

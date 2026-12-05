@@ -22,6 +22,7 @@
 #include <QObject>
 #include <QString>
 #include <QVector>
+#include "joystickprofile.h"
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_joystick.h>
 #include <SDL2/SDL_haptic.h>
@@ -32,6 +33,7 @@ struct JoystickDevice
 {
     SDL_JoystickID id;
     QString name;
+    joystick::DeviceIdentity identity;
     bool operator==(const JoystickDevice &other) const { return id == other.id && name == other.name; }
     bool operator!=(const JoystickDevice &other) const { return !(*this == other); }
 };
@@ -99,12 +101,7 @@ public:
         return index >= 0 && index < getJoystickNumButtons() && SDL_JoystickGetButton(m_joystick, index);
     }
 
-    QString profileKey() const {
-        if (!m_joystick) return {};
-        char guid[33] = {};
-        SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(m_joystick), guid, sizeof(guid));
-        return QString::fromLatin1(guid) + QStringLiteral("_") + QString::number(getJoystickNumAxes());
-    }
+    joystick::DeviceIdentity deviceIdentity() const;
     int hat(int index) const {
         return index >= 0 && index < getJoystickNumHats() ? SDL_JoystickGetHat(m_joystick, index) : 0;
     }

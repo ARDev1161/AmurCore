@@ -25,6 +25,27 @@
 #include <QTimer>
 #include <algorithm>
 
+namespace {
+joystick::DeviceIdentity identityFor(SDL_Joystick *handle)
+{
+    joystick::DeviceIdentity d;
+    if (!handle) return d;
+    char guid[33] = {};
+    SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(handle), guid, sizeof(guid));
+    d.guid = QString::fromLatin1(guid);
+    d.name = QString::fromUtf8(SDL_JoystickName(handle));
+    d.vendorId = SDL_JoystickGetVendor(handle);
+    d.productId = SDL_JoystickGetProduct(handle);
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    d.serial = QString::fromUtf8(SDL_JoystickGetSerial(handle));
+#endif
+    d.axes = SDL_JoystickNumAxes(handle);
+    d.buttons = SDL_JoystickNumButtons(handle);
+    d.hats = SDL_JoystickNumHats(handle);
+    return d;
+}
+}
+
 // One SDL lifetime and one event pump for preview and teleoperation.
 // All SDL access runs on the Qt application thread.
 class SdlJoystickService : public QObject
@@ -85,7 +106,19 @@ public:
         const int n = SDL_NumJoysticks();
         for (int i = 0; i < n; ++i) {
             const auto id = SDL_JoystickGetDeviceInstanceID(i);
-            if (id >= 0) next.append(JoystickDevice{id, QString::fromUtf8(SDL_JoystickNameForIndex(i))});
+            if (id < 0) continue;
+            const auto previous = std::find_if(devices_.cbegin(), devices_.cend(),
+                [id](const JoystickDevice &d) { return d.id == id; });
+            if (previous != devices_.cend()) {
+                next.append(*previous);
+                continue;
+            }
+            // Query capabilities once per attachment for the default-profile
+            // label. This does not select or arm a controller.
+            SDL_Joystick *handle = SDL_JoystickOpen(i);
+            const auto identity = identityFor(handle);
+            if (handle) SDL_JoystickClose(handle);
+            next.append(JoystickDevice{id, QString::fromUtf8(SDL_JoystickNameForIndex(i)), identity});
         }
         SDL_UnlockJoysticks();
 
@@ -158,6 +191,11 @@ bool VJoystickAdapter::open(SDL_JoystickID id)
     SDL_UnlockJoysticks();
     if (!opened) qWarning() << "Cannot open SDL joystick instance" << id << SDL_GetError();
     return opened;
+}
+
+joystick::DeviceIdentity VJoystickAdapter::deviceIdentity() const
+{
+    return identityFor(m_joystick);
 }
 
 void VJoystickAdapter::close()

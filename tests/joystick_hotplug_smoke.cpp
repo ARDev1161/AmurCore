@@ -13,6 +13,9 @@
 #include <QLabel>
 #include <QHBoxLayout>
 #include <QPixmap>
+#include <QInputDialog>
+#include <QTimer>
+#include "joystick/joystickprofile.h"
 #include <functional>
 
 static void require(bool ok, const char *message)
@@ -57,9 +60,10 @@ static void detach(SDL_JoystickID id)
 
 int main(int argc, char **argv)
 {
-    QApplication app(argc, argv);
     QTemporaryDir profiles;
     require(profiles.isValid(), "Cannot isolate settings");
+    qputenv("XDG_CONFIG_HOME", profiles.path().toUtf8());
+    QApplication app(argc, argv);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, profiles.path());
     auto state = std::make_shared<JoyState>();
     JoystickDialog dialog(state);
@@ -123,8 +127,25 @@ int main(int argc, char **argv)
     expo->setValue(60);
     rateAxis->setCurrentIndex(0);
     require(maxRate->value() == 100, "Rates leaked between axes");
+    auto *save = dialog.findChild<QPushButton *>("saveProfileButton");
+    auto *profileCombo = dialog.findChild<QComboBox *>("profileComboBox");
+    require(save && profileCombo && save->isEnabled(), "Missing named profile controls");
+    require(profileCombo->currentText().endsWith(" *"), "Unsaved edit was not marked");
+    QTimer::singleShot(0, [] {
+        auto *prompt = qobject_cast<QInputDialog *>(QApplication::activeModalWidget());
+        require(prompt != nullptr, "Save did not ask for profile name");
+        prompt->setTextValue("Test calibration");
+        prompt->accept();
+    });
+    save->click();
+    require(profileCombo->currentText().contains("Test calibration") &&
+            !profileCombo->currentText().endsWith(" *"), "Save did not update profile selection");
+    require(combo->currentText().contains("Test calibration"), "Device label missing profile name");
+    require(state->joyId == -1 && state->axisResponses.isEmpty(), "Save armed control");
+    const auto presetId = profileCombo->currentData().toString();
+    require(!presetId.isEmpty(), "Missing saved profile ID");
     dialog.accept();
-    require(state->joyId == selected, "Wrong device committed");
+    require(state->joyId == selected && state->profileId == presetId, "Wrong device or profile committed");
     require(state->axisResponses.value(0).center == 1000 && state->axisResponses.value(0).deadzone == 90,
             "Calibration not committed");
     require(state->axisResponses.size() == 7 && state->axisResponses[6].maxRate == 80
@@ -165,6 +186,8 @@ int main(int argc, char **argv)
     connectButton->click();
     center = table->cellWidget(0, 2)->findChild<QSpinBox *>("axisCenter0");
     require(center && center->value() == 1000, "Profile not restored after reconnect");
+    require(profileCombo->currentData().toString() == presetId, "Default profile not restored");
+    require(combo->currentText().contains("Test calibration"), "Default profile missing in joystick name");
     dialog.accept();
     require(state->joyId == reconnected, "Explicit reconnect failed");
     controller.start();

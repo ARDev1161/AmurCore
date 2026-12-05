@@ -22,6 +22,7 @@ struct JoyState{
     std::chrono::steady_clock::time_point sample_time{};
 
     QVector<bool> buttonVector; // Buttons state
+    QString profileId; // Named profile selected when applying calibration
     QVector<joystick::AxisResponse> axisResponses; // Applied profile, immutable during a generation
     QVector<int> rawAxes;
     QVector<int> processedAxes;

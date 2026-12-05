@@ -12,6 +12,7 @@ set(JOYSTICK_SOURCES
 
     joystickdialog.cpp joystickdialog.h
     axisresponse.h
+    joystickprofile.h joystickprofile.cpp
 )
 
 add_library(${PROJECT_NAME}
