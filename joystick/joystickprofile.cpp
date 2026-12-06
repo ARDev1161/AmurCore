@@ -126,8 +126,31 @@ QJsonObject ProfileStore::encode(const Profile &profile)
         axes.append(QJsonObject{{"index", i}, {"center", c.center}, {"deadzone", c.deadzone},
             {"center_rate", c.centerRate}, {"max_rate", c.maxRate}, {"expo", c.expo}});
     }
-    return {{"schema_version", 1}, {"id", profile.id}, {"name", profile.name},
+    QJsonObject json{{"schema_version", 1}, {"id", profile.id}, {"name", profile.name},
         {"device", deviceJson(profile.device)}, {"rate_model", "actual"}, {"axes", axes}};
+    const auto &d = profile.deadman;
+    if (d.mode != DeadmanBinding::Mode::Disabled) {
+        // Additive optional key: profiles without it keep loading as Disabled.
+        QJsonObject deadman{{"mode", deadmanModeKey(d.mode)}};
+        if (d.mode == DeadmanBinding::Mode::Button || d.mode == DeadmanBinding::Mode::AxisRange)
+            deadman.insert("index", d.index);
+        if (d.mode == DeadmanBinding::Mode::AxisRange) {
+            deadman.insert("min", d.min);
+            deadman.insert("max", d.max);
+        }
+        json.insert("deadman", deadman);
+    }
+    if (profile.motion.custom) {
+        // Additive optional key: profiles without it keep the automatic mapping.
+        QJsonArray dofs;
+        for (int i = 0; i < MotionDofCount; ++i) {
+            const auto &b = profile.motion.axes[i];
+            dofs.append(QJsonObject{{"dof", motionDofKey(i)}, {"enabled", b.enabled},
+                {"source", b.source}, {"inverted", b.inverted}});
+        }
+        json.insert("motion", QJsonObject{{"axes", dofs}});
+    }
+    return json;
 }
 
 bool ProfileStore::decode(const QJsonObject &json, Profile &profile, QString *error)
@@ -167,6 +190,46 @@ bool ProfileStore::decode(const QJsonObject &json, Profile &profile, QString *er
             return fail(error, "Invalid, missing or duplicate axis settings");
         p.axes[index] = c;
         seen[index] = true;
+    }
+    if (json.contains("deadman")) {
+        const auto d = json.value("deadman").toObject();
+        DeadmanBinding b;
+        if (!json.value("deadman").isObject() || !deadmanModeFromKey(d.value("mode").toString(), b.mode))
+            return fail(error, "Invalid deadman mode");
+        const bool indexed = b.mode == DeadmanBinding::Mode::Button ||
+                             b.mode == DeadmanBinding::Mode::AxisRange;
+        if (indexed && !integer(d.value("index"), 0, 1024, b.index))
+            return fail(error, "Invalid deadman input index");
+        if (b.mode == DeadmanBinding::Mode::AxisRange &&
+            (!integer(d.value("min"), rawMin, rawMax, b.min) ||
+             !integer(d.value("max"), rawMin, rawMax, b.max)))
+            return fail(error, "Invalid deadman axis range");
+        if (!deadmanValid(b, p.device.axes, p.device.buttons))
+            return fail(error, "Deadman binding does not match the device layout");
+        p.deadman = b;
+    }
+    if (json.contains("motion")) {
+        const auto dofs = json.value("motion").toObject().value("axes").toArray();
+        if (!json.value("motion").isObject() || dofs.size() != MotionDofCount)
+            return fail(error, "Invalid motion mapping");
+        MotionMapping m;
+        m.custom = true;
+        QVector<bool> seen(MotionDofCount, false);
+        for (const auto &value : dofs) {
+            const auto entry = value.toObject();
+            const int dof = motionDofFromKey(entry.value("dof").toString());
+            MotionAxisBinding b;
+            if (dof < 0 || seen[dof] || !entry.value("enabled").isBool() ||
+                !entry.value("inverted").isBool() || !integer(entry.value("source"), -1, 1024, b.source))
+                return fail(error, "Invalid, missing or duplicate motion axis");
+            b.enabled = entry.value("enabled").toBool();
+            b.inverted = entry.value("inverted").toBool();
+            m.axes[dof] = b;
+            seen[dof] = true;
+        }
+        if (!motionValid(m, p.device.axes))
+            return fail(error, "Motion mapping does not match the device layout");
+        p.motion = m;
     }
     profile = p;
     return true;

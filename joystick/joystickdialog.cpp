@@ -1,5 +1,7 @@
 #include "joystickdialog.h"
 
+#include <QCheckBox>
+#include <algorithm>
 #include <QComboBox>
 #include <QColor>
 #include <QScrollArea>
@@ -23,6 +25,8 @@
 #include <QSpinBox>
 #include <QStringList>
 #include <QTableWidget>
+#include <QTabWidget>
+#include <QFormLayout>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -309,7 +313,12 @@ void JoystickDialog::buildUi()
     axesTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     axesTable->horizontalHeader()->setStretchLastSection(true);
     axisLayout->addWidget(axesTable);
-    root->addWidget(axisGroup, 2);
+    // Device calibration and robot-control bindings live on separate tabs of one profile.
+    tabs = new QTabWidget(this);
+    tabs->setObjectName("joystickTabs");
+    auto *axesPage = new QWidget(tabs);
+    auto *axesPageLayout = new QVBoxLayout(axesPage);
+    axesPageLayout->addWidget(axisGroup, 2);
 
     auto *ratesGroup = new QGroupBox(tr("Rates — per-axis Actual-style response"), this);
     auto *ratesLayout = new QHBoxLayout(ratesGroup);
@@ -348,7 +357,10 @@ void JoystickDialog::buildUi()
     ratesLayout->addLayout(fields, 1);
     curve = new AxisCurveWidget(ratesGroup);
     ratesLayout->addWidget(curve, 2);
-    root->addWidget(ratesGroup, 2);
+    axesPageLayout->addWidget(ratesGroup, 2);
+    tabs->addTab(axesPage, tr("Axes and rates"));
+    tabs->addTab(buildRobotControlTab(), tr("Robot control"));
+    root->addWidget(tabs, 4);
 
     buttonsInfo = new QLabel(this);
     buttonsInfo->setWordWrap(true);
@@ -369,6 +381,316 @@ void JoystickDialog::buildUi()
     });
     for (auto *s : {centerRate, maxRate, expo})
         connect(s, QOverload<int>::of(&QSpinBox::valueChanged), this, &JoystickDialog::storeRates);
+}
+
+QWidget *JoystickDialog::buildRobotControlTab()
+{
+    using Mode = joystick::DeadmanBinding::Mode;
+    auto *page = new QWidget(this);
+    auto *layout = new QVBoxLayout(page);
+    auto *group = new QGroupBox(tr("Deadman (motion enable)"), page);
+    auto *form = new QFormLayout(group);
+    auto *intro = new QLabel(tr("The robot base moves only while the deadman is held. Releasing it stops "
+        "commands; the robot then stops on its own watchdog. A release must be seen before motion is "
+        "enabled again. Saved with the profile; applied with “Apply and close”."), group);
+    intro->setWordWrap(true);
+    form->addRow(intro);
+    deadmanMode = new QComboBox(group);
+    deadmanMode->setObjectName("deadmanMode");
+    deadmanMode->addItem(tr("Disabled — no motion"), int(Mode::Disabled));
+    deadmanMode->addItem(tr("Button"), int(Mode::Button));
+    deadmanMode->addItem(tr("Axis range (switch reported as an axis)"), int(Mode::AxisRange));
+    deadmanMode->addItem(tr("No button — drive stick deflection"), int(Mode::DriveStick));
+    form->addRow(tr("Source:"), deadmanMode);
+    deadmanIndexLabel = new QLabel(tr("Button:"), group);
+    deadmanIndex = spin(group, 0, 0, "deadmanIndex");
+    form->addRow(deadmanIndexLabel, deadmanIndex);
+    deadmanRangeBox = new QWidget(group);
+    auto *range = new QHBoxLayout(deadmanRangeBox);
+    range->setContentsMargins(0, 0, 0, 0);
+    deadmanMin = spin(deadmanRangeBox, joystick::rawMin, joystick::rawMax, "deadmanMin");
+    deadmanMax = spin(deadmanRangeBox, joystick::rawMin, joystick::rawMax, "deadmanMax");
+    deadmanCapture = new QPushButton(tr("Capture current position"), deadmanRangeBox);
+    deadmanCapture->setObjectName("deadmanCapture");
+    deadmanCapture->setToolTip(tr("Put the switch in the enable position, then press: the range becomes "
+                                  "the current raw value ± 4096."));
+    range->addWidget(deadmanMin);
+    range->addWidget(new QLabel(QStringLiteral("…"), deadmanRangeBox));
+    range->addWidget(deadmanMax);
+    range->addWidget(deadmanCapture);
+    range->addStretch();
+    deadmanRangeLabel = new QLabel(tr("Held when raw value is in:"), group);
+    form->addRow(deadmanRangeLabel, deadmanRangeBox);
+    deadmanHint = new QLabel(group);
+    deadmanHint->setWordWrap(true);
+    form->addRow(deadmanHint);
+    deadmanStatus = new QLabel(group);
+    deadmanStatus->setObjectName("deadmanStatus");
+    deadmanStatus->setTextFormat(Qt::RichText);
+    form->addRow(tr("Now:"), deadmanStatus);
+    layout->addWidget(group);
+
+    auto *motionGroup = new QGroupBox(tr("Motion axes (robot velocity, 6 DoF)"), page);
+    auto *motionLayout = new QVBoxLayout(motionGroup);
+    auto *motionTop = new QHBoxLayout;
+    motionCustom = new QCheckBox(tr("Custom axis mapping"), motionGroup);
+    motionCustom->setObjectName("motionCustom");
+    motionReset = new QPushButton(tr("Reset to defaults"), motionGroup);
+    motionReset->setObjectName("motionReset");
+    motionTop->addWidget(motionCustom);
+    motionTop->addStretch();
+    motionTop->addWidget(motionReset);
+    motionLayout->addLayout(motionTop);
+    motionTable = new QTableWidget(joystick::MotionDofCount, 5, motionGroup);
+    motionTable->setObjectName("motionTable");
+    motionTable->setHorizontalHeaderLabels({tr("Robot axis"), tr("Joystick axis"), tr("Enabled"),
+        tr("Invert"), tr("Output")});
+    motionTable->verticalHeader()->hide();
+    motionTable->setSelectionMode(QAbstractItemView::NoSelection);
+    motionTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    motionTable->horizontalHeader()->setStretchLastSection(true);
+    const QStringList dofNames{tr("linear.x — forward / back"), tr("linear.y — strafe left / right"),
+        tr("linear.z — up / down"), tr("angular.x — roll"), tr("angular.y — pitch"),
+        tr("angular.z — yaw (turn)")};
+    for (int i = 0; i < joystick::MotionDofCount; ++i) {
+        auto *name = new QTableWidgetItem(dofNames[i]);
+        name->setFlags(Qt::ItemIsEnabled);
+        motionTable->setItem(i, 0, name);
+        auto *source = new QComboBox(motionTable);
+        source->setObjectName(QStringLiteral("motionSource%1").arg(i));
+        motionTable->setCellWidget(i, 1, source);
+        for (int column : {2, 3}) {
+            auto *cell = new QWidget(motionTable);
+            auto *cellLayout = new QHBoxLayout(cell);
+            cellLayout->setContentsMargins(0, 0, 0, 0);
+            cellLayout->setAlignment(Qt::AlignCenter);
+            auto *box = new QCheckBox(cell);
+            box->setObjectName(QStringLiteral("motion%1%2").arg(column == 2 ? "Enabled" : "Inverted").arg(i));
+            cellLayout->addWidget(box);
+            motionTable->setCellWidget(i, column, cell);
+            connect(box, &QCheckBox::toggled, this, [this](bool) { storeMotion(); });
+        }
+        auto *out = new QTableWidgetItem;
+        out->setFlags(Qt::ItemIsEnabled);
+        out->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        motionTable->setItem(i, 4, out);
+        connect(source, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int) { storeMotion(); });
+    }
+    motionTable->setMinimumHeight(motionTable->horizontalHeader()->height() +
+        joystick::MotionDofCount * (motionTable->verticalHeader()->defaultSectionSize() + 1) + 4);
+    motionLayout->addWidget(motionTable);
+    motionHint = new QLabel(motionGroup);
+    motionHint->setWordWrap(true);
+    motionHint->setTextFormat(Qt::RichText);
+    motionLayout->addWidget(motionHint);
+    layout->addWidget(motionGroup);
+    layout->addStretch();
+    connect(motionCustom, &QCheckBox::toggled, this, [this](bool) {
+        storeMotion();
+        loadMotionEditors();
+    });
+    connect(motionReset, &QPushButton::clicked, this, [this] {
+        draftMotion = motionCustom->isChecked() ? joystick::defaultCustomMapping() : joystick::MotionMapping{};
+        loadMotionEditors();
+        updateProfileStatus();
+    });
+
+    connect(deadmanMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int) {
+        storeDeadman();
+        loadDeadmanEditors();
+        storeDeadman(); // index may have been clamped to the new input count
+    });
+    for (auto *s : {deadmanIndex, deadmanMin, deadmanMax})
+        connect(s, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int) { storeDeadman(); });
+    connect(deadmanCapture, &QPushButton::clicked, this, [this] {
+        if (!joyAdapter->isConnected() || deadmanIndex->value() >= joyAdapter->getJoystickNumAxes()) return;
+        const int raw = joyAdapter->axis(deadmanIndex->value());
+        const QSignalBlocker b1(deadmanMin), b2(deadmanMax);
+        deadmanMin->setValue(std::max(joystick::rawMin, raw - 4096));
+        deadmanMax->setValue(std::min(joystick::rawMax, raw + 4096));
+        storeDeadman();
+    });
+    return page;
+}
+
+void JoystickDialog::loadDeadmanEditors()
+{
+    using Mode = joystick::DeadmanBinding::Mode;
+    if (!deadmanMode) return;
+    const auto &d = draftDeadman;
+    const bool connected = joyAdapter->isConnected();
+    const int buttons = connected ? joyAdapter->getJoystickNumButtons() : 0;
+    const int axes = connected ? joyAdapter->getJoystickNumAxes() : 0;
+    const QSignalBlocker b0(deadmanMode), b1(deadmanIndex), b2(deadmanMin), b3(deadmanMax);
+    deadmanMode->setCurrentIndex(std::max(0, deadmanMode->findData(int(d.mode))));
+    const bool button = d.mode == Mode::Button, axis = d.mode == Mode::AxisRange;
+    deadmanIndexLabel->setText(axis ? tr("Axis:") : tr("Button:"));
+    deadmanIndex->setRange(0, std::max(0, (axis ? axes : buttons) - 1));
+    deadmanIndex->setValue(std::max(0, d.index));
+    deadmanMin->setValue(d.min);
+    deadmanMax->setValue(d.max);
+    deadmanIndexLabel->setVisible(button || axis);
+    deadmanIndex->setVisible(button || axis);
+    deadmanRangeLabel->setVisible(axis);
+    deadmanRangeBox->setVisible(axis);
+    switch (d.mode) {
+    case Mode::Disabled:
+        deadmanHint->setText(tr("The joystick never moves the robot."));
+        break;
+    case Mode::Button:
+        deadmanHint->setText(tr("Hold this button while driving. Pressed buttons are listed at the bottom."));
+        break;
+    case Mode::AxisRange:
+        deadmanHint->setText(tr("Uses the raw axis value (before calibration), so a switch keeps its "
+                                "physical positions. Choose a range that excludes the off position."));
+        break;
+    case Mode::DriveStick:
+        deadmanHint->setText(tr("<b>No separate enable input:</b> any stick deflection beyond the dead zone "
+                                "drives the robot, centering stops it. A bumped or drifting stick moves "
+                                "the robot. Use only with a safe environment such as simulation."));
+        break;
+    }
+    updateDeadmanPreview();
+}
+
+void JoystickDialog::storeDeadman()
+{
+    using Mode = joystick::DeadmanBinding::Mode;
+    if (!deadmanMode) return;
+    joystick::DeadmanBinding d;
+    d.mode = Mode(deadmanMode->currentData().toInt());
+    if (d.mode == Mode::Button || d.mode == Mode::AxisRange) d.index = deadmanIndex->value();
+    if (d.mode == Mode::AxisRange) {
+        d.min = std::min(deadmanMin->value(), deadmanMax->value());
+        d.max = std::max(deadmanMin->value(), deadmanMax->value());
+    }
+    draftDeadman = d;
+    updateDeadmanPreview();
+    updateMotionPreview(); // Shared-axis warning depends on the deadman axis.
+    updateProfileStatus();
+}
+
+void JoystickDialog::updateDeadmanPreview()
+{
+    using Mode = joystick::DeadmanBinding::Mode;
+    if (!deadmanStatus) return;
+    if (!joyAdapter->isConnected()) { deadmanStatus->setText(tr("Not connected")); return; }
+    const auto &d = draftDeadman;
+    if (!joystick::deadmanValid(d, joyAdapter->getJoystickNumAxes(), joyAdapter->getJoystickNumButtons())) {
+        deadmanStatus->setText(tr("<span style='color:#c62828'>Binding does not fit this joystick</span>"));
+        return;
+    }
+    QVector<bool> buttons;
+    for (int i = 0; i < joyAdapter->getJoystickNumButtons(); ++i) buttons.append(joyAdapter->button(i));
+    QVector<int> raw;
+    bool deflected = false;
+    for (int i = 0; i < joyAdapter->getJoystickNumAxes(); ++i) {
+        raw.append(joyAdapter->axis(i));
+        // Same drive axes as ManualControl, after the draft dead zone.
+        const bool drive = draftMotion.custom
+            ? std::any_of(draftMotion.axes.begin(), draftMotion.axes.end(),
+                  [i](const joystick::MotionAxisBinding &b) { return b.enabled && b.source == i; })
+            : (i == 0 || i == 1 || i == 3);
+        if (drive && i < draft.size() && joystick::output(raw[i], draft[i]) != 0)
+            deflected = true;
+    }
+    const bool held = joystick::deadmanHeld(d, buttons, raw, deflected);
+    QString detail;
+    if (d.mode == Mode::AxisRange && d.index < raw.size())
+        detail = tr(" (axis %1 raw = %2)").arg(d.index).arg(raw[d.index]);
+    if (d.mode == Mode::Disabled) deadmanStatus->setText(tr("Motion disabled"));
+    else deadmanStatus->setText((held ? tr("<b style='color:#2e7d32'>HELD</b> — motion enabled")
+                                      : tr("<b>released</b> — robot stopped")) + detail);
+}
+
+namespace {
+QCheckBox *motionBox(QTableWidget *table, int row, int column)
+{
+    return table->cellWidget(row, column)->findChild<QCheckBox *>();
+}
+}
+
+void JoystickDialog::loadMotionEditors()
+{
+    if (!motionTable) return;
+    const int axes = joyAdapter->isConnected() ? joyAdapter->getJoystickNumAxes() : 0;
+    const bool custom = draftMotion.custom;
+    // Automatic mode shows its differential-drive equivalent, read-only.
+    const auto shown = custom ? draftMotion : joystick::defaultCustomMapping();
+    const QSignalBlocker b0(motionCustom);
+    motionCustom->setChecked(custom);
+    for (int i = 0; i < joystick::MotionDofCount; ++i) {
+        const auto &b = shown.axes[i];
+        auto *source = qobject_cast<QComboBox *>(motionTable->cellWidget(i, 1));
+        auto *enabled = motionBox(motionTable, i, 2);
+        auto *inverted = motionBox(motionTable, i, 3);
+        const QSignalBlocker s1(source), s2(enabled), s3(inverted);
+        source->clear();
+        source->addItem(tr("— none —"), -1);
+        for (int a = 0; a < axes; ++a) source->addItem(tr("Axis %1").arg(a), a);
+        source->setCurrentIndex(std::max(0, source->findData(b.source < axes ? b.source : -1)));
+        enabled->setChecked(b.enabled);
+        inverted->setChecked(b.inverted);
+        for (int column = 1; column <= 3; ++column) motionTable->cellWidget(i, column)->setEnabled(custom);
+    }
+    motionReset->setEnabled(custom);
+    updateMotionPreview();
+}
+
+void JoystickDialog::storeMotion()
+{
+    if (!motionTable) return;
+    joystick::MotionMapping m;
+    if (motionCustom->isChecked()) {
+        if (!draftMotion.custom) {
+            m = joystick::defaultCustomMapping(); // Switching on starts from the shown defaults.
+        } else {
+            m.custom = true;
+            for (int i = 0; i < joystick::MotionDofCount; ++i) {
+                auto *source = qobject_cast<QComboBox *>(motionTable->cellWidget(i, 1));
+                m.axes[i] = {motionBox(motionTable, i, 2)->isChecked(), source->currentData().toInt(),
+                             motionBox(motionTable, i, 3)->isChecked()};
+            }
+        }
+    }
+    draftMotion = m;
+    updateMotionPreview();
+    updateDeadmanPreview(); // Drive-stick deadman follows the mapped axes.
+    updateProfileStatus();
+}
+
+void JoystickDialog::updateMotionPreview()
+{
+    using Mode = joystick::DeadmanBinding::Mode;
+    if (!motionTable) return;
+    const bool connected = joyAdapter->isConnected();
+    const auto shown = draftMotion.custom ? draftMotion : joystick::defaultCustomMapping();
+    QVector<int> processed;
+    if (connected)
+        for (int i = 0; i < joyAdapter->getJoystickNumAxes() && i < draft.size(); ++i)
+            processed.append(joystick::output(joyAdapter->axis(i), draft[i]));
+    QStringList warnings;
+    for (int i = 0; i < joystick::MotionDofCount; ++i) {
+        const auto &b = shown.axes[i];
+        const int value = joystick::motionValue(b, processed);
+        motionTable->item(i, 4)->setText(connected && b.enabled
+            ? QStringLiteral("%1%").arg(value * 100.0 / joystick::rawMax, 0, 'f', 0) : QStringLiteral("—"));
+        if (draftMotion.custom && b.enabled && b.source < 0)
+            warnings << tr("%1 is enabled without a joystick axis.").arg(joystick::motionDofKey(i));
+        if (draftMotion.custom && b.enabled && draftDeadman.mode == Mode::AxisRange && b.source == draftDeadman.index)
+            warnings << tr("%1 uses axis %2, which is also the deadman switch.")
+                            .arg(joystick::motionDofKey(i)).arg(b.source);
+    }
+    QString text = draftMotion.custom
+        ? tr("Positive output = positive robot velocity (forward, left, up, counter-clockwise). "
+             "Use Invert if the robot moves the wrong way.")
+        : tr("Automatic: left stick Y → linear.x, left stick X → angular.z. On bases that report "
+             "linear.y: left stick X → linear.y and right stick X → angular.z.");
+    text += tr(" Only axes the robot reports are commanded (BeerBot: linear.x, angular.z); "
+               "speed limits come from the robot.");
+    if (!warnings.isEmpty())
+        text += QStringLiteral("<br><span style='color:#c62828'>%1</span>").arg(warnings.join(QStringLiteral(" ")));
+    motionHint->setText(text);
 }
 
 void JoystickDialog::showEvent(QShowEvent *event)
@@ -415,6 +737,8 @@ void JoystickDialog::loadProfile()
     selectedProfileId.clear();
     draft = joystick::defaultResponses(deviceIdentity.axes);
     savedResponses = draft;
+    draftDeadman = savedDeadman = {};
+    draftMotion = savedMotion = {};
     QString error;
     if (!profileStore.migrateLegacy(deviceIdentity, &error))
         qWarning() << "Cannot migrate joystick calibration:" << error;
@@ -422,6 +746,8 @@ void JoystickDialog::loadProfile()
     if (!preset.id.isEmpty()) {
         selectedProfileId = preset.id;
         draft = savedResponses = preset.axes;
+        draftDeadman = savedDeadman = preset.deadman;
+        draftMotion = savedMotion = preset.motion;
     }
     // Reopening the same active device preserves the applied (possibly
     // unsaved) configuration rather than silently changing its response.
@@ -433,10 +759,16 @@ void JoystickDialog::loadProfile()
         if (!applied.device.sameLayout(deviceIdentity)) {
             selectedProfileId.clear();
             savedResponses = joystick::defaultResponses(deviceIdentity.axes);
+            savedDeadman = {};
+            savedMotion = {};
         } else {
             savedResponses = applied.axes;
+            savedDeadman = applied.deadman;
+            savedMotion = applied.motion;
         }
         draft = joyState->axisResponses;
+        draftDeadman = joyState->deadman;
+        draftMotion = joyState->motion;
     }
 }
 
@@ -451,6 +783,8 @@ bool JoystickDialog::loadJoy(int id)
     }
     loadProfile();
     buildAxisRows();
+    loadDeadmanEditors();
+    loadMotionEditors();
     refreshProfileList();
     refreshDeviceList();
     setDialog();
@@ -459,7 +793,9 @@ bool JoystickDialog::loadJoy(int id)
 
 bool JoystickDialog::hasUnsavedChanges() const
 {
-    return joyAdapter->isConnected() && !joystick::sameResponses(draft, savedResponses);
+    return joyAdapter->isConnected() &&
+        (!joystick::sameResponses(draft, savedResponses) || draftDeadman != savedDeadman ||
+         draftMotion != savedMotion);
 }
 
 void JoystickDialog::commitEditors()
@@ -473,6 +809,8 @@ void JoystickDialog::commitEditors()
     maxRate->interpretText();
     expo->interpretText();
     storeRates();
+    for (auto *s : {deadmanIndex, deadmanMin, deadmanMax}) s->interpretText();
+    storeDeadman();
 }
 
 bool JoystickDialog::confirmDiscard()
@@ -584,7 +922,11 @@ void JoystickDialog::selectProfile(int index)
     selectedProfileId = requested;
     draft = requested.isEmpty() ? joystick::defaultResponses(deviceIdentity.axes) : preset.axes;
     savedResponses = draft;
+    draftDeadman = savedDeadman = requested.isEmpty() ? joystick::DeadmanBinding{} : preset.deadman;
+    draftMotion = savedMotion = requested.isEmpty() ? joystick::MotionMapping{} : preset.motion;
     buildAxisRows();
+    loadDeadmanEditors();
+    loadMotionEditors();
     refreshProfileList();
     refreshDeviceList();
 }
@@ -614,10 +956,22 @@ void JoystickDialog::saveProfile(bool asNew)
         preset.device = deviceIdentity;
     }
     preset.axes = draft;
+    preset.deadman = draftDeadman;
+    if (!joystick::deadmanValid(draftDeadman, deviceIdentity.axes, deviceIdentity.buttons)) {
+        showProfileError(tr("The deadman binding does not fit this joystick (Robot control tab)."));
+        return;
+    }
+    preset.motion = draftMotion;
+    if (!joystick::motionValid(draftMotion, deviceIdentity.axes)) {
+        showProfileError(tr("Every enabled motion axis needs a joystick axis (Robot control tab)."));
+        return;
+    }
     QString error;
     if (!profileStore.save(preset, &error)) { showProfileError(error); return; }
     selectedProfileId = preset.id;
     savedResponses = preset.axes;
+    savedDeadman = preset.deadman;
+    savedMotion = preset.motion;
     // First saved profile becomes this device's default. Later saves do not
     // change an explicit default choice.
     if (profileStore.defaultProfile(deviceIdentity).id.isEmpty() &&
@@ -639,6 +993,8 @@ void JoystickDialog::deleteProfile()
         selectedProfileId.clear();
         if (joyAdapter->isConnected()) {
             savedResponses = joystick::defaultResponses(deviceIdentity.axes);
+            savedDeadman = {};
+            savedMotion = {};
             // Keep current edited values as an unsaved draft.
         }
     }
@@ -805,6 +1161,7 @@ void JoystickDialog::setDialog()
     deviceCombo->setEnabled(!connected);
     axesTable->setEnabled(connected);
     rateAxis->setEnabled(connected && !draft.isEmpty());
+    if (tabs) tabs->widget(1)->setEnabled(connected);
     if (connected) {
         deviceInfo->setText(tr("%1 — %2 axes, %3 buttons, %4 hats · instance %5")
             .arg(joyAdapter->getJoystickName()).arg(joyAdapter->getJoystickNumAxes())
@@ -842,6 +1199,8 @@ void JoystickDialog::updatePreview()
         axesTable->item(i, 6)->setText(QString::number(joystick::output(raw, c)));
     }
     curve->setResponses(draft, rawAxes, rateAxis->currentIndex());
+    updateDeadmanPreview();
+    updateMotionPreview();
     updateProfileStatus();
     QStringList pressed, hats;
     for (int i = 0; i < joyAdapter->getJoystickNumButtons(); ++i)
@@ -863,8 +1222,12 @@ void JoystickDialog::disconnectFromJoystick()
     joyAdapter->close();
     draft.clear();
     savedResponses.clear();
+    draftDeadman = savedDeadman = {};
+    draftMotion = savedMotion = {};
     deviceIdentity = {};
     buildAxisRows();
+    loadDeadmanEditors();
+    loadMotionEditors();
     refreshProfileList();
     refreshDeviceList();
     setDialog();
@@ -879,6 +1242,12 @@ void JoystickDialog::accept()
         joyState->joyId = connected ? joyAdapter->getJoystickId() : -1;
         joyState->profileId = connected ? selectedProfileId : QString{};
         joyState->axisResponses = connected ? draft : QVector<joystick::AxisResponse>{};
+        joyState->deadman = connected ? draftDeadman : joystick::DeadmanBinding{};
+        // An incomplete custom mapping drives nothing; it never falls back to another layout.
+        joystick::MotionMapping none;
+        none.custom = true;
+        joyState->motion = !connected ? joystick::MotionMapping{}
+            : joystick::motionValid(draftMotion, deviceIdentity.axes) ? draftMotion : none;
         ++joyState->generation;
         joyState->connected = false;
         joyState->sample_time = {};
