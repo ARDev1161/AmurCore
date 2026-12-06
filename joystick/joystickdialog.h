@@ -5,11 +5,13 @@
 #include <QVector>
 #include "getstatebyjoy.h"
 
+class QCheckBox;
 class QComboBox;
 class QLabel;
 class QPushButton;
 class QSpinBox;
 class QTableWidget;
+class QTabWidget;
 class QTimer;
 class QShowEvent;
 class AxisCurveWidget;
@@ -40,6 +42,13 @@ private slots:
 
 private:
     void buildUi();
+    QWidget *buildRobotControlTab();
+    void loadDeadmanEditors();
+    void storeDeadman();
+    void updateDeadmanPreview();
+    void loadMotionEditors();
+    void storeMotion();
+    void updateMotionPreview();
     void setDialog();
     bool loadJoy(int id);
     void buildAxisRows();
@@ -67,6 +76,10 @@ private:
     QString selectedProfileId;
     QString defaultProfileId;
     QVector<joystick::AxisResponse> savedResponses;
+    joystick::DeadmanBinding draftDeadman;
+    joystick::DeadmanBinding savedDeadman;
+    joystick::MotionMapping draftMotion;
+    joystick::MotionMapping savedMotion;
 
     QComboBox *deviceCombo = nullptr;
     QPushButton *connectButton = nullptr;
@@ -87,6 +100,21 @@ private:
     QSpinBox *expo = nullptr;
     AxisCurveWidget *curve = nullptr;
     QLabel *ratesLegend = nullptr;
+    QTabWidget *tabs = nullptr;
+    QComboBox *deadmanMode = nullptr;
+    QLabel *deadmanIndexLabel = nullptr;
+    QSpinBox *deadmanIndex = nullptr;
+    QSpinBox *deadmanMin = nullptr;
+    QSpinBox *deadmanMax = nullptr;
+    QPushButton *deadmanCapture = nullptr;
+    QLabel *deadmanRangeLabel = nullptr;
+    QWidget *deadmanRangeBox = nullptr;
+    QLabel *deadmanHint = nullptr;
+    QLabel *deadmanStatus = nullptr;
+    QCheckBox *motionCustom = nullptr;
+    QPushButton *motionReset = nullptr;
+    QTableWidget *motionTable = nullptr;
+    QLabel *motionHint = nullptr;
     QTimer *previewTimer = nullptr;
 };
 

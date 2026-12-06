@@ -16,6 +16,8 @@ class ManualControl
     std::shared_ptr<JoyState> joyState;
     JoyState lastJoyState;
     int deadmanButton_;
+    /// deadman_button value that makes the drive stick itself the deadman (opt-in).
+    static constexpr int kStickDeadman = -2;
     bool releaseSeen_ = false;
     std::string robotId_;
 

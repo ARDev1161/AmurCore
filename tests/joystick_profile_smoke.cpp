@@ -122,5 +122,102 @@ int main(int argc, char **argv)
     require(migrated.remove(saved.id, &error), qPrintable(error));
     require(migrated.migrateLegacy(radio, &error) && migrated.profiles().isEmpty(),
             "Deleted legacy profile resurrected");
+
+    // Deadman binding: optional key, persisted with the profile, validated against the layout.
+    {
+        using Mode = DeadmanBinding::Mode;
+        ProfileStore store(QDir(home.path()).filePath("deadman"));
+        Profile p;
+        p.name = "Switch enable";
+        p.device = radio; // 7 axes, 16 buttons
+        p.axes = defaultResponses(radio.axes);
+        require(p.deadman.mode == Mode::Disabled, "Deadman not disabled by default");
+        require(!ProfileStore::encode(p).contains("deadman"), "Disabled deadman written to JSON");
+        p.deadman = {Mode::AxisRange, 6, 20000, 32767};
+        require(store.save(p, &error), qPrintable(error));
+        const auto loaded = store.profile(p.id);
+        require(loaded.deadman == p.deadman, "Deadman axis range not persisted");
+
+        auto json = ProfileStore::encode(p);
+        Profile out;
+        json["deadman"] = QJsonObject{{"mode", "button"}, {"index", 16}};
+        require(!ProfileStore::decode(json, out, &error), "Out-of-range deadman button accepted");
+        json["deadman"] = QJsonObject{{"mode", "axis_range"}, {"index", 2}, {"min", 100}, {"max", -100}};
+        require(!ProfileStore::decode(json, out, &error), "Inverted deadman range accepted");
+        json["deadman"] = QJsonObject{{"mode", "teleport"}};
+        require(!ProfileStore::decode(json, out, &error), "Unknown deadman mode accepted");
+        json["deadman"] = QJsonObject{{"mode", "drive_stick"}};
+        require(ProfileStore::decode(json, out, &error) && out.deadman.mode == Mode::DriveStick,
+                qPrintable(error));
+        json.remove("deadman");
+        require(ProfileStore::decode(json, out, &error) && out.deadman.mode == Mode::Disabled,
+                "Profile without deadman key not loaded as Disabled");
+
+        const QVector<bool> buttons(16, false);
+        QVector<int> raw(7, 0);
+        const DeadmanBinding sw{Mode::AxisRange, 6, 20000, 32767};
+        require(!deadmanHeld(sw, buttons, raw, false), "Switch off counted as held");
+        raw[6] = 32767;
+        require(deadmanHeld(sw, buttons, raw, false), "Switch on not held");
+        require(!deadmanHeld(DeadmanBinding{}, buttons, raw, true), "Disabled binding held");
+        require(deadmanHeld({Mode::DriveStick, -1, 0, 0}, buttons, raw, true) &&
+                !deadmanHeld({Mode::DriveStick, -1, 0, 0}, buttons, raw, false), "Drive stick mode wrong");
+        require(!deadmanHeld({Mode::Button, 40, 0, 0}, buttons, raw, true), "Missing button held");
+    }
+
+    // Motion mapping: optional key, six unique DoF, sources validated against the layout.
+    {
+        ProfileStore store(QDir(home.path()).filePath("motion"));
+        Profile p;
+        p.name = "Custom axes";
+        p.device = radio; // 7 axes
+        p.axes = defaultResponses(radio.axes);
+        require(!p.motion.custom && !ProfileStore::encode(p).contains("motion"),
+                "Automatic mapping written to JSON");
+        p.motion = defaultCustomMapping();
+        p.motion.axes[AngularZ] = {true, 3, false};
+        p.motion.axes[LinearZ] = {true, 2, true};
+        require(store.save(p, &error), qPrintable(error));
+        require(store.profile(p.id).motion == p.motion, "Motion mapping not persisted");
+
+        auto json = ProfileStore::encode(p);
+        Profile out;
+        auto bad = json;
+        auto motion = bad["motion"].toObject();
+        auto dofs = motion["axes"].toArray();
+        auto dof = dofs[0].toObject();
+        dof["source"] = 7;
+        dofs[0] = dof;
+        motion["axes"] = dofs;
+        bad["motion"] = motion;
+        require(!ProfileStore::decode(bad, out, &error), "Out-of-range motion source accepted");
+        dof["source"] = -1;
+        dofs[0] = dof;
+        motion["axes"] = dofs;
+        bad["motion"] = motion;
+        require(!ProfileStore::decode(bad, out, &error), "Enabled DoF without source accepted");
+        dof = dofs[1].toObject();
+        dof["dof"] = "linear.x";
+        dofs[1] = dof;
+        motion["axes"] = dofs;
+        bad["motion"] = motion;
+        require(!ProfileStore::decode(bad, out, &error), "Duplicate DoF accepted");
+        json.remove("motion");
+        require(ProfileStore::decode(json, out, &error) && !out.motion.custom,
+                "Profile without motion key not automatic");
+
+        QVector<int> processed(7, 0);
+        require(!motionDeflected(p.motion, processed), "Centered sticks deflected");
+        processed[1] = -32767; // stick forward
+        require(motionValue(p.motion.axes[LinearX], processed) == 32767, "Inverted linear.x wrong");
+        processed[3] = 1000;
+        require(motionValue(p.motion.axes[AngularZ], processed) == 1000, "Non-inverted angular.z wrong");
+        p.motion.axes[AngularZ].enabled = false;
+        require(motionValue(p.motion.axes[AngularZ], processed) == 0, "Disabled DoF produced output");
+        processed[1] = 0;
+        processed[5] = 5000; // unmapped axis
+        processed[2] = 0;
+        require(!motionDeflected(p.motion, processed), "Unmapped axis counted as deflection");
+    }
     return 0;
 }

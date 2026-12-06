@@ -1,6 +1,8 @@
 #pragma once
 
 #include "axisresponse.h"
+#include "deadman.h"
+#include "motionmap.h"
 #include <QString>
 #include <QVector>
 #include <QJsonObject>
@@ -29,6 +31,8 @@ struct Profile {
     QString name;
     DeviceIdentity device;
     QVector<AxisResponse> axes;
+    DeadmanBinding deadman; ///< Optional "deadman" JSON object; absent = Disabled.
+    MotionMapping motion;   ///< Optional "motion" JSON object; absent = automatic mapping.
 };
 
 bool sameResponses(const QVector<AxisResponse> &a, const QVector<AxisResponse> &b);

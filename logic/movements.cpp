@@ -53,11 +53,27 @@ int ManualControl::update()
 void ManualControl::baseControlProcess(const JoyState &input)
 {
     using namespace rc::api::v2;
-    if (deadmanButton_ < 0 || deadmanButton_ >= input.buttonVector.size()) {
+    bool pressed = false;
+    // Drive-axis deflection after the profile dead zone (center = exactly 0).
+    const bool deflected = input.motion.custom
+        ? joystick::motionDeflected(input.motion, input.processedAxes)
+        : (input.joystickYaxis != 0 || input.joystickXaxis != 0 || input.joystickXrotation != 0);
+    if (input.deadman.mode != joystick::DeadmanBinding::Mode::Disabled) {
+        // Binding chosen in the joystick dialog (Robot control tab) wins over the
+        // config fallback. An incomplete binding is never held.
+        pressed = joystick::deadmanHeld(input.deadman, input.buttonVector, input.rawAxes, deflected);
+    } else if (deadmanButton_ == kStickDeadman) {
+        // Opt-in (Amur.Logic.deadman_button = -2): the drive stick is the deadman.
+        // Deflected = held, centered = released, so every release/lease/TTL/watchdog gate
+        // still applies and centering the stick stops the robot. There is no separate
+        // deliberate button: a bumped or drifting stick moves the robot.
+        pressed = deflected;
+    } else if (deadmanButton_ < 0 || deadmanButton_ >= input.buttonVector.size()) {
         releaseSeen_ = false;
         return;
+    } else {
+        pressed = input.buttonVector[deadmanButton_];
     }
-    const bool pressed = input.buttonVector[deadmanButton_];
     intent_.sample_time = input.sample_time;
     intent_.deadman_released = !pressed;
     if (!pressed) { releaseSeen_ = true; return; }
@@ -89,7 +105,12 @@ void ManualControl::baseControlProcess(const JoyState &input)
             return;
         }
         double n = 0.0;
-        switch (limit.axis()) {
+        if (input.motion.custom) {
+            // Profile mapping (Robot control tab): VelocityAxis 1..6 -> MotionDof 0..5.
+            const int dof = int(limit.axis()) - 1;
+            if (dof >= 0 && dof < joystick::MotionDofCount)
+                n = normalized(joystick::motionValue(input.motion.axes[dof], input.processedAxes));
+        } else switch (limit.axis()) {
         case LINEAR_X: n = normalized(input.joystickYaxis); break;
         case LINEAR_Y: n = -normalized(input.joystickXaxis); break;
         case ANGULAR_Z: n = -normalized(omni ? input.joystickXrotation : input.joystickXaxis); break;
@@ -99,6 +120,9 @@ void ManualControl::baseControlProcess(const JoyState &input)
         switch (limit.axis()) {
         case LINEAR_X: v->mutable_linear()->set_x(si); break;
         case LINEAR_Y: v->mutable_linear()->set_y(si); break;
+        case LINEAR_Z: v->mutable_linear()->set_z(si); break;
+        case ANGULAR_X: v->mutable_angular()->set_x(si); break;
+        case ANGULAR_Y: v->mutable_angular()->set_y(si); break;
         case ANGULAR_Z: v->mutable_angular()->set_z(si); break;
         default: break;
         }

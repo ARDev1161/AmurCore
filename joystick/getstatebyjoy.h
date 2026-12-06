@@ -8,6 +8,8 @@
 #include "v_joystick_adapter.h"
 #include "joystick_factory.h"
 #include "axisresponse.h"
+#include "deadman.h"
+#include "motionmap.h"
 #include <memory>
 #include <mutex>
 #include <chrono>
@@ -24,6 +26,8 @@ struct JoyState{
     QVector<bool> buttonVector; // Buttons state
     QString profileId; // Named profile selected when applying calibration
     QVector<joystick::AxisResponse> axisResponses; // Applied profile, immutable during a generation
+    joystick::DeadmanBinding deadman; // Applied profile's robot enable binding (same generation rule)
+    joystick::MotionMapping motion;   // Applied profile's axis -> robot DoF mapping (same generation rule)
     QVector<int> rawAxes;
     QVector<int> processedAxes;
 
