@@ -1690,3 +1690,35 @@ New headless integration tests complement the earlier protobuf-only and full-bui
 ## Handoff — 2026-12-04, exact CI and safe stand start
 - AmurCore f4af4cb PR run 47278742745 passed protobuf, real peer and Qt (4 tests). rc_agent bddd956 PR run 47286173551 passed all six jobs (9 Humble tests); the isolated production video node held the old format until the fake local parameter service accepted the resize, and the independent synthetic RTP receiver measured both requested dimensions/FPS.
 - The no-hardware acceptance commands now run both the mTLS-to-DDS and video parameter service fixtures, plus Qt. Simulator GUI, physical joystick, real TF, actual GSCam camera/VPN and sender shutdown are not proven by these tests. The agent's follow-up NavigateThroughPoses runtime fixture waits for its exact CI; do not count it on the earlier run.
+
+## Handoff — 2026-12-06, owner-requested stick deadman for simulation
+- Owner asked to drive without a deadman button in the local Gazebo setup. Added opt-in `Amur.Logic.deadman_button = -2` (`ManualControl::kStickDeadman`, logic/movements.{h,cpp}): any deflection of the drive axes (Y, X, Xrotation; after the profile deadzone, default 1966 on axes 0/1/3) counts as held, centered as released. All gates are unchanged: release must be observed before a lease request, lease only on authenticated mTLS, TTL <= 250 ms, centering stops commands and the agent revokes/zeroes. Lost: an independent deliberate button (a bumped or drifting stick moves the robot). Default in AmurCore.cfg.in stays -1 (motion disabled); -2 is set only in the local build-dir config.
+- Built locally (`cmake --build build/Desktop_Debug --target AmurCore`). Qt tests and live joystick NOT RUN at authoring.
+- Follow-up (owner request, same day): deadman source is configured per joystick profile in the joystick dialog, new **Robot control** tab (existing content moved to an **Axes and rates** tab). `joystick/deadman.h` `DeadmanBinding` {Disabled, Button(index), AxisRange(axis index, inclusive raw SDL min..max — for a switch reported as an axis; raw value, before calibration), DriveStick}; optional `deadman` key in the profile JSON (schema_version stays 1; absent = Disabled; index/range validated against the device layout). Applied to `JoyState::deadman` with "Apply and close"; `ManualControl` uses it, falling back to `Amur.Logic.deadman_button` (-1 disabled, -2 drive stick, >=0 button) only when the profile binding is Disabled. Live HELD/released indicator and "Capture current position" (raw ± 4096) in the tab. Gates unchanged as above.
+- Tests: `tests/joystick_profile_smoke.cpp` extended (persist/validate/held logic) and PASS when compiled standalone against Qt5Core; full CTest (BUILD with tests) and the dialog UI with a real joystick NOT RUN. Note: the Qt Creator build dir regenerates `AmurCore.cfg` from `AmurCore.cfg.in` whenever CMake reconfigures (glob re-check), dropping local edits such as the TLS block.
+
+### Follow-up — 2026-12-06, per-profile 6-DoF motion axis mapping
+- Owner request: choose which joystick axis drives each robot DoF, with per-axis enable and invert.
+- New `joystick/motionmap.h`: `MotionMapping{custom, axes[6]}` in rc_api_v2 VelocityAxis order
+  (linear.x..angular.z), `MotionAxisBinding{enabled, source, inverted}`, `motionValid`, `motionValue`,
+  `motionDeflected`, `defaultCustomMapping()` (explicit diff-drive layout).
+- Profile JSON: optional additive `"motion": {"axes": [{dof, enabled, source, inverted} x6]}`, written only
+  for custom mappings; absent = automatic (previous hard-coded mapping incl. omni switch). Decode rejects
+  duplicate/missing DoF, source outside the device layout, enabled DoF without source. schema_version stays 1.
+- Dialog, Robot control tab: "Motion axes" group with "Custom axis mapping" checkbox, per-DoF joystick axis,
+  Enabled, Invert, live output %, reset to defaults, warnings (enabled without axis, axis shared with the
+  deadman switch). Mapping takes part in unsaved-change tracking, save/select/delete, Apply and close.
+- `ManualControl`: custom mapping reads `processedAxes[source]` (optionally negated) for each axis the robot
+  advertises in `axis_limits`; linear.z / angular.x / angular.y are now written to the command when
+  advertised. Drive-stick deadman uses the mapped axes. An incomplete custom mapping applied from the dialog
+  becomes "all DoF off" (no motion), never a fallback to another layout. Lease/TTL/release/watchdog unchanged.
+- Tests: `tests/joystick_profile_smoke.cpp` extended (persist, rejects, automatic default, value/invert/
+  disable/deflection) — PASS standalone. AmurCore target builds. Not run: full CTest, live joystick drive
+  with a custom mapping.
+
+### Follow-up — 2026-12-06, local config survives CMake reconfigure
+- `configure_file(AmurCore.cfg.in ...)` rewrote `build/*/AmurCore.cfg` on every reconfigure, dropping the
+  local TLS block (AmurCore then listened without TLS and the mTLS robot never connected: "No robot connected").
+- CMakeLists: optional cache var `AMURCORE_LOCAL_CFG`; when it names an existing file it is copied to the build
+  dir instead of the template. Unset = previous behaviour. Dev machine uses
+  `beerbot_ws/rc_api/AmurCore.sim.cfg` (outside this repo). Verified: re-running cmake keeps the TLS block.

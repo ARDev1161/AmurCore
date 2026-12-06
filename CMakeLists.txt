@@ -69,11 +69,18 @@ endif()
 
 find_library(libСonfig_LIB config++)
 
-# Copy config from source to build
-configure_file(
-        AmurCore.cfg.in
-        AmurCore.cfg
-        )
+# Copy config from source to build. AMURCORE_LOCAL_CFG (cache, optional) points at a
+# machine-local config kept outside the build dir, so reconfiguring does not wipe local
+# settings such as TLS paths.
+set(AMURCORE_LOCAL_CFG "" CACHE FILEPATH "Optional local AmurCore.cfg used instead of AmurCore.cfg.in")
+if(AMURCORE_LOCAL_CFG AND EXISTS "${AMURCORE_LOCAL_CFG}")
+    configure_file("${AMURCORE_LOCAL_CFG}" AmurCore.cfg COPYONLY)
+else()
+    configure_file(
+            AmurCore.cfg.in
+            AmurCore.cfg
+            )
+endif()
 
 #set(GRPC_FETCHCONTENT true CACHE BOOL "Use FetchContent for download gRPC, or use system gRPC? YES/no.")
 #include(cmake/grpc.cmake)
