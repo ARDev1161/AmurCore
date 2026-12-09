@@ -87,6 +87,7 @@ int NetworkController::runServer(std::string &address_mask,
 
 int NetworkController::runArpingService(int arpPort, int gRPCPort, QString &arpHeader)
 {
+    grpcPort_ = gRPCPort;
     udpSocket->bind(QHostAddress::AnyIPv4, arpPort);
 
     QObject::connect(udpSocket, &QUdpSocket::readyRead, [&, gRPCPort](){
@@ -148,6 +149,54 @@ int NetworkController::runArpingService(int arpPort, int gRPCPort, QString &arpH
 
     std::cout << "" << std::endl;
     return 0;
+}
+
+bool NetworkController::inviteRobot(const QString &host, quint16 robotPort, QString *error)
+{
+    const auto fail = [error](const QString &reason) {
+        if (error) *error = reason;
+        return false;
+    };
+    if (!udpSocket || grpcPort_ <= 0)
+        return fail(tr("discovery service is not running"));
+    if (robotPort == 0)
+        return fail(tr("invalid robot port"));
+
+    QHostAddress address;
+    if (!address.setAddress(host.trimmed())) {
+        const QHostInfo info = QHostInfo::fromName(host.trimmed());
+        for (const QHostAddress &candidate : info.addresses()) {
+            if (candidate.protocol() == QAbstractSocket::IPv4Protocol) {
+                address = candidate;
+                break;
+            }
+        }
+        if (address.isNull())
+            return fail(tr("cannot resolve %1").arg(host));
+    }
+    if (address.protocol() != QAbstractSocket::IPv4Protocol)
+        return fail(tr("only IPv4 robots are supported"));
+
+    // List the robot even if its broadcast announcements never reach us.
+    std::shared_ptr<RobotEntry> robot;
+    for (const auto &entry : robots) {
+        if (entry->address() == address) {
+            robot = entry;
+            break;
+        }
+    }
+    if (!robot) {
+        robot = std::make_shared<RobotEntry>(udpSocket, address, robotPort);
+        robots.append(robot);
+    } else {
+        robot->setPort(robotPort);
+    }
+
+    const QByteArray response = "OK:" + QByteArray::number(grpcPort_);
+    if (udpSocket->writeDatagram(response, address, robotPort) != response.size())
+        return fail(udpSocket->errorString());
+    qDebug() << "Invited robot" << address.toString() << ":" << robotPort;
+    return true;
 }
 
 QList< std::shared_ptr<RobotEntry> > NetworkController::getRobots() const
