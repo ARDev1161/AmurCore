@@ -8,7 +8,7 @@
 #include <QMainWindow>
 #include <QTimer>
 
-#include <opencv4/opencv2/opencv.hpp>
+#include <opencv2/opencv.hpp>
 
 #include "network/robotrepository.h"
 #include "network/protobuf/robot.grpc.pb.h"
