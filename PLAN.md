@@ -1722,3 +1722,8 @@ New headless integration tests complement the earlier protobuf-only and full-bui
 - CMakeLists: optional cache var `AMURCORE_LOCAL_CFG`; when it names an existing file it is copied to the build
   dir instead of the template. Unset = previous behaviour. Dev machine uses
   `beerbot_ws/rc_api/AmurCore.sim.cfg` (outside this repo). Verified: re-running cmake keeps the TLS block.
+
+## Handoff — 2026-12-09, Connect button invites a robot by IP (plaintext discovery)
+- `ConnectDialog::on_connectButton_clicked` was empty. It now parses "host[:port]" (port = rc_agent `network.arping_port`, default 11112) and calls `NetworkController::inviteRobot`, which sends the discovery reply `OK:<grpc port>` straight to the robot and lists it in Available robots. Reaches robots whose broadcast never arrives (VPN, other subnet); the robot connects only while it is still discovering. No proto or auth change; with mTLS the robot does not listen for discovery replies.
+- Built locally (build/Desktop_Debug, Ninja) without errors; tests are not configured in that build tree (NOT RUN). Manual check against the real BeerBot pending.
+- Companion rc_agent change: per-interface broadcast + `Amur.Network.discovery_hosts` + keepalive announcements after connecting, plaintext `Amur.Network.address`.

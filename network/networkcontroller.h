@@ -37,6 +37,8 @@ class NetworkController : public QObject
     // Broadcast arping section
     QUdpSocket *udpSocket = nullptr;
     QList< std::shared_ptr<RobotEntry> > robots;
+    /// gRPC port announced to robots in discovery replies ("OK:<port>")
+    int grpcPort_ = 0;
     QMap<quint16, QUdpSocket*> clientSockets;
 public:
     NetworkController(std::shared_ptr<Controls> controlsPtr,
@@ -50,6 +52,20 @@ public:
                   std::shared_ptr<grpc::ServerCredentials> credentials = grpc::InsecureServerCredentials()); // Address mask & port for server
 
     int runArpingService(int arpPort, int gRPCPort, QString &arpHeader);
+
+    /**
+     * @brief Invites a robot by address: sends the discovery reply "OK:<grpc port>"
+     * directly to it, as if it had answered the robot's announcement.
+     *
+     * Reaches robots whose broadcast announcements do not arrive (VPN, other
+     * subnet). The robot connects only while it is still looking for an operator.
+     *
+     * @param host Robot IP address or host name.
+     * @param robotPort UDP port the robot listens on for replies (rc_agent network.arping_port).
+     * @param error Filled with a reason when false is returned.
+     * @return true if the reply was sent.
+     */
+    bool inviteRobot(const QString &host, quint16 robotPort, QString *error = nullptr);
     QList< std::shared_ptr<RobotEntry> > getRobots() const;
 
     std::shared_ptr<grpcClient>& getClientInstance() {
