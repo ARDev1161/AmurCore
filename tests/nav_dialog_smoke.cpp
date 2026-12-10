@@ -57,6 +57,48 @@ void exercise() {
     require(map && map->isEnabled(), "Map did not enable");
     map->setShowGrid(false);
     map->setShowAxis(false);
+
+    const QImage no_zones = map->grab().toImage();
+    auto *zone_a = state->mutable_zone_map()->add_zones();
+    auto *zone_b = state->mutable_zone_map()->add_zones();
+    zone_a->set_id(1);
+    zone_b->set_id(4294967297ULL);
+    auto rectangle = [](map_service::Zone *zone, double left, double right) {
+        zone->mutable_color()->set_b(200);
+        const QPointF points[] = {{left, 6.3}, {right, 6.3}, {right, 7.8}, {left, 7.8}};
+        for (const auto &point : points) {
+            auto *wire = zone->add_chain_code();
+            wire->set_x(point.x());
+            wire->set_y(point.y());
+        }
+    };
+    rectangle(zone_a, -1.9, -0.5);
+    rectangle(zone_b, -0.5, 0.9);
+    runEvents();
+    const QImage anonymous_zones = map->grab().toImage();
+    zone_a->set_name("Assembly");
+    zone_a->mutable_centroid()->set_x(-1.2);
+    zone_a->mutable_centroid()->set_y(7.2);
+    runEvents();
+    const QImage named_zones = map->grab().toImage();
+    require(named_zones != anonymous_zones, "Metadata-only zone name/centroid did not render");
+
+    auto *passage = zone_a->add_passages();
+    passage->set_to_id(999);
+    for (const double y : {6.6, 6.9}) {
+        auto *point = passage->add_chain_code();
+        point->set_x(-0.5);
+        point->set_y(y);
+    }
+    runEvents();
+    require(map->grab().toImage() == named_zones, "Dangling passage was drawn");
+    passage->set_to_id(zone_b->id());
+    runEvents();
+    require(map->grab().toImage() != named_zones, "Valid passage geometry did not render");
+    state->clear_zone_map();
+    runEvents();
+    require(map->grab().toImage() == no_zones, "Cleared zones remained visible");
+
     button(dialog, "Go to robot")->click();
 
     // A click at the centered pose must use the ROS map origin, not widget origin.

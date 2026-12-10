@@ -4,33 +4,22 @@
 #include <vector>
 #include <mutex>
 #include <cmath>
+#include <algorithm>
 #include <QUuid>
 
 namespace {
 
-std::uint64_t hashCombine(std::uint64_t seed, std::uint64_t value)
+template <typename Points>
+QVector<QPointF> zoneGeometry(const Points &points)
 {
-    return seed ^ (value + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2));
-}
-
-std::uint64_t buildZoneSignature(const map_service::ZoneMap &zone_map)
-{
-    std::uint64_t hash = static_cast<std::uint64_t>(zone_map.zones_size());
-    for (const auto &zone : zone_map.zones()) {
-        hash = hashCombine(hash, static_cast<std::uint64_t>(zone.id()));
-        hash = hashCombine(hash, static_cast<std::uint64_t>(zone.type_id()));
-        hash = hashCombine(hash, static_cast<std::uint64_t>(zone.color().r()));
-        hash = hashCombine(hash, static_cast<std::uint64_t>(zone.color().g()));
-        hash = hashCombine(hash, static_cast<std::uint64_t>(zone.color().b()));
-        hash = hashCombine(hash, static_cast<std::uint64_t>(zone.chain_code_size()));
-        for (const auto &pt : zone.chain_code()) {
-            auto qx = static_cast<std::int64_t>(std::llround(pt.x() * 1000.0));
-            auto qy = static_cast<std::int64_t>(std::llround(pt.y() * 1000.0));
-            hash = hashCombine(hash, static_cast<std::uint64_t>(qx));
-            hash = hashCombine(hash, static_cast<std::uint64_t>(qy));
-        }
+    QVector<QPointF> geometry;
+    geometry.reserve(points.size());
+    for (const auto &point : points) {
+        if (!std::isfinite(point.x()) || !std::isfinite(point.y()))
+            return {}; // Do not bridge corrupt geometry with an invented segment.
+        geometry.push_back(QPointF(point.x(), point.y()));
     }
-    return hash;
+    return geometry;
 }
 
 } // namespace
@@ -615,7 +604,8 @@ void NavDialog::onMapUpdated()
 
         mapChanged = hasMapChanged();
         poseChanged = hasPoseChanged();
-        zonesChanged = buildZoneSignature(mapPtr->zone_map()) != previousZoneSignature;
+        auto zoneSnapshot = mapPtr->zone_map().SerializeAsString();
+        zonesChanged = zoneSnapshot != previousZoneSnapshot;
         if (!mapChanged && !poseChanged && !zonesChanged) {
             return;
         }
@@ -652,19 +642,30 @@ void NavDialog::onMapUpdated()
             zonesCopy.reserve(static_cast<std::size_t>(zone_map.zones_size()));
             for (const auto &zone : zone_map.zones()) {
                 MapWidget::ZoneOverlay overlay;
-                overlay.id = static_cast<std::uint32_t>(zone.id());
+                overlay.id = zone.id();
                 overlay.typeId = zone.type_id();
-                overlay.name = QString::fromStdString(zone.name());
-                overlay.color = QColor(static_cast<int>(zone.color().r()),
-                                       static_cast<int>(zone.color().g()),
-                                       static_cast<int>(zone.color().b()));
-                overlay.contour.reserve(zone.chain_code_size());
-                for (const auto &pt : zone.chain_code()) {
-                    overlay.contour.push_back(QPointF(pt.x(), pt.y()));
+                overlay.name = QString::fromStdString(zone.name()).simplified();
+                const auto displayChannel = [](std::uint32_t channel) {
+                    return static_cast<int>(std::min(channel, std::uint32_t{255}));
+                };
+                overlay.color = QColor(displayChannel(zone.color().r()),
+                                       displayChannel(zone.color().g()),
+                                       displayChannel(zone.color().b()));
+                overlay.contour = zoneGeometry(zone.chain_code());
+                if (zone.has_centroid() && std::isfinite(zone.centroid().x()) &&
+                    std::isfinite(zone.centroid().y())) {
+                    overlay.centroid = QPointF(zone.centroid().x(), zone.centroid().y());
+                }
+                overlay.passages.reserve(zone.passages_size());
+                for (const auto &passage : zone.passages()) {
+                    auto geometry = zoneGeometry(passage.chain_code());
+                    if (!geometry.isEmpty()) {
+                        overlay.passages.push_back({passage.to_id(), std::move(geometry)});
+                    }
                 }
                 zonesCopy.push_back(std::move(overlay));
             }
-            previousZoneSignature = buildZoneSignature(zone_map);
+            previousZoneSnapshot = std::move(zoneSnapshot);
         }
     }
 
