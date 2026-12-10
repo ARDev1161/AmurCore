@@ -147,6 +147,46 @@ int main() {
             require(notifications.load() > 0, "Stream did not notify observer");
         }
 
+        // Ending an older stream must not clear the most recent sender's
+        // battery receipt. Ending that sender must remove it immediately.
+        {
+            grpc::ClientContext oldContext;
+            grpc::ClientContext currentContext;
+            const auto deadline = std::chrono::system_clock::now() + std::chrono::seconds(5);
+            oldContext.set_deadline(deadline);
+            currentContext.set_deadline(deadline);
+            auto oldStream = stub->DataStreamExchange(&oldContext);
+            auto currentStream = stub->DataStreamExchange(&currentContext);
+            Robot::Sensors sample;
+            sample.mutable_batterystate()->set_present(true);
+            sample.mutable_batterystate()->set_percentage(0.5);
+            Robot::Controls reply;
+            require(oldStream && oldStream->Write(sample) && oldStream->Read(&reply),
+                    "Old battery stream did not deliver");
+            sample.mutable_batterystate()->set_percentage(0.75);
+            require(currentStream && currentStream->Write(sample) && currentStream->Read(&reply),
+                    "Current battery stream did not deliver");
+            oldStream->WritesDone();
+            require(oldStream->Finish().ok(), "Old battery stream did not finish");
+            {
+                std::lock_guard<std::mutex> lock(service.getMutex());
+                const auto &receipt = service.batteryReceiptLocked();
+                require(!receipt.peer.empty() && !receipt.authenticated &&
+                            receipt.updated != std::chrono::steady_clock::time_point{},
+                        "Current sender's battery receipt was lost");
+                require(sensors->has_batterystate() && sensors->batterystate().percentage() == 0.75,
+                        "Old sender's disconnect affected the current battery");
+            }
+            currentStream->WritesDone();
+            require(currentStream->Finish().ok(), "Current battery stream did not finish");
+            {
+                std::lock_guard<std::mutex> lock(service.getMutex());
+                require(service.batteryReceiptLocked().updated == std::chrono::steady_clock::time_point{} &&
+                            !sensors->has_batterystate(),
+                        "Disconnected peer's battery did not clear");
+            }
+        }
+
         // The same workstation session can transition from a v2 peer to a
         // legacy peer. Unknown-field fallback must never leave the previous
         // robot's capabilities visible in the next Sensors snapshot.

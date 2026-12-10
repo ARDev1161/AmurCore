@@ -2,7 +2,7 @@
 #include "amurcore.h"
 #include "network/tls_credentials.h"
 #include <chrono>
-#include "logic/batterystatus.h"
+#include "logic/batteryindicator.h"
 #include "ui_AmurCore.h"
 
 AmurCore::AmurCore(QWidget *parent) :
@@ -66,10 +66,8 @@ void AmurCore::initialize()
     connectDialog = new ConnectDialog(this, network, repo);
     statusLabel = new QLabel(statusMessage, this);
     ui->statusbar->addPermanentWidget(statusLabel);
-    batteryStatusLabel = new QLabel(this);
-    batteryStatusLabel->setObjectName("batteryStatusLabel");
-    batteryStatusLabel->setVisible(false);
-    ui->statusbar->addPermanentWidget(batteryStatusLabel);
+    batteryIndicator = new BatteryIndicator(this);
+    ui->statusbar->addPermanentWidget(batteryIndicator);
     baseStatusLabel = new QLabel(this);
     baseStatusLabel->setObjectName("baseStatusLabel");
     baseStatusLabel->hide();
@@ -96,6 +94,8 @@ void AmurCore::initialize()
         sensorsUpdateTimer = new QTimer(this);
         sensorsUpdateTimer->setInterval(200);
         connect(sensorsUpdateTimer, &QTimer::timeout, this, [this]() {
+            // Poll the monotonic receipt age even when the transport goes silent.
+            updateBatteryStatus();
             if (!sensorsUpdatePending.exchange(false)) {
                 return;
             }
@@ -114,7 +114,6 @@ void AmurCore::initialize()
                 startCap();
             }
             updateVideoSources();
-            updateBatteryStatus();
             updateBaseStatus();
         });
         sensorsUpdateTimer->start();
@@ -347,34 +346,35 @@ void AmurCore::undistortMat(Mat &inMat, Mat &outMat)
 
 void AmurCore::updateBatteryStatus()
 {
-    if (!batteryStatusLabel || !sensors) {
-        return;
-    }
-    if (!network || (!authenticatedNetwork_ && network->getRobots().isEmpty())) {
-        batteryStatusLabel->clear();
-        batteryStatusLabel->setVisible(false);
-        return;
-    }
-
-    // Take a consistent copy; the ROS agent updates this protobuf under the
-    // same mutex used by the operator's gRPC receive path.
+    if (!batteryIndicator || !network || !sensors || !grpcMutex) return;
+    auto state = BatteryReading::Disconnected;
     Power::BatteryState battery;
-    bool available = false;
     {
-        std::unique_lock<std::mutex> lock;
-        if (grpcMutex) {
-            lock = std::unique_lock<std::mutex>(*grpcMutex);
+        std::lock_guard<std::mutex> lock(*grpcMutex);
+        const auto &receipt = network->getServerInstance()->batteryReceiptLocked();
+        const bool receivedSnapshot = receipt.updated != std::chrono::steady_clock::time_point{};
+        bool connected;
+        if (authenticatedNetwork_) {
+            connected = receivedSnapshot && receipt.authenticated && sensors->has_robot_info() &&
+                        !sensors->robot_info().robot_id().empty();
+        } else {
+            // Discovery only identifies IPv4 peers. Do not display a different
+            // sender's snapshot under the current legacy robot's name.
+            const auto peer = QString::fromStdString(receipt.peer);
+            connected = receivedSnapshot && !receipt.authenticated && !currentRobotAddress.isEmpty() &&
+                        (peer.startsWith(QStringLiteral("ipv4:") + currentRobotAddress + QLatin1Char(':')) ||
+                         peer.startsWith(QStringLiteral("ipv6:[::ffff:") + currentRobotAddress + QStringLiteral("]:")));
         }
-        available = sensors->has_batterystate() &&
-                    (!authenticatedNetwork_ || sensors->has_robot_info());
-        if (available) {
-            battery.CopyFrom(sensors->batterystate());
-        }
+        // This is transport receipt age, not measurement age: BatteryState
+        // carries no BMS sample timestamp.
+        const bool stale = connected &&
+                           std::chrono::steady_clock::now() - receipt.updated > std::chrono::seconds(3);
+        const bool receivedBattery = connected && sensors->has_batterystate();
+        state = batteryReadingState(connected, stale, receivedBattery,
+                                    receivedBattery && sensors->batterystate().present());
+        if (state == BatteryReading::Live) battery.CopyFrom(sensors->batterystate());
     }
-
-    const QString display = available ? batteryStatusText(battery) : QString{};
-    batteryStatusLabel->setText(display);
-    batteryStatusLabel->setVisible(!display.isEmpty());
+    batteryIndicator->setReading(state, battery);
 }
 
 void AmurCore::updateBaseStatus()
@@ -422,11 +422,9 @@ void AmurCore::updateStatusMessage()
     const RobotList robots = network->getRobots();
     if (robots.isEmpty()) {
         currentRobotId.clear();
-        // The last received Sensors snapshot can outlive its gRPC peer.
-        // Never display that robot's battery after disconnect.
-        if (batteryStatusLabel) {
-            batteryStatusLabel->clear();
-            batteryStatusLabel->setVisible(false);
+        if (!currentRobotAddress.isEmpty()) {
+            currentRobotAddress.clear();
+            updateBatteryStatus();
         }
         if (statusMessage != "No robot connected") {
             statusMessage = "No robot connected";
@@ -454,6 +452,10 @@ void AmurCore::updateStatusMessage()
 
     if (!activeRobot) {
         currentRobotId.clear();
+        if (!currentRobotAddress.isEmpty()) {
+            currentRobotAddress.clear();
+            updateBatteryStatus();
+        }
         if (statusMessage != "No robot connected") {
             statusMessage = "No robot connected";
             statusLabel->setText(statusMessage);
@@ -472,6 +474,11 @@ void AmurCore::updateStatusMessage()
     }
 
     currentRobotId = machineId;
+    const auto address = activeRobot->address().toString();
+    if (currentRobotAddress != address) {
+        currentRobotAddress = address;
+        updateBatteryStatus();
+    }
 
     QString displayName = activeRobot->name();
     if (displayName.isEmpty()) {
