@@ -36,6 +36,8 @@
 
 using namespace Robot;
 
+class BatteryIndicator;
+
 namespace Ui {
     class AmurCore;
 }
@@ -51,6 +53,7 @@ class AmurCore : public QMainWindow
     QString *hostName;
     QString statusMessage = "No robot connected";
     QString currentRobotId;
+    QString currentRobotAddress;
 
     const char *configName = "AmurCore.cfg";
     ConfigProcessor *config;
@@ -68,7 +71,7 @@ class AmurCore : public QMainWindow
     NavDialog *navigationDialog;
     RobotInfoDialog *robotInfoDialog;
     QLabel *statusLabel;
-    QLabel *batteryStatusLabel = nullptr;
+    BatteryIndicator *batteryIndicator = nullptr;
     QLabel *baseStatusLabel = nullptr;
     QLabel *videoFormatLabel = nullptr;
     bool authenticatedNetwork_ = false;

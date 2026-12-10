@@ -51,6 +51,8 @@ void grpcServer::setProtosPointers( std::shared_ptr<Controls> controlsPtr,
     std::scoped_lock lock(muServer, muMap);
     controls = std::move(controlsPtr);
     sensors = std::move(sensorsPtr);
+    battery_receipt_ = {};
+    battery_stream_ = nullptr;
     map = std::move(mapPtr);
     ++state_generation_;
     ++map_generation_;
@@ -77,6 +79,8 @@ grpc::Status grpcServer::DataExchange (grpc::ServerContext* context,
   if (!sensors || !controls)
       return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "transport state unavailable");
   *sensors = *request;
+  battery_receipt_ = {std::chrono::steady_clock::now(), context->peer(), false};
+  battery_stream_ = nullptr;
   *reply = *controls;
   // The generic Controls exchange is not an authenticated v2 velocity path.
   reply->mutable_basecontrol()->set_linearvelocity(0.0);
@@ -116,6 +120,9 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
             return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "transport state unavailable");
         bound_generation = state_generation_;
         if (authenticated) {
+            battery_receipt_ = {};
+            battery_stream_ = nullptr;
+            sensors->clear_batterystate();
             ++map_generation_;
             map_robot_id_.clear();
             if (map) map->Clear();
@@ -131,11 +138,27 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
         }
     }
     // Clear only this stream's state, on every return path including cancellation.
-    auto cleanup = [this, authenticated, bound_generation](void *) {
-        if (!authenticated) return;
+    auto cleanup = [this, authenticated, bound_generation, context](void *) {
+        if (!authenticated) {
+            bool was_current = false;
+            {
+                std::lock_guard<std::mutex> lock(muServer);
+                if (state_generation_ == bound_generation && battery_stream_ == context) {
+                    battery_receipt_ = {};
+                    battery_stream_ = nullptr;
+                    if (sensors) sensors->clear_batterystate();
+                    was_current = true;
+                }
+            }
+            if (was_current) notifySensorsUpdated();
+            return;
+        }
         {
             std::scoped_lock lock(muServer, muMap);
             if (state_generation_ == bound_generation && controls && sensors) {
+                battery_receipt_ = {};
+                battery_stream_ = nullptr;
+                sensors->clear_batterystate();
                 ++map_generation_;
                 map_robot_id_.clear();
                 if (map) map->Clear();
@@ -186,6 +209,8 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
                 if (map) map->Clear();
             }
             *sensors = incoming;
+            battery_receipt_ = {std::chrono::steady_clock::now(), context->peer(), authenticated};
+            battery_stream_ = context;
             outgoing = *controls;
             if (!authenticated) outgoing.clear_navcontrol();
             // Never leak stale/unleased motion from any legacy GUI writer.
