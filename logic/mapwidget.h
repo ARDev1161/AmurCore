@@ -90,6 +90,9 @@ public slots:
     void centerOnRobot();
     void setShowGrid(bool enable);
     void setShowAxis(bool enable);
+    void setShowZoneOutlines(bool enable);
+    void setShowZoneNames(bool enable);
+    void setShowZonePassages(bool enable);
 
 protected:
     /**
@@ -140,6 +143,9 @@ private:
     QPointF mapToWidget(const QPointF &mapPt) const;
     bool m_showGrid = true;
     bool m_showAxis = true;
+    bool m_showZoneOutlines = true;
+    bool m_showZoneNames = true;
+    bool m_showZonePassages = true;
 
     void drawGrid(QPainter &painter);
     void drawAxis(QPainter &painter);

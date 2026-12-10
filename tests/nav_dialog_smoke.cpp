@@ -4,6 +4,8 @@
 #include <QApplication>
 #include <QEventLoop>
 #include <QMouseEvent>
+#include <QCheckBox>
+#include <QToolButton>
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -95,6 +97,36 @@ void exercise() {
     passage->set_to_id(zone_b->id());
     runEvents();
     require(map->grab().toImage() != named_zones, "Valid passage geometry did not render");
+    auto *expand = dialog.findChild<QToolButton *>("zoneLayerExpand");
+    auto *outlines = dialog.findChild<QCheckBox *>("zoneOutlines");
+    auto *names = dialog.findChild<QCheckBox *>("zoneNames");
+    auto *passages = dialog.findChild<QCheckBox *>("zonePassages");
+    require(expand && outlines && names && passages, "Missing independent zone controls");
+    require(expand->isChecked() && outlines->isChecked() && names->isChecked() && passages->isChecked(),
+            "Zone layers are not enabled by default");
+    expand->click();
+    require(!outlines->isVisible() && !names->isVisible() && !passages->isVisible() &&
+            outlines->isChecked() && names->isChecked() && passages->isChecked(),
+            "Collapsing zone controls changed the displayed layer selections");
+    expand->click();
+    require(outlines->isVisible() && names->isVisible() && passages->isVisible(), "Zone controls did not expand");
+    runEvents();
+
+    outlines->setChecked(false);
+    names->setChecked(false);
+    passages->setChecked(false);
+    const auto all_hidden = map->grab().toImage();
+    require(all_hidden == no_zones, "Hiding the zone layers changed non-zone content");
+    for (auto *option : {outlines, names, passages}) {
+        option->setChecked(true);
+        require(map->grab().toImage() != all_hidden, "Zone layer cannot be enabled independently");
+        option->setChecked(false);
+        require(map->grab().toImage() == all_hidden, "Disabling one layer left zone content visible");
+        require(!outlines->isChecked() && !names->isChecked() && !passages->isChecked(), "Zone options are coupled");
+    }
+    outlines->setChecked(true);
+    names->setChecked(true);
+    passages->setChecked(true);
     state->clear_zone_map();
     runEvents();
     require(map->grab().toImage() == no_zones, "Cleared zones remained visible");

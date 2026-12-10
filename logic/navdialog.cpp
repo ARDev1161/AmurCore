@@ -6,6 +6,7 @@
 #include <cmath>
 #include <algorithm>
 #include <QUuid>
+#include <QToolButton>
 
 namespace {
 
@@ -206,6 +207,39 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
     hLayoutMapControl->addWidget(buttonCenter);
 
     mapLayout->addLayout(hLayoutMapControl);
+
+    auto *zonesGroup = new QGroupBox(navContainer);
+    zonesGroup->setObjectName(QStringLiteral("zoneLayerGroup"));
+    auto *zonesLayout = new QVBoxLayout(zonesGroup);
+    auto *zonesExpand = new QToolButton(zonesGroup);
+    zonesExpand->setObjectName(QStringLiteral("zoneLayerExpand"));
+    zonesExpand->setText(tr("Zones"));
+    zonesExpand->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    zonesExpand->setCheckable(true);
+    zonesExpand->setChecked(true);
+    zonesExpand->setArrowType(Qt::DownArrow);
+    zonesLayout->addWidget(zonesExpand, 0, Qt::AlignLeft);
+
+    auto *zoneOptions = new QWidget(zonesGroup);
+    auto *optionsLayout = new QHBoxLayout(zoneOptions);
+    optionsLayout->setContentsMargins(0, 0, 0, 0);
+    const auto addZoneOption = [&](const QString &text, const QString &name, auto setter) {
+        auto *option = new QCheckBox(text, zoneOptions);
+        option->setObjectName(name);
+        option->setChecked(true);
+        optionsLayout->addWidget(option);
+        connect(option, &QCheckBox::toggled, mapWidget.get(), setter);
+    };
+    addZoneOption(tr("Outlines and fill"), QStringLiteral("zoneOutlines"), &MapWidget::setShowZoneOutlines);
+    addZoneOption(tr("Names"), QStringLiteral("zoneNames"), &MapWidget::setShowZoneNames);
+    addZoneOption(tr("Passages"), QStringLiteral("zonePassages"), &MapWidget::setShowZonePassages);
+    optionsLayout->addStretch();
+    zonesLayout->addWidget(zoneOptions);
+    connect(zonesExpand, &QToolButton::toggled, zoneOptions, &QWidget::setVisible);
+    connect(zonesExpand, &QToolButton::toggled, zonesExpand, [zonesExpand](bool expanded) {
+        zonesExpand->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
+    });
+    mapLayout->addWidget(zonesGroup);
 
     connect(buttonCenter, &QPushButton::clicked,
                 mapWidget.get(), &MapWidget::centerOnRobot);
