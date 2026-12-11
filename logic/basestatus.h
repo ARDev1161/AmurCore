@@ -5,10 +5,24 @@
 #include <QStringList>
 #include <cmath>
 
+#include "network/telemetry_receipt.h"
 #include "network/protobuf/rc_api_v2.pb.h"
 
 namespace BaseStatus {
 enum class Availability { Disconnected, StaleTransport, NoBase, NoOdometry, Live };
+
+// Pure snapshot classification; caller holds the server mutex while reading.
+inline Availability classify(bool authenticatedNetwork, const Telemetry::Receipt &receipt,
+                             const Robot::Sensors &sensors, Telemetry::Clock::time_point now)
+{
+    if (!authenticatedNetwork || !receipt.authenticated || !receipt.received() ||
+        !sensors.has_robot_info() || sensors.robot_info().robot_id().empty())
+        return Availability::Disconnected;
+    if (receipt.stale(now)) return Availability::StaleTransport;
+    if (!sensors.robot_info().has_base()) return Availability::NoBase;
+    if (!sensors.has_base_state()) return Availability::NoOdometry;
+    return Availability::Live;
+}
 
 struct Presentation {
     QString text;

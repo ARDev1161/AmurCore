@@ -17,6 +17,34 @@ int main(int argc, char **argv)
         !check(Availability::NoOdometry, "Base: no odometry"))
         return 1;
 
+    // Exercise the same classifier used by AmurCore, with a deterministic clock.
+    Robot::Sensors sensors;
+    const auto now = Telemetry::Clock::now();
+    Telemetry::Receipt receipt;
+    const auto view = [&](bool tls, Telemetry::Clock::time_point time) {
+        const auto availability = BaseStatus::classify(tls, receipt, sensors, time);
+        return BaseStatus::present(availability, sensors.base_state()).text;
+    };
+    if (view(true, now) != "Base: disconnected") return 6;
+    receipt = {now, "ipv4:127.0.0.1:1234", true};
+    sensors.mutable_robot_info()->set_robot_id("test");
+    if (view(false, now) != "Base: disconnected" || view(true, now) != "Base: not advertised") return 7;
+    sensors.mutable_robot_info()->mutable_base();
+    if (view(true, now) != "Base: no odometry") return 8;
+    sensors.mutable_base_state()->set_status(State::MOVING);
+    if (view(true, now + std::chrono::seconds(3)) != "Base: moving" ||
+        view(true, now + std::chrono::milliseconds(3001)) != "Base: telemetry stale") return 9;
+    receipt.updated = now + std::chrono::seconds(4);
+    sensors.clear_base_state();
+    if (view(true, receipt.updated) != "Base: no odometry") return 10;
+    sensors.mutable_base_state()->set_status(State::STOPPED);
+    if (view(true, receipt.updated) != "Base: stopped") return 11;
+    receipt = {};
+    if (view(true, now + std::chrono::seconds(5)) != "Base: disconnected") return 12;
+    receipt = {now + std::chrono::seconds(6), "ipv4:127.0.0.1:2345", true};
+    sensors.mutable_base_state()->set_status(State::READY);
+    if (view(true, receipt.updated) != "Base: ready") return 13;
+
     State state;
     const std::array<State::Status, 5> states{
         State::READY, State::MOVING, State::STOPPED, State::ERROR, State::STATUS_UNKNOWN};
