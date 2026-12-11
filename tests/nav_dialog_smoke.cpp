@@ -132,6 +132,27 @@ void exercise() {
     runEvents();
     require(map->grab().toImage() == no_zones, "Cleared zones remained visible");
 
+    // A thin concave L has a large bounding box but no room for a label.
+    // With only names enabled, it must not paint outside its contour.
+    auto *thin = state->mutable_zone_map()->add_zones();
+    thin->set_id(3);
+    thin->set_name("Long label in a thin concave zone");
+    const QPointF thinPoints[] = {{-1.9, 6.3}, {-0.5, 6.3}, {-0.5, 6.31},
+                                  {-1.89, 6.31}, {-1.89, 7.8}, {-1.9, 7.8}};
+    for (const auto &point : thinPoints) {
+        auto *wire = thin->add_chain_code();
+        wire->set_x(point.x());
+        wire->set_y(point.y());
+    }
+    outlines->setChecked(false);
+    passages->setChecked(false);
+    runEvents();
+    require(map->grab().toImage() == no_zones, "Zone name overflowed a concave contour");
+    state->clear_zone_map();
+    outlines->setChecked(true);
+    passages->setChecked(true);
+    runEvents();
+
     // A visible map resize resets the existing pan/zoom. Toggling the
     // sidebar disclosure must not cause that resize or change the viewport.
     const QPoint mouse(45, 40);

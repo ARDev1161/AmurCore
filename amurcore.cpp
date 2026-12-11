@@ -381,24 +381,9 @@ void AmurCore::updateBaseStatus()
     rc::api::v2::BaseState state;
     {
         std::lock_guard<std::mutex> lock(*grpcMutex);
-        // The receipt is for the entire Sensors snapshot, not for just the battery.
         const auto &receipt = network->getServerInstance()->telemetryReceiptLocked();
-        if (authenticatedNetwork_ && receipt.authenticated &&
-            receipt.updated != std::chrono::steady_clock::time_point{} &&
-            sensors->has_robot_info() && !sensors->robot_info().robot_id().empty()) {
-            if (std::chrono::steady_clock::now() - receipt.updated > std::chrono::seconds(3)) {
-                availability = Availability::StaleTransport;
-            } else if (!sensors->robot_info().has_base()) {
-                availability = Availability::NoBase;
-            } else if (!sensors->has_base_state()) {
-                // The robot clears its sample when odometry expires; a live
-                // transport may continue sending other sensor data meanwhile.
-                availability = Availability::NoOdometry;
-            } else {
-                availability = Availability::Live;
-                state.CopyFrom(sensors->base_state());
-            }
-        }
+        availability = BaseStatus::classify(authenticatedNetwork_, receipt, *sensors, Telemetry::Clock::now());
+        if (availability == Availability::Live) state.CopyFrom(sensors->base_state());
     }
     const auto view = BaseStatus::present(availability, state);
     if (baseStatusLabel->text() != view.text) baseStatusLabel->setText(view.text);

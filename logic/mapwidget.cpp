@@ -1,5 +1,6 @@
 #include "mapwidget.h"
 #include <QFontMetrics>
+#include <QPainterPath>
 #include <algorithm>
 #include <unordered_set>
 #include <QPainter>
@@ -422,7 +423,12 @@ void MapWidget::drawZoneAnnotations(QPainter &painter)
             const auto label = metrics.elidedText(zone.name, Qt::ElideRight, static_cast<int>(qMin(bounds.width() - 8, 220.0)));
             const QSizeF size(metrics.horizontalAdvance(label) + 8, metrics.height() + 6);
             const QRectF box(*anchor - QPointF(size.width() / 2, size.height() / 2), size);
-            if (!QRectF(rect()).contains(box) ||
+            QPainterPath interior;
+            interior.addPolygon(polygon);
+            interior.closeSubpath();
+            // A center inside a concave contour does not guarantee that the
+            // label rectangle is inside it. Hide labels that cannot fit.
+            if (!QRectF(rect()).contains(box) || !interior.contains(box) ||
                 std::any_of(labels.cbegin(), labels.cend(), [&box](const QRectF &other) { return box.intersects(other); }))
                 continue;
             labels.append(box.adjusted(-3, -3, 3, 3));
