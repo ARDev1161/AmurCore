@@ -1,6 +1,8 @@
 #ifndef NAVDIALOG_H
 #define NAVDIALOG_H
 
+#include <string>
+
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QDialog>
@@ -103,7 +105,7 @@ private:
     double previousResolution{0.0};
     double previousOriginX{0.0};
     double previousOriginY{0.0};
-    std::uint64_t previousZoneSignature {0};
+    std::string previousZoneSnapshot;
     QElapsedTimer lastUpdateTimer;
 
     /**

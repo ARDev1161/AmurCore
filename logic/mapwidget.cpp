@@ -1,9 +1,11 @@
 #include "mapwidget.h"
+#include <QFontMetrics>
+#include <algorithm>
+#include <unordered_set>
 #include <QPainter>
 #include <QDebug>
 #include <QWheelEvent>
 #include <QMouseEvent>
-#include <algorithm>
 #include <QtMath>
 #include <QPolygonF>
 
@@ -260,7 +262,7 @@ void MapWidget::drawMapLayer(QPainter &painter)
 
 void MapWidget::drawZonesLayer(QPainter &painter)
 {
-    if (m_mapImage.isNull())
+    if (!m_showZoneOutlines || m_mapImage.isNull())
         return;
 
     withMapTransform(painter, [this](QPainter &mapPainter) {
@@ -301,8 +303,6 @@ void MapWidget::drawZones(QPainter &painter)
     if (m_mapImage.isNull() || m_zones.empty())
         return;
 
-    const bool debugZones = true;
-
     for (const auto &zone : m_zones) {
         if (zone.contour.size() < 3)
             continue;
@@ -326,6 +326,114 @@ void MapWidget::drawZones(QPainter &painter)
         painter.setBrush(QBrush(fill));
         painter.drawPolygon(poly);
     }
+}
+
+
+namespace {
+std::optional<QPointF> labelAnchor(const QPolygonF &polygon, const std::optional<QPointF> &centroid)
+{
+    if (centroid && polygon.containsPoint(*centroid, Qt::OddEvenFill)) return centroid;
+    const QRectF bounds = polygon.boundingRect();
+    if (polygon.containsPoint(bounds.center(), Qt::OddEvenFill)) return bounds.center();
+
+    // Concave zones may have a bounding-box center outside the contour.
+    // Find the center of a wide interior span instead of placing the label
+    // in a neighboring zone. Sample away from the top/bottom boundaries.
+    double bestWidth = 0.0;
+    std::optional<QPointF> best;
+    for (int i = 1; i <= 9; ++i) {
+        const double y = bounds.top() + bounds.height() * i / 10.0;
+        QVector<double> crossings;
+        for (int j = 0; j < polygon.size(); ++j) {
+            const auto &a = polygon[j];
+            const auto &b = polygon[(j + 1) % polygon.size()];
+            if ((a.y() > y) != (b.y() > y))
+                crossings.append(a.x() + (b.x() - a.x()) * (y - a.y()) / (b.y() - a.y()));
+        }
+        std::sort(crossings.begin(), crossings.end());
+        for (int j = 1; j < crossings.size(); j += 2) {
+            const double width = crossings[j] - crossings[j - 1];
+            if (width > bestWidth) {
+                const QPointF point((crossings[j] + crossings[j - 1]) / 2.0, y);
+                if (polygon.containsPoint(point, Qt::OddEvenFill)) {
+                    bestWidth = width;
+                    best = point;
+                }
+            }
+        }
+    }
+    return best;
+}
+}
+
+void MapWidget::drawZoneAnnotations(QPainter &painter)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (m_mapImage.isNull() || m_zones.empty() || (!m_showZoneNames && !m_showZonePassages)) return;
+
+    const auto screen = [this](const QPointF &world) { return mapToWidget(worldToMap(world)); };
+    std::unordered_set<std::uint64_t> knownZones;
+    for (const auto &zone : m_zones)
+        if (zone.id != 0 && zone.contour.size() >= 3) knownZones.insert(zone.id);
+
+    painter.save();
+    painter.setClipRect(QRectF(mapToWidget(QPointF()), mapToWidget(QPointF(m_mapImage.width(), m_mapImage.height()))));
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    if (m_showZonePassages) {
+        for (const auto &zone : m_zones) {
+            if (!knownZones.count(zone.id)) continue;
+            for (const auto &passage : zone.passages) {
+                if (passage.targetId == zone.id || !knownZones.count(passage.targetId) || passage.geometry.isEmpty())
+                    continue;
+                QPolygonF line;
+                for (const auto &point : passage.geometry) line << screen(point);
+                // Passage chain codes describe the opening, not a path from a
+                // zone centroid. Draw exactly the supplied geometry.
+                if (line.size() > 1) {
+                    painter.setPen(QPen(QColor(36, 26, 10), 4.5, Qt::SolidLine, Qt::RoundCap));
+                    painter.drawPolyline(line);
+                    painter.setPen(QPen(QColor(255, 189, 50), 2.5, Qt::SolidLine, Qt::RoundCap));
+                    painter.drawPolyline(line);
+                }
+                const QPointF point = line.size() > 1 ? (line[0] + line[1]) / 2.0 : line[0];
+                QPolygonF marker;
+                marker << point + QPointF(0, -5) << point + QPointF(5, 0)
+                       << point + QPointF(0, 5) << point + QPointF(-5, 0);
+                painter.setPen(QPen(QColor(36, 26, 10), 1.2));
+                painter.setBrush(QColor(255, 189, 50));
+                painter.drawPolygon(marker);
+            }
+        }
+    }
+
+    if (m_showZoneNames) {
+        const QFontMetrics metrics(painter.font());
+        QVector<QRectF> labels;
+        for (const auto &zone : m_zones) {
+            if (zone.contour.size() < 3 || zone.name.isEmpty()) continue;
+            QPolygonF polygon;
+            for (const auto &point : zone.contour) polygon << screen(point);
+            const QRectF bounds = polygon.boundingRect();
+            if (!bounds.intersects(rect()) || bounds.height() < metrics.height() + 6 || bounds.width() < 40)
+                continue; // At whole-map zoom, do not stack unreadable labels.
+            const auto centroid = zone.centroid ? std::optional<QPointF>(screen(*zone.centroid)) : std::nullopt;
+            const auto anchor = labelAnchor(polygon, centroid);
+            if (!anchor) continue;
+            const auto label = metrics.elidedText(zone.name, Qt::ElideRight, static_cast<int>(qMin(bounds.width() - 8, 220.0)));
+            const QSizeF size(metrics.horizontalAdvance(label) + 8, metrics.height() + 6);
+            const QRectF box(*anchor - QPointF(size.width() / 2, size.height() / 2), size);
+            if (!QRectF(rect()).contains(box) ||
+                std::any_of(labels.cbegin(), labels.cend(), [&box](const QRectF &other) { return box.intersects(other); }))
+                continue;
+            labels.append(box.adjusted(-3, -3, 3, 3));
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(22, 25, 31, 224));
+            painter.drawRoundedRect(box, 3, 3);
+            painter.setPen(Qt::white);
+            painter.drawText(box, Qt::AlignCenter, label);
+        }
+    }
+    painter.restore();
 }
 
 void MapWidget::drawRobot(QPainter &painter)
@@ -492,6 +600,24 @@ void MapWidget::setShowAxis(bool enable)
     update();
 }
 
+void MapWidget::setShowZoneOutlines(bool enable)
+{
+    m_showZoneOutlines = enable;
+    update();
+}
+
+void MapWidget::setShowZoneNames(bool enable)
+{
+    m_showZoneNames = enable;
+    update();
+}
+
+void MapWidget::setShowZonePassages(bool enable)
+{
+    m_showZonePassages = enable;
+    update();
+}
+
 void MapWidget::setupLayers()
 {
     m_layers.clear();
@@ -499,6 +625,7 @@ void MapWidget::setupLayers()
     m_layers.emplace_back([this](QPainter& painter){ drawZonesLayer(painter); });
     m_layers.emplace_back([this](QPainter& painter){ drawGridLayer(painter); });
     m_layers.emplace_back([this](QPainter& painter){ drawAxisLayer(painter); });
+    m_layers.emplace_back([this](QPainter& painter){ drawZoneAnnotations(painter); });
     m_layers.emplace_back([this](QPainter& painter){ drawRobotLayer(painter); });
     m_layers.emplace_back([this](QPainter& painter){ drawWaypointsLayer(painter); });
 }
