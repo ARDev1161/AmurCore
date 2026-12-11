@@ -1733,3 +1733,8 @@ New headless integration tests complement the earlier protobuf-only and full-bui
 - Shared monotonic Telemetry::Receipt (three-second transport timeout); legacy battery presentation isolated by discovery IPv4 address with bounded 32-entry cache, matching-stream cleanup, reset on rebind/authenticated session. Does not introduce multi-robot control sessions. Legacy peers sharing one IP cannot be distinguished without identity; no new legacy wire dependency.
 - Battery details explicitly distinguish packet age from BMS measurement age. Proto3 omitted scalar vs zero remains ambiguous; no protocol/rc_agent/deadman changes. Tests extend cache/loopback and battery presentation. CI checkout upgraded to v5.
 - Local full build NOT RUN; exact PR CI pending. Hardware, full GUI transport transitions and BMS source-age verification remain open. Keep both PRs draft, no merge.
+
+## Handoff — 2026-12-11, draft PR #8 base and zones hardening
+- Replayed three existing #8 commits onto updated #7 without merge; shared receipt classifier uses monotonic age and authenticated identity; added deterministic production-classifier tests for disconnect, stale, no base, odometry expiry and recovery/reconnect. This is not a complete live GUI/mTLS transition test.
+- Zone label rectangle must fit within the full polygon; added a thin concave contour offscreen regression. Existing independent layer and pan/zoom tests retained. Full ZoneMap serialization remains pending actual profiling; no wire change.
+- Local full build and hardware NOT RUN; exact CI pending. Keep both draft PRs open. No changes to rc_agent, protobuf, safety or base branches.
