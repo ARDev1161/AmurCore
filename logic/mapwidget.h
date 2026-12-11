@@ -13,6 +13,7 @@
 #include <mutex>
 #include <memory>
 #include <functional>
+#include <optional>
 
 struct PoseQuaternion {
     double x;
@@ -62,12 +63,18 @@ public:
 
     void setRobotPose(double posX, double posY, PoseQuaternion quaternion);
     void clearRobotPose();
+    struct ZonePassageOverlay {
+        std::uint64_t targetId{0};
+        QVector<QPointF> geometry;
+    };
     struct ZoneOverlay {
-        std::uint32_t id{0};
+        std::uint64_t id{0};
         std::uint32_t typeId{0};
         QString name;
         QColor color;
         QVector<QPointF> contour;
+        std::optional<QPointF> centroid;
+        QVector<ZonePassageOverlay> passages;
     };
     void setZones(const std::vector<ZoneOverlay> &zones);
 
@@ -83,6 +90,9 @@ public slots:
     void centerOnRobot();
     void setShowGrid(bool enable);
     void setShowAxis(bool enable);
+    void setShowZoneOutlines(bool enable);
+    void setShowZoneNames(bool enable);
+    void setShowZonePassages(bool enable);
 
 protected:
     /**
@@ -133,6 +143,9 @@ private:
     QPointF mapToWidget(const QPointF &mapPt) const;
     bool m_showGrid = true;
     bool m_showAxis = true;
+    bool m_showZoneOutlines = true;
+    bool m_showZoneNames = true;
+    bool m_showZonePassages = true;
 
     void drawGrid(QPainter &painter);
     void drawAxis(QPainter &painter);
@@ -140,6 +153,7 @@ private:
     void drawWaypoints(QPainter &painter);
     void drawMapLayer(QPainter &painter);
     void drawZonesLayer(QPainter &painter);
+    void drawZoneAnnotations(QPainter &painter);
     void drawGridLayer(QPainter &painter);
     void drawAxisLayer(QPainter &painter);
     void drawRobotLayer(QPainter &painter);
