@@ -221,7 +221,7 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
     zonesLayout->addWidget(zonesExpand, 0, Qt::AlignLeft);
 
     auto *zoneOptions = new QWidget(zonesGroup);
-    auto *optionsLayout = new QHBoxLayout(zoneOptions);
+    auto *optionsLayout = new QVBoxLayout(zoneOptions);
     optionsLayout->setContentsMargins(0, 0, 0, 0);
     const auto addZoneOption = [&](const QString &text, const QString &name, auto setter) {
         auto *option = new QCheckBox(text, zoneOptions);
@@ -233,13 +233,14 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
     addZoneOption(tr("Outlines and fill"), QStringLiteral("zoneOutlines"), &MapWidget::setShowZoneOutlines);
     addZoneOption(tr("Names"), QStringLiteral("zoneNames"), &MapWidget::setShowZoneNames);
     addZoneOption(tr("Passages"), QStringLiteral("zonePassages"), &MapWidget::setShowZonePassages);
-    optionsLayout->addStretch();
     zonesLayout->addWidget(zoneOptions);
     connect(zonesExpand, &QToolButton::toggled, zoneOptions, &QWidget::setVisible);
     connect(zonesExpand, &QToolButton::toggled, zonesExpand, [zonesExpand](bool expanded) {
         zonesExpand->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
     });
-    mapLayout->addWidget(zonesGroup);
+    // Keep the sidebar width unchanged when collapsing the options. Resizing
+    // the map viewport would reset its existing zoom and pan.
+    zonesGroup->setMinimumWidth(zonesGroup->sizeHint().width());
 
     connect(buttonCenter, &QPushButton::clicked,
                 mapWidget.get(), &MapWidget::centerOnRobot);
@@ -346,6 +347,7 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
 
     // Создаем вертикальный макет для правой части, в котором разместим оба group box
     QVBoxLayout *rightLayout = new QVBoxLayout;
+    rightLayout->addWidget(zonesGroup);
     rightLayout->addWidget(waypointsGroupBox);
     rightLayout->addWidget(commandsGroupBox);
 

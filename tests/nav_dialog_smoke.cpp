@@ -6,6 +6,7 @@
 #include <QMouseEvent>
 #include <QCheckBox>
 #include <QToolButton>
+#include <QWheelEvent>
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -130,6 +131,21 @@ void exercise() {
     state->clear_zone_map();
     runEvents();
     require(map->grab().toImage() == no_zones, "Cleared zones remained visible");
+
+    // A visible map resize resets the existing pan/zoom. Toggling the
+    // sidebar disclosure must not cause that resize or change the viewport.
+    const QPoint mouse(45, 40);
+    QWheelEvent zoom(QPointF(mouse), QPointF(map->mapToGlobal(mouse)), QPoint(), QPoint(0, -120),
+                     Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QApplication::sendEvent(map, &zoom);
+    const auto zoomed_map = map->grab().toImage();
+    require(zoomed_map != no_zones, "Zoom fixture did not change the map");
+    expand->click();
+    runEvents();
+    require(map->grab().toImage() == zoomed_map, "Collapsing zone controls reset the map viewport");
+    expand->click();
+    runEvents();
+    require(map->grab().toImage() == zoomed_map, "Expanding zone controls reset the map viewport");
 
     button(dialog, "Go to robot")->click();
 
