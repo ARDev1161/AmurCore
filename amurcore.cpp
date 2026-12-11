@@ -3,6 +3,7 @@
 #include "network/tls_credentials.h"
 #include <chrono>
 #include "logic/batteryindicator.h"
+#include "logic/basestatus.h"
 #include "ui_AmurCore.h"
 
 AmurCore::AmurCore(QWidget *parent) :
@@ -70,7 +71,7 @@ void AmurCore::initialize()
     ui->statusbar->addPermanentWidget(batteryIndicator);
     baseStatusLabel = new QLabel(this);
     baseStatusLabel->setObjectName("baseStatusLabel");
-    baseStatusLabel->hide();
+    baseStatusLabel->setText(BaseStatus::present(BaseStatus::Availability::Disconnected).text);
     ui->statusbar->addPermanentWidget(baseStatusLabel);
     videoFormatLabel = new QLabel(this);
     videoFormatLabel->setObjectName("videoFormatLabel");
@@ -96,6 +97,7 @@ void AmurCore::initialize()
         connect(sensorsUpdateTimer, &QTimer::timeout, this, [this]() {
             // Poll the monotonic receipt age even when the transport goes silent.
             updateBatteryStatus();
+            updateBaseStatus();
             if (!sensorsUpdatePending.exchange(false)) {
                 return;
             }
@@ -114,7 +116,6 @@ void AmurCore::initialize()
                 startCap();
             }
             updateVideoSources();
-            updateBaseStatus();
         });
         sensorsUpdateTimer->start();
     }
@@ -374,26 +375,34 @@ void AmurCore::updateBatteryStatus()
 
 void AmurCore::updateBaseStatus()
 {
-    if (!baseStatusLabel || !sensors || !grpcMutex) return;
+    if (!baseStatusLabel || !network || !sensors || !grpcMutex) return;
+    using BaseStatus::Availability;
+    auto availability = Availability::Disconnected;
     rc::api::v2::BaseState state;
-    bool available = false;
     {
         std::lock_guard<std::mutex> lock(*grpcMutex);
-        available = sensors->has_robot_info() && sensors->robot_info().has_base() &&
-                    sensors->has_base_state();
-        if (available) state = sensors->base_state();
+        // The receipt is for the entire Sensors snapshot, not for just the battery.
+        const auto &receipt = network->getServerInstance()->telemetryReceiptLocked();
+        if (authenticatedNetwork_ && receipt.authenticated &&
+            receipt.updated != std::chrono::steady_clock::time_point{} &&
+            sensors->has_robot_info() && !sensors->robot_info().robot_id().empty()) {
+            if (std::chrono::steady_clock::now() - receipt.updated > std::chrono::seconds(3)) {
+                availability = Availability::StaleTransport;
+            } else if (!sensors->robot_info().has_base()) {
+                availability = Availability::NoBase;
+            } else if (!sensors->has_base_state()) {
+                // The robot clears its sample when odometry expires; a live
+                // transport may continue sending other sensor data meanwhile.
+                availability = Availability::NoOdometry;
+            } else {
+                availability = Availability::Live;
+                state.CopyFrom(sensors->base_state());
+            }
+        }
     }
-    if (!available || !state.has_velocity()) {
-        baseStatusLabel->clear();
-        baseStatusLabel->hide();
-        return;
-    }
-    const auto &v = state.velocity();
-    baseStatusLabel->setText(tr("v: %1 %2 %3 m/s | ω: %4 %5 %6 rad/s")
-        .arg(v.linear().x(), 0, 'f', 2).arg(v.linear().y(), 0, 'f', 2)
-        .arg(v.linear().z(), 0, 'f', 2).arg(v.angular().x(), 0, 'f', 2)
-        .arg(v.angular().y(), 0, 'f', 2).arg(v.angular().z(), 0, 'f', 2));
-    baseStatusLabel->show();
+    const auto view = BaseStatus::present(availability, state);
+    if (baseStatusLabel->text() != view.text) baseStatusLabel->setText(view.text);
+    if (baseStatusLabel->toolTip() != view.details) baseStatusLabel->setToolTip(view.details);
 }
 
 void AmurCore::updateStatusMessage()
