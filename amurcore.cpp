@@ -351,7 +351,7 @@ void AmurCore::updateBatteryStatus()
     Power::BatteryState battery;
     {
         std::lock_guard<std::mutex> lock(*grpcMutex);
-        const auto *server = network->getServerInstance();
+        const auto &server = network->getServerInstance();
         const auto now = Telemetry::Clock::now();
         if (authenticatedNetwork_) {
             const auto &receipt = server->telemetryReceiptLocked();
