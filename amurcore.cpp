@@ -351,28 +351,23 @@ void AmurCore::updateBatteryStatus()
     Power::BatteryState battery;
     {
         std::lock_guard<std::mutex> lock(*grpcMutex);
-        const auto &receipt = network->getServerInstance()->batteryReceiptLocked();
-        const bool receivedSnapshot = receipt.updated != std::chrono::steady_clock::time_point{};
-        bool connected;
+        const auto *server = network->getServerInstance();
+        const auto now = Telemetry::Clock::now();
         if (authenticatedNetwork_) {
-            connected = receivedSnapshot && receipt.authenticated && sensors->has_robot_info() &&
-                        !sensors->robot_info().robot_id().empty();
+            const auto &receipt = server->telemetryReceiptLocked();
+            const bool connected = receipt.received() && receipt.authenticated &&
+                                   sensors->has_robot_info() && !sensors->robot_info().robot_id().empty();
+            state = batteryReadingState(connected, receipt.stale(now), sensors->has_batterystate(),
+                                        sensors->has_batterystate() && sensors->batterystate().present());
+            if (state == BatteryReading::Live) battery.CopyFrom(sensors->batterystate());
         } else {
-            // Discovery only identifies IPv4 peers. Do not display a different
-            // sender's snapshot under the current legacy robot's name.
-            const auto peer = QString::fromStdString(receipt.peer);
-            connected = receivedSnapshot && !receipt.authenticated && !currentRobotAddress.isEmpty() &&
-                        (peer.startsWith(QStringLiteral("ipv4:") + currentRobotAddress + QLatin1Char(':')) ||
-                         peer.startsWith(QStringLiteral("ipv6:[::ffff:") + currentRobotAddress + QStringLiteral("]:")));
+            const auto *sample = server->legacyBatteryLocked(currentRobotAddress.toStdString());
+            if (sample) {
+                state = batteryReadingState(true, sample->receipt.stale(now), sample->hasBattery,
+                                            sample->hasBattery && sample->battery.present());
+                if (state == BatteryReading::Live) battery.CopyFrom(sample->battery);
+            }
         }
-        // This is transport receipt age, not measurement age: BatteryState
-        // carries no BMS sample timestamp.
-        const bool stale = connected &&
-                           std::chrono::steady_clock::now() - receipt.updated > std::chrono::seconds(3);
-        const bool receivedBattery = connected && sensors->has_batterystate();
-        state = batteryReadingState(connected, stale, receivedBattery,
-                                    receivedBattery && sensors->batterystate().present());
-        if (state == BatteryReading::Live) battery.CopyFrom(sensors->batterystate());
     }
     batteryIndicator->setReading(state, battery);
 }

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <chrono>
 #include <string>
+#include "telemetry_receipt.h"
 #include "teleop_intent.h"
 
 #include <grpcpp/grpcpp.h>
@@ -20,11 +21,7 @@ using namespace Robot;
 class grpcServer final : public ClientOnRobot::Service
 {
 public:
-  struct BatteryReceipt {
-      std::chrono::steady_clock::time_point updated{};
-      std::string peer;
-      bool authenticated = false;
-  };
+  using TelemetryReceipt = Telemetry::Receipt;
 
 private:
   std::shared_ptr<Controls> controls;
@@ -33,8 +30,9 @@ private:
 
   std::mutex muServer;
   TeleopIntent teleop_intent_;
-  BatteryReceipt battery_receipt_; // Protected by muServer alongside Sensors.
-  const grpc::ServerContext *battery_stream_ = nullptr; // Compared only; never dereferenced.
+  Telemetry::LegacyBatteryCache legacy_batteries_; // Protected by muServer.
+  TelemetryReceipt telemetry_receipt_; // Protected by muServer alongside Sensors.
+  const grpc::ServerContext *telemetry_stream_ = nullptr; // Compared only; never dereferenced.
   std::mutex authenticated_stream_mutex_; // V1: one authenticated data stream at a time.
   std::uint64_t state_generation_ = 0; // Rebinding invalidates in-flight streams.
   std::mutex muMap;
@@ -71,7 +69,9 @@ public:
     int checkConn();
 
     std::mutex& getMutex() { return muServer; }
-    const BatteryReceipt &batteryReceiptLocked() const { return battery_receipt_; }
+    const TelemetryReceipt &telemetryReceiptLocked() const { return telemetry_receipt_; }
+    const Telemetry::BatterySnapshot *legacyBatteryLocked(const std::string &address) const
+    { return legacy_batteries_.find(address); }
     TeleopIntent& getTeleopIntent() { return teleop_intent_; }
     std::mutex& getMapMutex() { return muMap; }
 };

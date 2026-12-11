@@ -162,6 +162,7 @@ private:
                 ? QStringLiteral("%1 %2").arg(value, 0, 'f', digits).arg(unit) : tr("unknown"));
         };
         add(tr("Charge level"), level);
+        lines.append(tr("Freshness refers to received telemetry, not BMS measurement time."));
         add(tr("Status"), statusName(b.power_supply_status()));
         add(tr("Health"), healthName(b.power_supply_health()));
         add(tr("Chemistry"), technologyName(b.power_supply_technology()));
