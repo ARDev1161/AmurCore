@@ -1727,3 +1727,9 @@ New headless integration tests complement the earlier protobuf-only and full-bui
 - `ConnectDialog::on_connectButton_clicked` was empty. It now parses "host[:port]" (port = rc_agent `network.arping_port`, default 11112) and calls `NetworkController::inviteRobot`, which sends the discovery reply `OK:<grpc port>` straight to the robot and lists it in Available robots. Reaches robots whose broadcast never arrives (VPN, other subnet); the robot connects only while it is still discovering. No proto or auth change; with mTLS the robot does not listen for discovery replies.
 - Built locally (build/Desktop_Debug, Ninja) without errors; tests are not configured in that build tree (NOT RUN). Manual check against the real BeerBot pending.
 - Companion rc_agent change: per-interface broadcast + `Amur.Network.discovery_hosts` + keepalive announcements after connecting, plaintext `Amur.Network.address`.
+
+## Handoff — 2026-12-11, draft PR #7 battery telemetry hardening
+- The original PR #7 and #8 runs 48460768287 / 48461990215 passed all three jobs. New commits need their own exact CI.
+- Shared monotonic Telemetry::Receipt (three-second transport timeout); legacy battery presentation isolated by discovery IPv4 address with bounded 32-entry cache, matching-stream cleanup, reset on rebind/authenticated session. Does not introduce multi-robot control sessions. Legacy peers sharing one IP cannot be distinguished without identity; no new legacy wire dependency.
+- Battery details explicitly distinguish packet age from BMS measurement age. Proto3 omitted scalar vs zero remains ambiguous; no protocol/rc_agent/deadman changes. Tests extend cache/loopback and battery presentation. CI checkout upgraded to v5.
+- Local full build NOT RUN; exact PR CI pending. Hardware, full GUI transport transitions and BMS source-age verification remain open. Keep both PRs draft, no merge.
