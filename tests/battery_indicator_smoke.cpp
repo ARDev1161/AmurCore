@@ -54,6 +54,15 @@ int main(int argc, char **argv)
     battery.set_percentage(std::numeric_limits<float>::quiet_NaN());
     widget.setReading(BatteryReading::Live, battery);
     if (widget.text() != "—" || !summary().contains("Charge level: unknown")) return 8;
+    battery.set_percentage(1.1f);
+    widget.setReading(BatteryReading::Live, battery);
+    if (widget.text() != "—") return 10;
+    battery.set_percentage(-0.1f);
+    widget.setReading(BatteryReading::Live, battery);
+    if (widget.text() != "—") return 11;
+    battery.set_percentage(0.75f);
+    widget.setReading(BatteryReading::Live, battery);
+    if (widget.text() != "75%" || !summary().contains("Freshness refers to received telemetry")) return 12;
     if (batteryReadingState(true, true, true, true) != BatteryReading::Stale ||
         batteryReadingState(true, false, false, true) != BatteryReading::Unavailable ||
         batteryReadingState(true, false, true, false) != BatteryReading::NoBattery ||

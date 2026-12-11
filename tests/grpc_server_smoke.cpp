@@ -21,6 +21,35 @@ void require(bool value, const char *description) {
 }  // namespace
 
 int main() {
+    // Deterministic transport-age and independent discovery-address regression.
+    {
+        Telemetry::LegacyBatteryCache cache;
+        const auto now = Telemetry::Clock::now();
+        Robot::Sensors pack;
+        pack.mutable_batterystate()->set_present(true);
+        pack.mutable_batterystate()->set_percentage(0.25f);
+        int streamA = 0, streamB = 0, replacement = 0;
+        cache.record({now, "ipv4:10.0.0.1:1234", false}, pack, &streamA);
+        pack.mutable_batterystate()->set_percentage(0.75f);
+        cache.record({now, "ipv6:[::ffff:10.0.0.2]:5678", false}, pack, &streamB);
+        require(cache.find("10.0.0.1") && cache.find("10.0.0.2"), "Legacy peer cache lost a robot");
+        require(cache.find("10.0.0.1")->battery.percentage() == 0.25f &&
+                cache.find("10.0.0.2")->battery.percentage() == 0.75f,
+                "Other peer overwrote selected battery");
+        require(!cache.find("10.0.0.1")->receipt.stale(now + std::chrono::seconds(3)) &&
+                cache.find("10.0.0.1")->receipt.stale(now + std::chrono::milliseconds(3001)),
+                "Transport freshness boundary incorrect");
+        pack.clear_batterystate();
+        cache.record({now + std::chrono::seconds(4), "ipv4:10.0.0.1:4321", false}, pack, &replacement);
+        require(!cache.disconnect(&streamA) && cache.find("10.0.0.1") &&
+                !cache.find("10.0.0.1")->hasBattery &&
+                !cache.find("10.0.0.1")->receipt.stale(now + std::chrono::seconds(4)),
+                "Replacement stream or absent battery was not handled");
+        require(cache.disconnect(&streamB) && !cache.find("10.0.0.2") && cache.find("10.0.0.1"),
+                "Disconnect affected another robot");
+        cache.clear();
+        require(!cache.find("10.0.0.1"), "Rebind retained stale peer");
+    }
     auto controls = std::make_shared<Robot::Controls>();
     auto sensors = std::make_shared<Robot::Sensors>();
     auto map = std::make_shared<map_service::GetMapResponse>();
@@ -170,20 +199,24 @@ int main() {
             require(oldStream->Finish().ok(), "Old battery stream did not finish");
             {
                 std::lock_guard<std::mutex> lock(service.getMutex());
-                const auto &receipt = service.batteryReceiptLocked();
+                const auto &receipt = service.telemetryReceiptLocked();
                 require(!receipt.peer.empty() && !receipt.authenticated &&
                             receipt.updated != std::chrono::steady_clock::time_point{},
                         "Current sender's battery receipt was lost");
                 require(sensors->has_batterystate() && sensors->batterystate().percentage() == 0.75,
                         "Old sender's disconnect affected the current battery");
+                const auto *cached = service.legacyBatteryLocked("127.0.0.1");
+                require(cached && cached->hasBattery && cached->battery.percentage() == 0.75,
+                        "Current loopback peer was not retained in battery cache");
             }
             currentStream->WritesDone();
             require(currentStream->Finish().ok(), "Current battery stream did not finish");
             {
                 std::lock_guard<std::mutex> lock(service.getMutex());
-                require(service.batteryReceiptLocked().updated == std::chrono::steady_clock::time_point{} &&
+                require(service.telemetryReceiptLocked().updated == std::chrono::steady_clock::time_point{} &&
                             !sensors->has_batterystate(),
                         "Disconnected peer's battery did not clear");
+                require(!service.legacyBatteryLocked("127.0.0.1"), "Disconnected peer remained cached");
             }
         }
 
