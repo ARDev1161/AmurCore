@@ -207,6 +207,43 @@ void exercise() {
     require(map->getGoals()->size() == 2 && map->getGoals()->front() == first,
             "Removal could not be undone");
 
+    const auto second = map->getGoals()->back();
+    const auto idleControls = controls->SerializeAsString();
+    require(dialog.draftReorderRevision().isEmpty(), "Visible Widgets draft editor must block QML reorder");
+    dialog.hide();
+    const auto draftRevision = dialog.draftReorderRevision();
+    require(!draftRevision.isEmpty(), "Two finite local waypoints should be reorderable when idle");
+    require(!dialog.reorderDraftWaypoint(1, -1, draftRevision) &&
+            !dialog.reorderDraftWaypoint(1, 2, draftRevision) &&
+            !dialog.reorderDraftWaypoint(3, -1, draftRevision),
+            "Reorder accepted an out-of-range or nonadjacent move");
+    require(dialog.reorderDraftWaypoint(1, 1, draftRevision) &&
+            map->getGoals()->front() == second && map->getGoals()->back() == first,
+            "Reorder failed to swap the two original coordinates");
+    require(!dialog.reorderDraftWaypoint(1, 1, draftRevision) &&
+            controls->SerializeAsString() == idleControls,
+            "Stale reorder was not rejected or local reorder touched transport");
+    dialog.show();
+    require(list->item(0)->text().contains(QString::number(second.x(), 'f', 3)),
+            "Widgets row did not reflect the shared draft");
+    button(dialog, "Undo")->click();
+    require(map->getGoals()->front() == first, "Widgets undo did not undo QML reorder");
+    button(dialog, "Redo")->click();
+    require(map->getGoals()->front() == second, "Widgets redo did not redo QML reorder");
+    button(dialog, "Undo")->click();
+    QCheckBox *patrol = nullptr;
+    for (auto *toggle : dialog.findChildren<QCheckBox *>())
+        if (toggle->text() == "Patrol") patrol = toggle;
+    require(patrol, "Missing patrol checkbox");
+    patrol->click();
+    dialog.hide();
+    require(dialog.draftReorderRevision().isEmpty(), "An armed patrol allowed QML reorder");
+    dialog.show();
+    patrol->click();
+    dialog.hide();
+    const auto beforeSendRevision = dialog.draftReorderRevision();
+    dialog.show();
+
     button(dialog, "Send goals")->click();
     const auto request = controls->navcontrol();
     require(!request.command_id().empty() && request.has_follow_waypoints() &&
@@ -225,6 +262,9 @@ void exercise() {
     require(dialog.navigationStatusForPreview() == "Waiting for navigation result",
             "Unrelated terminal reply changed the QML preview");
     dialog.hide(); // QML can observe while the Widgets command poll is stopped.
+    require(dialog.draftReorderRevision().isEmpty() &&
+            !dialog.reorderDraftWaypoint(1, 1, beforeSendRevision),
+            "Local reorder was allowed while awaiting route acceptance");
     status->set_command_id(request.command_id());
     status->set_status(Navigation::IN_PROGRESS);
     require(dialog.navigationStatusForPreview() == "Robot reports navigation in progress",
@@ -242,6 +282,12 @@ void exercise() {
     require(waypoint_visible, "Matched waypoint feedback was not displayed");
     button(dialog, "Stop")->click();
     const auto cancel = controls->navcontrol();
+    dialog.hide();
+    require(dialog.draftReorderRevision().isEmpty() &&
+            !dialog.reorderDraftWaypoint(1, 1, beforeSendRevision) &&
+            controls->navcontrol().SerializeAsString() == cancel.SerializeAsString(),
+            "Local reorder was allowed while awaiting cancel or touched the cancel");
+    dialog.show();
     require(cancel.has_cancel_task() && cancel.command_id() != request.command_id(),
             "Stop did not send an independently identified cancel");
     require(dialog.navigationStatusForPreview() == "Waiting for cancellation result",

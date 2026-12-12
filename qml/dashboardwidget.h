@@ -32,6 +32,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QVariantMap mapPose READ mapPose NOTIFY mapPreviewChanged)
     Q_PROPERTY(QVariantMap mapLayers READ mapLayers NOTIFY mapLayersChanged)
     Q_PROPERTY(QVariantMap mapWaypoints READ mapWaypoints NOTIFY mapWaypointsChanged)
+    Q_PROPERTY(QString draftReorderRevision READ draftReorderRevision NOTIFY draftReorderRevisionChanged)
     Q_PROPERTY(QString navigationStatus READ navigationStatus NOTIFY navigationStatusChanged)
 
 public:
@@ -57,10 +58,12 @@ public:
     const QByteArray &mapCells() const { return grid_.cells; }
     QVariantMap mapLayers() const { return mapLayers_; }
     QVariantMap mapWaypoints() const { return mapWaypoints_; }
+    QString draftReorderRevision() const { return draftReorderRevision_; }
     QString navigationStatus() const { return navigationStatus_; }
     void setNavigationStatus(const QString &status);
     void setMapPreview(const MapPreview::Grid &grid,const MapPreview::Pose &pose,
-                       MapPreview::Zones zones={},const QVector<QPointF> &draft={});
+                       MapPreview::Zones zones={},const QVector<QPointF> &draft={},
+                       const QString &draftRevision={});
 
     void setTelemetry(const QString &robot, const QString &base, const QString &baseDetails,
                       const QString &battery, double fraction, bool charging, const QString &format);
@@ -69,6 +72,7 @@ public:
     void setVideoSources(const QStringList &sources, int index);
     void setFrame(const QImage &frame);
 
+    Q_INVOKABLE void requestDraftWaypointReorder(int ordinal, int direction, const QString &revision);
     Q_INVOKABLE void requestVideoSource(int index);
     Q_INVOKABLE void requestDiscoveryInvite(const QString &endpoint);
     void setAuthenticatedMode(bool value);
@@ -86,6 +90,8 @@ signals:
     void mapLayersChanged();
     void mapWaypointsChanged();
     void navigationStatusChanged();
+    void draftReorderRevisionChanged();
+    void draftWaypointReorderRequested(int ordinal, int direction, const QString &revision);
     void mapPreviewRefreshRequested();
     void connectionRequested();
     void discoveryChanged();
@@ -114,6 +120,7 @@ private:
     QUrl mapUrl_;
     QVariantMap mapPose_{{QStringLiteral("valid"),false}};
     QVariantMap mapWaypoints_{{QStringLiteral("points"),QVariantList{}},{QStringLiteral("more"),false}};
+    QString draftReorderRevision_;
     MapPreview::Grid grid_;
     MapPreview::Zones zones_;
     QVariantMap mapLayers_;

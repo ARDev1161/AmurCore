@@ -551,8 +551,16 @@
         <translation>Показаны первые 128 точек</translation>
     </message>
     <message>
-        <source>Read-only map, zones and route draft. Open Waypoints and tasks to edit or send.</source>
-        <translation>Карта, зоны и черновик доступны для просмотра. Для редактирования и отправки откройте «Точки и задачи».</translation>
+        <source>Move up</source>
+        <translation>Выше</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation>Ниже</translation>
+    </message>
+    <message>
+        <source>Reordering changes only the local draft. Use Waypoints and tasks to make other edits or send.</source>
+        <translation>Порядок меняется только в локальном черновике. Для других правок или отправки откройте «Точки и задачи».</translation>
     </message>
     <message>
         <source>Navigation status: %1</source>

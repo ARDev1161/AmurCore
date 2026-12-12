@@ -1806,3 +1806,24 @@ New headless integration tests complement the earlier protobuf-only and full-bui
   verification NOT RUN. Migration and manual RC v2 gates remain open.
 - Next: keep route editing and command workflows in Widgets until the
   acknowledgement/controls checks and manual acceptance are reviewed.
+
+
+## Handoff — 2026-12-12, guarded local QML waypoint reorder (draft PR #9)
+- The read-only status predecessor 202bf371 verified in CI 49008299931.
+  The opt-in QML map now moves a selected waypoint one position up/down in
+  the shared local Widgets draft. Coordinates are unchanged; the original
+  Widgets undo/redo history records each successful reorder.
+- Only a fully displayed finite draft is editable. NavDialog rejects stale
+  snapshot revisions, invalid positions/directions, and edits while Widgets
+  is open, patrol is armed, or a route/cancel is pending. There is no new
+  command action; none of send, cancel, patrol, transport, lease/deadman, or
+  the Widgets default has changed.
+- Verified local full CMake/Ninja build, strict Qt 5.15.15 offscreen Qt Quick
+  (13 passed, including an actual mouse click), and all 10 RC v2 CTest
+  entries including the Widgets fixture. The latter checks shared history
+  and unchanged serialized controls. Both normal and --qml application
+  entry points stayed up in the robot-free offscreen startup smoke, with
+  no QML fallback. Exact PR CI pending at publication.
+- Next: review actual operator workflow/visuals. Other waypoint edits and
+  all command actions remain in Widgets. No simulator, hardware or
+  manual RC v2 acceptance was verified.

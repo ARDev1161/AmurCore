@@ -248,6 +248,49 @@ private slots:
         QCOMPARE(video.size(),0);
     }
 
+    void draftReorderIsExplicitAndUsesDisplayedRevision()
+    {
+        DashboardWidget dashboard;
+        QCOMPARE(dashboard.status(), QQuickWidget::Ready);
+        dashboard.resize(896, 580);
+        dashboard.show();
+        auto *scene = dashboard.rootObject();
+        auto *dialog = scene->findChild<QObject *>("mapPreviewDialog");
+        auto *openMap = scene->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && openMap);
+        QVERIFY(QMetaObject::invokeMethod(openMap, "clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *toggle = dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *up = dialog->findChild<QQuickItem *>("moveDraftWaypointUp");
+        auto *down = dialog->findChild<QQuickItem *>("moveDraftWaypointDown");
+        QVERIFY(toggle && up && down);
+        const MapPreview::Grid grid{10,10,1.,0.,0.,0.,QByteArray(100,char(0))};
+        const QVector<QPointF> draft{{1.,2.},{3.,4.}};
+        const QString revision = QStringLiteral("4");
+        QSignalSpy edits(&dashboard, &DashboardWidget::draftWaypointReorderRequested);
+        dashboard.setMapPreview(grid, {}, {}, draft, revision);
+        QVERIFY(toggle->setProperty("checked", true));
+        QVERIFY(dialog->setProperty("selectedDraftWaypoint", 0));
+        QTRY_VERIFY(down->isEnabled());
+        QVERIFY(!up->isEnabled());
+        dashboard.requestDraftWaypointReorder(1, 1, QStringLiteral("3"));
+        dashboard.requestDraftWaypointReorder(1, -1, revision);
+        QCOMPARE(edits.size(), 0);
+        const auto click = down->mapToScene(QPointF(down->width()/2., down->height()/2.));
+        QTest::mouseClick(&dashboard, Qt::LeftButton, Qt::NoModifier, click.toPoint());
+        QCOMPARE(edits.size(), 1);
+        QCOMPARE(edits.front(), (QList<QVariant>{1,1,revision}));
+        for (const auto &locked : {QVector<QPointF>(129, QPointF(1.,2.)),
+               QVector<QPointF>{{1.,2.},{3.,4.},{std::numeric_limits<double>::infinity(),0.}}}) {
+            dashboard.setMapPreview(grid, {}, {}, locked, revision);
+            QVERIFY(dialog->setProperty("selectedDraftWaypoint", 0));
+            QVERIFY(!down->isEnabled());
+            QVERIFY(QMetaObject::invokeMethod(down, "clicked"));
+        }
+        dashboard.setMapPreview(grid, {}, {}, draft);
+        QCOMPARE(edits.size(), 1);
+    }
+
     void draftWaypointsAreBoundedAndKeepLegacyOrdinal()
     {
         const MapPreview::Grid grid{2,2,1.,0.,0.,0.,QByteArray(4,char(0))};

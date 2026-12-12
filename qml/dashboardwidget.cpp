@@ -141,7 +141,8 @@ void DashboardWidget::requestDiscoveryInvite(const QString &endpoint)
 
 
 void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPreview::Pose &pose,
-                                    MapPreview::Zones zones,const QVector<QPointF> &draft)
+                                    MapPreview::Zones zones,const QVector<QPointF> &draft,
+                                    const QString &draftRevision)
 {
     const auto grid = incoming.valid() ? incoming : MapPreview::Grid{};
     const auto point = MapPreview::project(grid,pose);
@@ -168,7 +169,23 @@ void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPr
         mapWaypoints_=waypoints;
         emit mapWaypointsChanged();
     }
+    // Only offer edits when the entire draft is shown, with no omitted rows.
+    const auto displayedCount=waypoints.value(QStringLiteral("points")).toList().size();
+    const auto revision=displayedCount >= 2 && displayedCount == draft.size() ? draftRevision : QString{};
+    if (draftReorderRevision_ != revision) {
+        draftReorderRevision_ = revision;
+        emit draftReorderRevisionChanged();
+    }
     if (rasterChanged || poseChanged) emit mapPreviewChanged();
+}
+
+void DashboardWidget::requestDraftWaypointReorder(int ordinal, int direction, const QString &revision)
+{
+    const auto count = mapWaypoints_.value(QStringLiteral("points")).toList().size();
+    if (revision.isEmpty() || revision != draftReorderRevision_ ||
+        ordinal < 1 || ordinal > count || (direction != -1 && direction != 1) ||
+        ordinal + direction < 1 || ordinal + direction > count) return;
+    emit draftWaypointReorderRequested(ordinal, direction, revision);
 }
 
 void DashboardWidget::setNavigationStatus(const QString &status)
