@@ -32,6 +32,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QVariantMap mapPose READ mapPose NOTIFY mapPreviewChanged)
     Q_PROPERTY(QVariantMap mapLayers READ mapLayers NOTIFY mapLayersChanged)
     Q_PROPERTY(QVariantMap mapWaypoints READ mapWaypoints NOTIFY mapWaypointsChanged)
+    Q_PROPERTY(QString navigationStatus READ navigationStatus NOTIFY navigationStatusChanged)
 
 public:
     explicit DashboardWidget(QWidget *parent = nullptr);
@@ -56,6 +57,8 @@ public:
     const QByteArray &mapCells() const { return grid_.cells; }
     QVariantMap mapLayers() const { return mapLayers_; }
     QVariantMap mapWaypoints() const { return mapWaypoints_; }
+    QString navigationStatus() const { return navigationStatus_; }
+    void setNavigationStatus(const QString &status);
     void setMapPreview(const MapPreview::Grid &grid,const MapPreview::Pose &pose,
                        MapPreview::Zones zones={},const QVector<QPointF> &draft={});
 
@@ -82,6 +85,7 @@ signals:
     void mapPreviewChanged();
     void mapLayersChanged();
     void mapWaypointsChanged();
+    void navigationStatusChanged();
     void mapPreviewRefreshRequested();
     void connectionRequested();
     void discoveryChanged();
@@ -100,7 +104,7 @@ private:
     bool authenticatedMode_ = false;
     QStringList discoveryEndpoints_;
     QString discoveryFeedback_;
-    QString batteryDetails_, robotDetails_, videoFormat_;
+    QString batteryDetails_, robotDetails_, videoFormat_, navigationStatus_;
     QStringList videoSources_;
     int activeVideoSource_ = -1;
     DashboardFrameProvider *frames_ = nullptr; // Owned by the QML engine.

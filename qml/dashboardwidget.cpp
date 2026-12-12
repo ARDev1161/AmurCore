@@ -170,3 +170,10 @@ void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPr
     }
     if (rasterChanged || poseChanged) emit mapPreviewChanged();
 }
+
+void DashboardWidget::setNavigationStatus(const QString &status)
+{
+    if (navigationStatus_ == status) return;
+    navigationStatus_ = status;
+    emit navigationStatusChanged();
+}
