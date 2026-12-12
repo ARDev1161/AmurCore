@@ -40,6 +40,8 @@ DashboardWidget::DashboardWidget(QWidget *parent) : QQuickWidget(parent)
     rootContext()->setContextProperty(QStringLiteral("dashboard"), this);
     frames_ = new DashboardFrameProvider;
     engine()->addImageProvider(QStringLiteral("preview"), frames_);
+    occupancy_ = new DashboardFrameProvider;
+    engine()->addImageProvider(QStringLiteral("occupancy"), occupancy_);
     setSource(QUrl(QStringLiteral("qrc:/amurcore/qml/Dashboard.qml")));
 }
 
@@ -132,4 +134,20 @@ void DashboardWidget::requestDiscoveryInvite(const QString &endpoint)
 {
     if (!authenticatedMode_ && !endpoint.trimmed().isEmpty())
         emit discoveryInviteRequested(endpoint.trimmed());
+}
+
+
+void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPreview::Pose &pose)
+{
+    const auto grid = incoming.valid() ? incoming : MapPreview::Grid{};
+    const auto point = MapPreview::project(grid,pose);
+    const bool rasterChanged = !grid_.sameRaster(grid);
+    const bool poseChanged = mapPose_ != point;
+    grid_=grid;
+    if (rasterChanged) {
+        occupancy_->publish(MapPreview::image(grid));
+        mapUrl_=grid.cells.isEmpty() ? QUrl{} : QUrl(QStringLiteral("image://occupancy/%1").arg(++mapRevision_));
+    }
+    mapPose_=point;
+    if (rasterChanged || poseChanged) emit mapPreviewChanged();
 }

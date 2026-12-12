@@ -3,5 +3,6 @@
         <file>Dashboard.qml</file>
         <file>StatusDetails.qml</file>
         <file>ConnectionDialog.qml</file>
+        <file>MapPreview.qml</file>
     </qresource>
 </RCC>

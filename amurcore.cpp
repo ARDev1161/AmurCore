@@ -1,4 +1,6 @@
 #include <cmath>
+#include <cstring>
+#include <limits>
 #include "amurcore.h"
 #include "network/tls_credentials.h"
 #include <chrono>
@@ -724,6 +726,48 @@ void AmurCore::setupDashboard()
     resize(940, 600);
 
     connect(widget, &DashboardWidget::navigationRequested, this, &AmurCore::mapDialogOpen);
+    connect(widget, &DashboardWidget::mapPreviewRefreshRequested, this, [this,widget]() {
+        MapPreview::Grid grid;
+        MapPreview::Pose pose;
+        {
+            std::lock_guard<std::mutex> lock(network->getServerInstance()->getMapMutex());
+            const auto &input=map->map();
+            const auto &data=input.data();
+            if (MapPreview::Grid::validSize(input.width(),input.height(),data.size())) {
+                grid.width=input.width();
+                grid.height=input.height();
+                grid.resolution=input.resolution();
+                const auto yaw = [](const map_service::Pose &q) {
+                    const double x=q.orientation_x(),y=q.orientation_y(),
+                                 z=q.orientation_z(),w=q.orientation_w();
+                    const double norm=x*x+y*y+z*z+w*w;
+                    return std::isfinite(norm) && norm>1e-12
+                        ? std::atan2(2*(w*z+x*y),norm-2*(y*y+z*z))
+                        : std::numeric_limits<double>::quiet_NaN();
+                };
+                const auto &origin=input.origin();
+                grid.x=origin.position_x();
+                grid.y=origin.position_y();
+                if (origin.orientation_x()!=0. || origin.orientation_y()!=0.) {
+                    // This 2-D preview cannot project a tilted occupancy plane.
+                    grid.yaw=std::numeric_limits<double>::quiet_NaN();
+                } else if (origin.orientation_z()!=0. || origin.orientation_w()!=0.) {
+                    grid.yaw=yaw(origin);
+                } // A legacy all-zero origin quaternion means unrotated.
+                const auto &cached=widget->mapCells();
+                grid.cells=std::size_t(cached.size())==data.size() &&
+                           std::memcmp(cached.constData(),data.data(),data.size())==0
+                           ? cached : QByteArray(data.data(),int(data.size()));
+                if (map->has_robotpose()) {
+                    const auto &p=map->robotpose();
+                    const double heading=yaw(p);
+                    pose={true,p.position_x(),p.position_y(),std::isfinite(heading),heading};
+                }
+            }
+        }
+        // Convert/upload the image outside the transport lock.
+        widget->setMapPreview(grid,pose);
+    });
     connect(widget, &DashboardWidget::connectionRequested, this, &AmurCore::connectDialogOpen);
     widget->setAuthenticatedMode(authenticatedNetwork_);
     connect(widget, &DashboardWidget::discoveryRefreshRequested, this, [this]() {

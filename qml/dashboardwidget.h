@@ -1,6 +1,8 @@
 // The only object supplied to the Qt Quick dashboard. It has no motion API.
 #pragma once
 
+#include "mappreview.h"
+
 #include <QImage>
 #include <QQuickWidget>
 #include <QStringList>
@@ -26,6 +28,8 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QStringList discoveryEndpoints READ discoveryEndpoints NOTIFY discoveryChanged)
     Q_PROPERTY(QString discoveryFeedback READ discoveryFeedback NOTIFY discoveryChanged)
     Q_PROPERTY(QUrl frameUrl READ frameUrl NOTIFY frameChanged)
+    Q_PROPERTY(QUrl mapUrl READ mapUrl NOTIFY mapPreviewChanged)
+    Q_PROPERTY(QVariantMap mapPose READ mapPose NOTIFY mapPreviewChanged)
 
 public:
     explicit DashboardWidget(QWidget *parent = nullptr);
@@ -45,6 +49,10 @@ public:
     QString discoveryFeedback() const { return discoveryFeedback_; }
     QUrl frameUrl() const { return frameUrl_; }
     QSize videoSize() const;
+    QUrl mapUrl() const { return mapUrl_; }
+    QVariantMap mapPose() const { return mapPose_; }
+    const QByteArray &mapCells() const { return grid_.cells; }
+    void setMapPreview(const MapPreview::Grid &grid,const MapPreview::Pose &pose);
 
     void setTelemetry(const QString &robot, const QString &base, const QString &baseDetails,
                       const QString &battery, double fraction, bool charging, const QString &format);
@@ -66,6 +74,8 @@ signals:
     void videoSourcesChanged();
     void frameChanged();
     void navigationRequested();
+    void mapPreviewChanged();
+    void mapPreviewRefreshRequested();
     void connectionRequested();
     void discoveryChanged();
     void discoveryRefreshRequested();
@@ -89,4 +99,9 @@ private:
     DashboardFrameProvider *frames_ = nullptr; // Owned by the QML engine.
     QUrl frameUrl_;
     quint64 frameRevision_ = 0;
+    DashboardFrameProvider *occupancy_ = nullptr;
+    QUrl mapUrl_;
+    QVariantMap mapPose_{{QStringLiteral("valid"),false}};
+    MapPreview::Grid grid_;
+    quint64 mapRevision_ = 0;
 };

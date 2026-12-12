@@ -1,7 +1,9 @@
 #include "qml/dashboardwidget.h"
+#include "qml/mappreview.h"
 #include "network/discoveryinvite.h"
 
 #include <QApplication>
+#include <cmath>
 #include <QMetaObject>
 #include <QQmlEngine>
 #include <QQuickImageProvider>
@@ -81,6 +83,65 @@ private slots:
         QCOMPARE(invites, 1); // Bound C++ method is also fail-closed in TLS mode.
     }
 
+    void nativeMapIsReadOnlyAndClearsStaleData()
+    {
+        DashboardWidget dashboard;
+        QVERIFY(dashboard.status() == QQuickWidget::Ready);
+        dashboard.resize(860,540);
+        dashboard.show();
+        auto *scene = dashboard.rootObject();
+        auto *button = scene->findChild<QObject *>("navigationButton");
+        auto *dialog = scene->findChild<QObject *>("mapPreviewDialog");
+        QVERIFY(button && dialog);
+        int legacyOpens=0;
+        connect(&dashboard,&DashboardWidget::navigationRequested,[&] { ++legacyOpens; });
+        QVERIFY(QMetaObject::invokeMethod(button,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        QCOMPARE(legacyOpens,0);
+
+        QByteArray cells(4, char(0));
+        cells[0]=char(100); cells[3]=char(255);
+        MapPreview::Grid map{2,2,1.,10.,20.,0.,cells};
+        dashboard.setMapPreview(map,{true,10.5,20.5,true,0.});
+        const auto firstSource=dashboard.property("mapUrl").toUrl();
+        QVERIFY(!firstSource.isEmpty());
+        const auto *marker = dialog->findChild<QObject *>("mapPoseMarker");
+        QVERIFY(marker);
+        QTRY_VERIFY(marker->property("visible").toBool());
+        const QVariantMap pose = dashboard.property("mapPose").toMap();
+        QCOMPARE(pose.value("u").toDouble(),.25);
+        QCOMPARE(pose.value("v").toDouble(),.75);
+
+        auto *provider=static_cast<QQuickImageProvider *>(dashboard.engine()->imageProvider("occupancy"));
+        QVERIFY(provider);
+        const auto image=provider->requestImage(QString{},nullptr,QSize{});
+        QCOMPARE(image.pixelColor(0,1),QColor(Qt::black)); // Grid Y up, image Y down.
+        QCOMPARE(image.pixelColor(1,0),QColor(128,128,128));
+        dashboard.setMapPreview(map,{true,11.5,20.5,true,0.});
+        QCOMPARE(dashboard.property("mapUrl").toUrl(),firstSource); // Pose-only update.
+        QCOMPARE(dashboard.property("mapPose").toMap().value("u").toDouble(),.75);
+        dashboard.setMapPreview(map,{true,99.,99.,true,0.});
+        QTRY_VERIFY(!marker->property("visible").toBool());
+        dashboard.setMapPreview({},{});
+        QCOMPARE(dashboard.property("mapUrl").toUrl(),QUrl{});
+        QVERIFY(provider->requestImage(QString{},nullptr,QSize{}).isNull());
+        auto *legacy=dialog->findChild<QObject *>("legacyNavigationButton");
+        QVERIFY(legacy && QMetaObject::invokeMethod(legacy,"clicked"));
+        QCOMPARE(legacyOpens,1);
+    }
+
+    void mapProjectionBoundsAndRotation()
+    {
+        const auto p = MapPreview::project({2,2,1.,10.,20.,M_PI_2,QByteArray(4,char(0))},
+                                          {true,9.5,20.5,true,M_PI_2});
+        QVERIFY(p.value("valid").toBool());
+        QCOMPARE(p.value("u").toDouble(),.25);
+        QCOMPARE(p.value("v").toDouble(),.75);
+        QCOMPARE(p.value("degrees").toDouble(),0.);
+        QVERIFY(!MapPreview::Grid::validSize(100000,100000,0));
+        QVERIFY(!MapPreview::Grid::validSize(2,2,3));
+    }
+
     void liveStateAndLocalActions()
     {
         DashboardWidget dashboard;
@@ -131,10 +192,6 @@ private slots:
         QCOMPARE(robotSummary->property("text").toString(), QStringLiteral("Loopback robot\nRC API: 2.1"));
         QVERIFY(QMetaObject::invokeMethod(robotDialog, "close"));
 
-        int mapCount = 0;
-        connect(&dashboard, &DashboardWidget::navigationRequested, [&] { ++mapCount; });
-        QVERIFY(QMetaObject::invokeMethod(mapButton, "clicked"));
-        QCOMPARE(mapCount, 1);
 
         int sourceCount = 0, sourceIndex = -1;
         connect(&dashboard, &DashboardWidget::videoSourceRequested, [&](int index) {

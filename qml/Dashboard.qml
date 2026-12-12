@@ -26,6 +26,11 @@ Rectangle {
         objectName: "connectionDialog"
     }
 
+    MapPreview {
+        id: mapPreview
+        objectName: "mapPreviewDialog"
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 12
@@ -75,7 +80,7 @@ Rectangle {
                 objectName: "navigationButton"
                 Layout.fillWidth: true
                 text: qsTr("Map and navigation")
-                onClicked: dashboard.navigationRequested()
+                onClicked: mapPreview.open()
             }
             Button {
                 Layout.fillWidth: true
