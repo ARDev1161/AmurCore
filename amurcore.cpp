@@ -98,7 +98,7 @@ void AmurCore::initialize()
         deadmanButton = -1;
     amurLogic = new Logic(joyState, controls, sensors, *grpcMutex,
                         network->getServerInstance()->getTeleopIntent(), deadmanButton);
-    navigationDialog = new NavDialog(controls, sensors, map, mapMutex, *grpcMutex, this);
+    navigationDialog = new NavDialog(controls, sensors, map, *grpcMutex, mapMutex, this);
     robotInfoDialog = new RobotInfoDialog();
 
     connMenu();
@@ -727,6 +727,8 @@ void AmurCore::setupDashboard()
 
     connect(widget, &DashboardWidget::navigationRequested, this, &AmurCore::mapDialogOpen);
     connect(widget, &DashboardWidget::mapPreviewRefreshRequested, this, [this,widget]() {
+        // This snapshot must not consume a reply or advance the Widgets patrol.
+        widget->setNavigationStatus(navigationDialog->navigationStatusForPreview());
         MapPreview::Grid grid;
         MapPreview::Pose pose;
         MapPreview::Zones zones;

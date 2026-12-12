@@ -77,6 +77,15 @@ Dialog {
                 }
             }
         }
+        Label {
+            objectName: "navigationStatusText"
+            Layout.fillWidth: true
+            visible: text.length > 0
+            text: dashboard.navigationStatus
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            Accessible.name: qsTr("Navigation status: %1").arg(text)
+        }
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true

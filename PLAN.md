@@ -1781,3 +1781,28 @@ New headless integration tests complement the earlier protobuf-only and full-bui
   at publication; real robot and real graphics session NOT RUN.
 - Next: reuse the existing C++ task state/presentation in a read-only native
   status view before moving any explicit editing or command controls.
+
+
+## Handoff — 2026-12-12, read-only QML navigation execution status (draft PR #9)
+- Route-draft predecessor 521e5769 verified in exact CI 48988292418. The
+  **Map and navigation** preview now observes only this workstation's current
+  NavDialog command, even without a grid. It shares the Widgets command-ID
+  matching and result interpretation. There is no independent accepted stage:
+  an unmatched or absent reply is waiting, and Progress is robot-reported.
+  A local cancel is pending until a matching outcome; SUCCESS racing with
+  cancel is not confirmation of cancellation. Session loss reports unavailable;
+  the last consumed outcome is explicitly local command history.
+- Reading the snapshot does not send, consume, retry, cancel or advance patrol.
+  Widgets still owns command handling and is the default. Corrected the
+  production NavDialog call's existing reversed gRPC/map mutex arguments;
+  the two snapshot locks are taken separately. No protocol, endpoint or
+  motion/authorization changes.
+- Standalone Qt 5.15.15 offscreen/software test: 12 passed with
+  QT_FATAL_WARNINGS=1; the new test follows the actual QML map opening and
+  refresh timer with no grid and no command action. Test-only predecessor
+  failed to compile at the missing status API. Full application and Widgets
+  regression require exact PR CI; the cloud build environment disconnected
+  during full configure. Live GUI, simulator, hardware and ROS action
+  verification NOT RUN. Migration and manual RC v2 gates remain open.
+- Next: keep route editing and command workflows in Widgets until the
+  acknowledgement/controls checks and manual acceptance are reviewed.

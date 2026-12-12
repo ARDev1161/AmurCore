@@ -14,7 +14,9 @@ safety checks.
    from C++ controls: battery details and robot information now use native
    Qt Quick; discovery is native, saved addresses retain their manager. The occupancy
    map, robot pose, zone layers and waypoint draft preview are native and read-only.
-   Waypoint editing and tasks, and joystick profiles/calibration, still use Widgets.
+   The map's navigation status observes the existing navigation dialog's
+   command/result. Waypoint editing, sending and cancelling commands, and
+   joystick profiles/calibration still use Widgets.
 3. Keep Widgets as default until offline parity and manual acceptance
    against the peer pass. Do not infer physical testing from Qt offscreen CI.
 
@@ -25,6 +27,7 @@ safety checks.
 | Discovery list, explicit endpoint invitation and TLS-mode guidance | Native QML; existing endpoint validator and network service, no invites in TLS |
 | Occupancy map, robot pose and zone layers | Native QML with pan, zoom and fit; bounded snapshots from the existing map state |
 | Draft waypoint list and numbered markers | Native QML, shared local Widgets draft, selection only |
+| Navigation execution status | Native QML, reads the same matched route/cancel acknowledgements as Widgets |
 | Saved robot database, waypoint editing, task commands and calibration | Existing dialogs opened from QML |
 | SDL joystick, deadman, lease, TTL, watchdog and robot safety gates | Existing backend; profile/calibration dialog stays Widgets |
 | Old menu/system controls | Existing menu retained; no new direct navigation, video-pipeline or drive APIs |
@@ -63,3 +66,17 @@ first 128 draft positions. This is the existing workstation draft, not
 robot-reported task state or a validated executable route. A cleared grid
 clears the preview; editing, undo/redo, submitting, patrol and cancelling
 remain in the Widgets navigation dialog.
+
+
+**Navigation status** in **Map and navigation** is separate from the local
+draft and works without an occupancy grid. It reports only this workstation's
+navigation command. A submitted route waits for a reply; a matching robot
+reply can report in progress, an optional waypoint, or a terminal result.
+The current protocol does not expose a separate accepted state. Opening the
+preview does not submit a route, consume an acknowledgement, cancel, or
+advance a patrol. A cancel request still waits for the robot: only a
+matching canceled result confirms cancellation. If the route finishes
+instead, the preview shows completion without confirmed cancellation. A
+lost session makes the outstanding result unavailable; “Last command”
+labels local history, not another robot's current task. There is no
+task-tree or orchestrator status in this slice.

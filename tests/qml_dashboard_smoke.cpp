@@ -7,6 +7,7 @@
 #include <cmath>
 #include <limits>
 #include <QMetaObject>
+#include <QMetaProperty>
 #include <QQmlEngine>
 #include <QQuickImageProvider>
 #include <QQuickItem>
@@ -84,6 +85,46 @@ private slots:
         QVERIFY(!invite->property("enabled").toBool());
         dashboard.requestDiscoveryInvite(QStringLiteral("127.0.0.1:11112"));
         QCOMPARE(invites, 1); // Bound C++ method is also fail-closed in TLS mode.
+    }
+
+    void navigationStatusIsReadOnlyAndIndependentOfTheMap()
+    {
+        DashboardWidget dashboard;
+        QVERIFY(dashboard.status() == QQuickWidget::Ready);
+        dashboard.resize(860, 540);
+        dashboard.show();
+        auto *scene = dashboard.rootObject();
+        auto *button = scene->findChild<QObject *>("navigationButton");
+        auto *dialog = scene->findChild<QObject *>("mapPreviewDialog");
+        QVERIFY(button && dialog);
+        int legacyOpens = 0;
+        connect(&dashboard, &DashboardWidget::navigationRequested, [&] { ++legacyOpens; });
+        QString currentStatus = QStringLiteral("No navigation command from this workstation");
+        connect(&dashboard, &DashboardWidget::mapPreviewRefreshRequested, [&] {
+            dashboard.setNavigationStatus(currentStatus);
+        });
+        QSignalSpy changes(&dashboard, SIGNAL(navigationStatusChanged()));
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *status = dialog->findChild<QObject *>("navigationStatusText");
+        QVERIFY(status);
+        QTRY_VERIFY(status->property("visible").toBool());
+        QCOMPARE(status->property("text").toString(), currentStatus);
+        QCOMPARE(dashboard.property("mapUrl").toUrl(), QUrl{});
+        const auto *propertyOwner = dashboard.metaObject();
+        const auto index = propertyOwner->indexOfProperty("navigationStatus");
+        QVERIFY(index >= 0 && !propertyOwner->property(index).isWritable());
+        for (const auto &message : {QStringLiteral("Waiting for navigation result"),
+                                     QStringLiteral("Robot reports navigation in progress"),
+                                     QStringLiteral("Waiting for cancellation result"),
+                                     QStringLiteral("Navigation canceled"),
+                                     QStringLiteral("Connection lost; navigation result unavailable")}) {
+            currentStatus = message;
+            QTRY_COMPARE(status->property("text").toString(), message); // Actual visible-preview timer.
+            emit dashboard.mapPreviewRefreshRequested(); // Same value does not churn QML.
+        }
+        QCOMPARE(changes.count(), 6);
+        QCOMPARE(legacyOpens, 0);
     }
 
     void nativeMapIsReadOnlyAndClearsStaleData()
