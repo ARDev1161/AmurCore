@@ -37,6 +37,9 @@
 using namespace Robot;
 
 class BatteryIndicator;
+#ifdef AMURCORE_QML_UI
+class DashboardWidget;
+#endif
 
 namespace Ui {
     class AmurCore;
@@ -112,8 +115,14 @@ class AmurCore : public QMainWindow
     Mat outputMat;
 
     int loopTime = 50;
+#ifdef AMURCORE_QML_UI
+    DashboardWidget *dashboard_ = nullptr;
+    void setupDashboard();
+    void syncDashboard();
+    void syncDashboardVideoSources();
+#endif
 public:
-    explicit AmurCore(QWidget *parent = nullptr);
+    explicit AmurCore(QWidget *parent = nullptr, bool qml = false);
     ~AmurCore();
 
 protected:

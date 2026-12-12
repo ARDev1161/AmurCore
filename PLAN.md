@@ -1738,3 +1738,21 @@ New headless integration tests complement the earlier protobuf-only and full-bui
 - Replayed three existing #8 commits onto updated #7 without merge; shared receipt classifier uses monotonic age and authenticated identity; added deterministic production-classifier tests for disconnect, stale, no base, odometry expiry and recovery/reconnect. This is not a complete live GUI/mTLS transition test.
 - Zone label rectangle must fit within the full polygon; added a thin concave contour offscreen regression. Existing independent layer and pan/zoom tests retained. Full ZoneMap serialization remains pending actual profiling; no wire change.
 - Local full build and hardware NOT RUN; exact CI pending. Keep both draft PRs open. No changes to rc_agent, protobuf, safety or base branches.
+
+## Handoff — 2026-12-12, opt-in Qt Quick operator dashboard
+
+- Owner requested a separate Qt Quick migration branch. Branch starts from the
+  RC v2 OpenCV fix integration, not dev/master; no protocol, rc_agent, SDL/lease,
+  TLS or authorization changes. `AMURCORE_QML_UI=ON` builds the existing
+  application with an optional `--qml` dashboard; default startup still uses
+  Widgets. If QML runtime modules are unavailable, startup keeps the old UI.
+- Qt Quick shows live connection/base/battery values, received video frames,
+  source/format and settings/navigation entry points. The C++ application still
+  owns all state and requests. Battery details, connection, map, navigation,
+  waypoints/tasks, joystick and calibration retain their existing dialogs.
+- Standalone Qt 5.15.15 C++/QML offscreen test passed: updated telemetry and
+  frame bindings, frame ownership/clear, click routed once to existing workflow,
+  source refresh did not emit a request, only valid manual source index emitted.
+  Full app Qt/gRPC build + loopback pending on exact PR CI. No hardware verified.
+- Next: migrate dialogs in order in docs/QML_MIGRATION.md; preserve defaults
+  and do not mark the UI migration or RC v2 manual acceptance complete here.
