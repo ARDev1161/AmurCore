@@ -178,7 +178,8 @@ option(AMURCORE_QML_UI "Build the opt-in Qt Quick dashboard" OFF)
 if(AMURCORE_QML_UI)
     find_package(Qt5 REQUIRED COMPONENTS QuickWidgets)
     add_library(amurcore_qml OBJECT
-        qml/dashboardwidget.cpp qml/dashboardwidget.h qml/mappreview.h qml/dashboard.qrc
+        qml/dashboardwidget.cpp qml/dashboardwidget.h qml/mappreview.h qml/mapzones.h
+        qml/mapzonelayer.cpp qml/mapzonelayer.h qml/dashboard.qrc
     )
     target_link_libraries(amurcore_qml PUBLIC Qt5::QuickWidgets)
     target_link_libraries(${PROJECT_NAME} PRIVATE amurcore_qml)

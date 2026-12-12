@@ -1,4 +1,5 @@
 #include "dashboardwidget.h"
+#include "mapzonelayer.h"
 
 #include <QMutex>
 #include <QMutexLocker>
@@ -42,6 +43,8 @@ DashboardWidget::DashboardWidget(QWidget *parent) : QQuickWidget(parent)
     engine()->addImageProvider(QStringLiteral("preview"), frames_);
     occupancy_ = new DashboardFrameProvider;
     engine()->addImageProvider(QStringLiteral("occupancy"), occupancy_);
+    static const int layerType=qmlRegisterType<MapZoneLayer>("AmurCore.MapView",1,0,"MapZoneLayer");
+    Q_UNUSED(layerType);
     setSource(QUrl(QStringLiteral("qrc:/amurcore/qml/Dashboard.qml")));
 }
 
@@ -137,17 +140,27 @@ void DashboardWidget::requestDiscoveryInvite(const QString &endpoint)
 }
 
 
-void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPreview::Pose &pose)
+void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPreview::Pose &pose,MapPreview::Zones zones)
 {
     const auto grid = incoming.valid() ? incoming : MapPreview::Grid{};
     const auto point = MapPreview::project(grid,pose);
     const bool rasterChanged = !grid_.sameRaster(grid);
     const bool poseChanged = mapPose_ != point;
+    if (!grid.valid()) zones.clear();
+    const bool refreshLayers = !MapPreview::sameTransform(grid_,grid) || zones_ != zones;
+    zones_=std::move(zones);
     grid_=grid;
     if (rasterChanged) {
         occupancy_->publish(MapPreview::image(grid));
         mapUrl_=grid.cells.isEmpty() ? QUrl{} : QUrl(QStringLiteral("image://occupancy/%1").arg(++mapRevision_));
     }
     mapPose_=point;
+    if (refreshLayers) {
+        const auto layers=MapPreview::projectZones(grid_,zones_);
+        if (mapLayers_!=layers) {
+            mapLayers_=layers;
+            emit mapLayersChanged();
+        }
+    }
     if (rasterChanged || poseChanged) emit mapPreviewChanged();
 }

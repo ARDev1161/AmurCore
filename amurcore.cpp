@@ -729,6 +729,7 @@ void AmurCore::setupDashboard()
     connect(widget, &DashboardWidget::mapPreviewRefreshRequested, this, [this,widget]() {
         MapPreview::Grid grid;
         MapPreview::Pose pose;
+        MapPreview::Zones zones;
         {
             std::lock_guard<std::mutex> lock(network->getServerInstance()->getMapMutex());
             const auto &input=map->map();
@@ -758,6 +759,7 @@ void AmurCore::setupDashboard()
                 grid.cells=std::size_t(cached.size())==data.size() &&
                            std::memcmp(cached.constData(),data.data(),data.size())==0
                            ? cached : QByteArray(data.data(),int(data.size()));
+                zones=MapPreview::snapshotZones(map->zone_map());
                 if (map->has_robotpose()) {
                     const auto &p=map->robotpose();
                     const double heading=yaw(p);
@@ -766,7 +768,7 @@ void AmurCore::setupDashboard()
             }
         }
         // Convert/upload the image outside the transport lock.
-        widget->setMapPreview(grid,pose);
+        widget->setMapPreview(grid,pose,std::move(zones));
     });
     connect(widget, &DashboardWidget::connectionRequested, this, &AmurCore::connectDialogOpen);
     widget->setAuthenticatedMode(authenticatedNetwork_);

@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import QtQuick.Controls 2.12
 import QtQuick.Layouts 1.12
+import AmurCore.MapView 1.0
 
 Dialog {
     id: preview
@@ -45,6 +46,13 @@ Dialog {
                     viewport.contentY = 0
                 }
             }
+            ToolButton {
+                id: layersToggle
+                objectName: "zoneLayerToggle"
+                text: qsTr("Zone layers")
+                checkable: true
+                enabled: dashboard.mapUrl.toString() !== ""
+            }
             Item { Layout.fillWidth: true }
             Button {
                 objectName: "legacyNavigationButton"
@@ -61,6 +69,7 @@ Dialog {
             color: "#111822"
             Flickable {
                 id: viewport
+                objectName: "mapViewport"
                 anchors.fill: parent
                 clip: true
                 contentWidth: width * preview.zoom
@@ -75,31 +84,63 @@ Dialog {
                     cache: false
                     smooth: false
                     fillMode: Image.PreserveAspectFit
+                }
+            }
+            MapZoneLayer {
+                id: zoneOverlay
+                objectName: "mapZoneOverlay"
+                anchors.fill: viewport
+                visible: occupancy.status === Image.Ready &&
+                         dashboard.mapLayers.zones !== undefined && dashboard.mapLayers.zones.length > 0
+                mapRect: Qt.rect((occupancy.width-occupancy.paintedWidth)/2-viewport.contentX,
+                                 (occupancy.height-occupancy.paintedHeight)/2-viewport.contentY,
+                                 occupancy.paintedWidth,occupancy.paintedHeight)
+                layers: dashboard.mapLayers
+                showContours: outlineCheck.checked
+                showFill: fillCheck.checked
+                showNames: nameCheck.checked
+                showPassages: passageCheck.checked
+            }
+            Item {
+                anchors.fill: viewport
+                clip: true
+                Rectangle {
+                    objectName: "mapPoseMarker"
+                    visible: occupancy.status === Image.Ready && dashboard.mapPose.valid
+                    width: 12
+                    height: width
+                    radius: width/2
+                    border.color: "white"
+                    border.width: 2
+                    color: "#0b78d1"
+                    x: visible ? zoneOverlay.mapRect.x + zoneOverlay.mapRect.width * dashboard.mapPose.u - width/2 : 0
+                    y: visible ? zoneOverlay.mapRect.y + zoneOverlay.mapRect.height * dashboard.mapPose.v - height/2 : 0
+                    rotation: visible && dashboard.mapPose.heading ? dashboard.mapPose.degrees : 0
                     Rectangle {
-                        objectName: "mapPoseMarker"
-                        visible: occupancy.status === Image.Ready && dashboard.mapPose.valid
-                        width: 12
-                        height: width
-                        radius: width / 2
-                        border.color: "white"
-                        border.width: 2
+                        visible: parent.visible && dashboard.mapPose.heading
+                        x: parent.width - 1
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 9
+                        height: 4
+                        radius: 2
                         color: "#0b78d1"
-                        x: visible ? (occupancy.width - occupancy.paintedWidth)/2 +
-                                     occupancy.paintedWidth * dashboard.mapPose.u - width/2 : 0
-                        y: visible ? (occupancy.height - occupancy.paintedHeight)/2 +
-                                     occupancy.paintedHeight * dashboard.mapPose.v - height/2 : 0
-                        rotation: visible && dashboard.mapPose.heading ? dashboard.mapPose.degrees : 0
-                        Rectangle {
-                            visible: parent.visible && dashboard.mapPose.heading
-                            x: parent.width - 1
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 9
-                            height: 4
-                            radius: 2
-                            color: "#0b78d1"
-                            border.color: "white"
-                        }
+                        border.color: "white"
                     }
+                }
+            }
+            Pane {
+                objectName: "zoneLayerPanel"
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.margins: 6
+                visible: layersToggle.checked
+                padding: 6
+                ColumnLayout {
+                    spacing: 0
+                    CheckBox { id: outlineCheck; objectName: "zoneContours"; text: qsTr("Contours"); checked: true }
+                    CheckBox { id: fillCheck; objectName: "zoneFill"; text: qsTr("Fill"); checked: true }
+                    CheckBox { id: nameCheck; objectName: "zoneNames"; text: qsTr("Names"); checked: true }
+                    CheckBox { id: passageCheck; objectName: "zonePassages"; text: qsTr("Passages"); checked: true }
                 }
             }
             Label {
@@ -112,7 +153,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Read-only preview of the latest received map. Use the navigation window for zone layers and commands.")
+            text: qsTr("Read-only map and zones. Open Waypoints and tasks for navigation commands.")
         }
     }
 }
