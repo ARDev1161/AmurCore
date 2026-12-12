@@ -186,7 +186,7 @@ void AmurCore::mapDialogOpen()
     navigationDialog->show(); // Немодальное открытие
 }
 
-void AmurCore::robotInfoDialogOpen()
+rc::api::v2::RobotInfo AmurCore::robotInfoSnapshot() const
 {
     rc::api::v2::RobotInfo info;
     if (sensors) {
@@ -198,7 +198,12 @@ void AmurCore::robotInfoDialogOpen()
             info.CopyFrom(sensors->robot_info());
         }
     }
-    robotInfoDialog->setRobotInfo(info);
+    return info;
+}
+
+void AmurCore::robotInfoDialogOpen()
+{
+    robotInfoDialog->setRobotInfo(robotInfoSnapshot());
     robotInfoDialog->show(); // Немодальное открытие
 }
 
@@ -720,9 +725,10 @@ void AmurCore::setupDashboard()
     connect(widget, &DashboardWidget::navigationRequested, this, &AmurCore::mapDialogOpen);
     connect(widget, &DashboardWidget::connectionRequested, this, &AmurCore::connectDialogOpen);
     connect(widget, &DashboardWidget::joystickRequested, this, &AmurCore::joystickDialogOpen);
-    connect(widget, &DashboardWidget::robotInfoRequested, this, &AmurCore::robotInfoDialogOpen);
+    connect(widget, &DashboardWidget::robotInfoRequested, this, [this]() {
+        dashboard_->setRobotDetails(RobotInfoDialog::describe(robotInfoSnapshot()));
+    });
     connect(widget, &DashboardWidget::calibrationRequested, this, &AmurCore::calibDialogOpen);
-    connect(widget, &DashboardWidget::batteryRequested, batteryIndicator, &QToolButton::click);
     connect(widget, &DashboardWidget::videoSourceRequested, this, [this](int index) {
         if (index > 0 && index < videoSourceCombo->count())
             videoSourceCombo->setCurrentIndex(index);
@@ -739,6 +745,7 @@ void AmurCore::syncDashboard()
     dashboard_->setTelemetry(statusMessage, baseStatusLabel->text(), baseStatusLabel->toolTip(),
                              batteryIndicator->text(), batteryIndicator->chargeFraction(),
                              batteryIndicator->charging(), videoFormatLabel->text());
+    dashboard_->setBatteryDetails(batteryIndicator->summaryText());
 }
 
 void AmurCore::syncDashboardVideoSources()

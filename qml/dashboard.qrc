@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/amurcore/qml">
         <file>Dashboard.qml</file>
+        <file>StatusDetails.qml</file>
     </qresource>
 </RCC>

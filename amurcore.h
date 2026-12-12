@@ -144,6 +144,7 @@ private slots:
     void onSensorsUpdated();
 
 private:
+    rc::api::v2::RobotInfo robotInfoSnapshot() const;
     void fillFieldsByConfig();
     void startCap();
     void startTimer();

@@ -19,6 +19,7 @@ public:
 
     /// @brief Display advertised capabilities without exposing ROS endpoint details.
     void setRobotInfo(const rc::api::v2::RobotInfo &info);
+    static QString describe(const rc::api::v2::RobotInfo &info);
 
 private slots:
     void on_pushButton_clicked();

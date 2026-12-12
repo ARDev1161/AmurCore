@@ -11,7 +11,8 @@ safety checks.
 1. Build an opt-in shell with dynamic video frame ownership, telemetry,
    user-only camera selection, and reliable routes to the current workflows.
 2. Replace dialogs feature-by-feature, migrating presentation separately
-   from C++ controls: connection/information first; navigation map, layers,
+   from C++ controls: battery details and robot information now use native
+   Qt Quick; connection next; navigation map, layers,
    task and waypoint workflows next; joystick profiles/calibration last.
 3. Keep Widgets as default until offline parity and manual acceptance
    against the peer pass. Do not infer physical testing from Qt offscreen CI.
@@ -19,7 +20,8 @@ safety checks.
 | Surface | Dashboard migration stage |
 |---|---|
 | Main dashboard, video, camera source and live robot/base/battery status | Native QML, existing C++ backend |
-| Detailed battery/robot/address workflows, calibration, map/waypoints/tasks | Existing dialogs opened from QML |
+| Battery details and advertised robot capabilities | Native QML; same summary and descriptor formatter as Widgets |
+| Robot address/connection management, calibration, map/waypoints/tasks | Existing dialogs opened from QML |
 | SDL joystick, deadman, lease, TTL, watchdog and robot safety gates | Existing backend; profile/calibration dialog stays Widgets |
 | Old menu/system controls | Existing menu retained; no new direct navigation, video-pipeline or drive APIs |
 

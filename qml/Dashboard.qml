@@ -8,6 +8,19 @@ Rectangle {
     implicitWidth: 960
     implicitHeight: 600
 
+    StatusDetails {
+        id: batteryDialog
+        objectName: "batteryDetailsDialog"
+        title: qsTr("Battery details")
+        details: dashboard.batteryDetails
+    }
+    StatusDetails {
+        id: robotDialog
+        objectName: "robotDetailsDialog"
+        title: qsTr("Robot info")
+        details: dashboard.robotDetails
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 12
@@ -27,7 +40,7 @@ Rectangle {
                 objectName: "batteryButton"
                 text: qsTr("Battery %1").arg(dashboard.batteryText)
                 Accessible.name: qsTr("Show battery details: %1").arg(dashboard.batteryText)
-                onClicked: dashboard.batteryRequested()
+                onClicked: batteryDialog.open()
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
@@ -65,8 +78,12 @@ Rectangle {
             }
             Button {
                 Layout.fillWidth: true
+                objectName: "robotInfoButton"
                 text: qsTr("Robot info")
-                onClicked: dashboard.robotInfoRequested()
+                onClicked: {
+                    dashboard.robotInfoRequested()
+                    robotDialog.open()
+                }
             }
             Button {
                 Layout.fillWidth: true
