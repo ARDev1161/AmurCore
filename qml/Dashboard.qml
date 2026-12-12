@@ -21,6 +21,11 @@ Rectangle {
         details: dashboard.robotDetails
     }
 
+    ConnectionDialog {
+        id: discovery
+        objectName: "connectionDialog"
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 12
@@ -62,8 +67,9 @@ Rectangle {
             columns: scene.width < 620 ? 2 : 5
             Button {
                 Layout.fillWidth: true
+                objectName: "connectionButton"
                 text: qsTr("Connect")
-                onClicked: dashboard.connectionRequested()
+                onClicked: discovery.open()
             }
             Button {
                 objectName: "navigationButton"

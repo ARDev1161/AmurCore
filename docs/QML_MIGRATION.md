@@ -12,7 +12,7 @@ safety checks.
    user-only camera selection, and reliable routes to the current workflows.
 2. Replace dialogs feature-by-feature, migrating presentation separately
    from C++ controls: battery details and robot information now use native
-   Qt Quick; connection next; navigation map, layers,
+   Qt Quick; discovery is native, saved addresses retain their manager; navigation map, layers,
    task and waypoint workflows next; joystick profiles/calibration last.
 3. Keep Widgets as default until offline parity and manual acceptance
    against the peer pass. Do not infer physical testing from Qt offscreen CI.
@@ -21,7 +21,8 @@ safety checks.
 |---|---|
 | Main dashboard, video, camera source and live robot/base/battery status | Native QML, existing C++ backend |
 | Battery details and advertised robot capabilities | Native QML; same summary and descriptor formatter as Widgets |
-| Robot address/connection management, calibration, map/waypoints/tasks | Existing dialogs opened from QML |
+| Discovery list, explicit endpoint invitation and TLS-mode guidance | Native QML; existing endpoint validator and network service, no invites in TLS |
+| Saved robot database, calibration, map/waypoints/tasks | Existing dialogs opened from QML |
 | SDL joystick, deadman, lease, TTL, watchdog and robot safety gates | Existing backend; profile/calibration dialog stays Widgets |
 | Old menu/system controls | Existing menu retained; no new direct navigation, video-pipeline or drive APIs |
 

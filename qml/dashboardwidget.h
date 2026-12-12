@@ -22,6 +22,9 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QString videoFormat READ videoFormat NOTIFY telemetryChanged)
     Q_PROPERTY(QStringList videoSources READ videoSources NOTIFY videoSourcesChanged)
     Q_PROPERTY(int activeVideoSource READ activeVideoSource NOTIFY videoSourcesChanged)
+    Q_PROPERTY(bool authenticatedMode READ authenticatedMode NOTIFY discoveryChanged)
+    Q_PROPERTY(QStringList discoveryEndpoints READ discoveryEndpoints NOTIFY discoveryChanged)
+    Q_PROPERTY(QString discoveryFeedback READ discoveryFeedback NOTIFY discoveryChanged)
     Q_PROPERTY(QUrl frameUrl READ frameUrl NOTIFY frameChanged)
 
 public:
@@ -37,6 +40,9 @@ public:
     QString videoFormat() const { return videoFormat_; }
     QStringList videoSources() const { return videoSources_; }
     int activeVideoSource() const { return activeVideoSource_; }
+    bool authenticatedMode() const { return authenticatedMode_; }
+    QStringList discoveryEndpoints() const { return discoveryEndpoints_; }
+    QString discoveryFeedback() const { return discoveryFeedback_; }
     QUrl frameUrl() const { return frameUrl_; }
     QSize videoSize() const;
 
@@ -48,6 +54,10 @@ public:
     void setFrame(const QImage &frame);
 
     Q_INVOKABLE void requestVideoSource(int index);
+    Q_INVOKABLE void requestDiscoveryInvite(const QString &endpoint);
+    void setAuthenticatedMode(bool value);
+    void setDiscoveryEndpoints(const QStringList &endpoints);
+    void setDiscoveryFeedback(const QString &feedback);
 
 signals:
     void telemetryChanged();
@@ -57,6 +67,9 @@ signals:
     void frameChanged();
     void navigationRequested();
     void connectionRequested();
+    void discoveryChanged();
+    void discoveryRefreshRequested();
+    void discoveryInviteRequested(const QString &endpoint);
     void joystickRequested();
     void robotInfoRequested();
     void calibrationRequested();
@@ -67,6 +80,9 @@ private:
     QString batteryText_ = QStringLiteral("—");
     double batteryFraction_ = -1;
     bool batteryCharging_ = false;
+    bool authenticatedMode_ = false;
+    QStringList discoveryEndpoints_;
+    QString discoveryFeedback_;
     QString batteryDetails_, robotDetails_, videoFormat_;
     QStringList videoSources_;
     int activeVideoSource_ = -1;

@@ -22,6 +22,7 @@ class ConnectDialog : public QDialog
     std::shared_ptr<NetworkController> networkController;
     std::shared_ptr<RobotRepository> repo;
     RobotList knownRobots;
+    bool authenticated_ = false;
 
     bool categorizeRobots(
         const RobotList &knownRobots,  // Список известных роботов из БД
@@ -34,7 +35,8 @@ class ConnectDialog : public QDialog
     int fillTableWithRobots(QTableWidget *tableWidget, const RobotList &robots, const QColor &backgroundColor, const QColor &textColor, int startRow);
     RobotEntryPtr findRobotByMachineId(const RobotList &robots, const QString &machineId);
 public:
-    explicit ConnectDialog(QWidget *parent, std::shared_ptr<NetworkController> networkController, std::shared_ptr<RobotRepository> repo);
+    explicit ConnectDialog(QWidget *parent, std::shared_ptr<NetworkController> networkController, std::shared_ptr<RobotRepository> repo,
+                           bool authenticated = false);
     ~ConnectDialog();
 
 private slots:

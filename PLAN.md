@@ -1750,12 +1750,18 @@ New headless integration tests complement the earlier protobuf-only and full-bui
   source/format and settings/navigation entry points. The C++ application still
   owns all state and requests. Battery details and robot descriptor now use
   native QML dialogs with the original C++ summary/descriptor formatting.
-  Connection, map, navigation, waypoints/tasks, joystick and calibration retain
-  their existing dialogs.
+  Discovery list, explicit invitation and TLS-mode guidance use native QML.
+  The sender/validation are shared with Widgets; TLS never sends UDP invites.
+  Saved robot database, map, navigation, waypoints/tasks, joystick and
+  calibration retain their existing dialogs.
 - Standalone Qt 5.15.15 C++/QML offscreen test passed: updated telemetry and
   frame bindings, frame ownership/clear, click routed once to existing workflow,
   source refresh did not emit a request, only valid manual source index emitted;
   live battery details update open, robot descriptor snapshots display on click.
+  Mock discovery tests exercise invitation gating and failure through the same
+  validator and sender seam. Initial CI compiled and then hit its termination
+  timeout in the old Widgets smoke; the harness now retains hard kill, as the
+  original smoke used. No evidence of a QML app failure from that run.
   Full app Qt/gRPC build + loopback pending on exact PR CI. No hardware verified.
 - Next: migrate dialogs in order in docs/QML_MIGRATION.md; preserve defaults
   and do not mark the UI migration or RC v2 manual acceptance complete here.
