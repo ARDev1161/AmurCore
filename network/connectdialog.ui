@@ -131,7 +131,7 @@
      </rect>
     </property>
     <property name="toolTip">
-     <string>Enter IP address &amp; port for connecting tocustom robot</string>
+     <string>Robot IP address, optionally :port (rc_agent discovery reply port, default 11112)</string>
     </property>
     <property name="text">
      <string>10.10.10.10</string>
