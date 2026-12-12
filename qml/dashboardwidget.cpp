@@ -1,0 +1,89 @@
+#include "dashboardwidget.h"
+
+#include <QMutex>
+#include <QMutexLocker>
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QQuickImageProvider>
+#include <QQuickItem>
+#include <cmath>
+
+class DashboardFrameProvider final : public QQuickImageProvider
+{
+public:
+    DashboardFrameProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
+
+    void publish(const QImage &frame)
+    {
+        QMutexLocker lock(&mutex_);
+        // The producer may be a view of short-lived OpenCV storage.
+        frame_ = frame.copy();
+    }
+
+    QImage requestImage(const QString &, QSize *size, const QSize &) override
+    {
+        QMutexLocker lock(&mutex_);
+        if (size) *size = frame_.size();
+        return frame_;
+    }
+
+private:
+    QMutex mutex_;
+    QImage frame_;
+};
+
+DashboardWidget::DashboardWidget(QWidget *parent) : QQuickWidget(parent)
+{
+    setObjectName(QStringLiteral("qmlDashboard"));
+    setResizeMode(QQuickWidget::SizeRootObjectToView);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    rootContext()->setContextProperty(QStringLiteral("dashboard"), this);
+    frames_ = new DashboardFrameProvider;
+    engine()->addImageProvider(QStringLiteral("preview"), frames_);
+    setSource(QUrl(QStringLiteral("qrc:/amurcore/qml/Dashboard.qml")));
+}
+
+QSize DashboardWidget::videoSize() const
+{
+    const auto *item = rootObject() ? rootObject()->findChild<QQuickItem *>("videoViewport") : nullptr;
+    return item ? QSize(qRound(item->width()), qRound(item->height())) : QSize{};
+}
+
+void DashboardWidget::setTelemetry(const QString &robot, const QString &base, const QString &baseDetails,
+                                   const QString &battery, double fraction, bool charging, const QString &format)
+{
+    fraction = std::isfinite(fraction) && fraction >= 0 && fraction <= 1 ? fraction : -1;
+    if (robotStatus_ == robot && baseStatus_ == base && baseDetails_ == baseDetails &&
+        batteryText_ == battery && batteryFraction_ == fraction && batteryCharging_ == charging &&
+        videoFormat_ == format) return;
+    robotStatus_ = robot;
+    baseStatus_ = base;
+    baseDetails_ = baseDetails;
+    batteryText_ = battery;
+    batteryFraction_ = fraction;
+    batteryCharging_ = charging;
+    videoFormat_ = format;
+    emit telemetryChanged();
+}
+
+void DashboardWidget::setVideoSources(const QStringList &sources, int index)
+{
+    if (index < 0 || index >= sources.size()) index = -1;
+    if (videoSources_ == sources && activeVideoSource_ == index) return;
+    videoSources_ = sources;
+    activeVideoSource_ = index;
+    emit videoSourcesChanged();
+}
+
+void DashboardWidget::requestVideoSource(int index)
+{
+    if (index > 0 && index < videoSources_.size()) emit videoSourceRequested(index);
+}
+
+void DashboardWidget::setFrame(const QImage &frame)
+{
+    if (frame.isNull() && frameUrl_.isEmpty()) return;
+    frames_->publish(frame);
+    frameUrl_ = frame.isNull() ? QUrl{} : QUrl(QStringLiteral("image://preview/%1").arg(++frameRevision_));
+    emit frameChanged();
+}

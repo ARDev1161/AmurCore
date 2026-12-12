@@ -173,10 +173,32 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
                         Qt${QT_VERSION_MAJOR}::Widgets
 )
 
+# Keep Quick optional; normal builds do not need the QML SDK or runtime.
+option(AMURCORE_QML_UI "Build the opt-in Qt Quick dashboard" OFF)
+if(AMURCORE_QML_UI)
+    find_package(Qt5 REQUIRED COMPONENTS QuickWidgets)
+    add_library(amurcore_qml OBJECT
+        qml/dashboardwidget.cpp qml/dashboardwidget.h qml/dashboard.qrc
+    )
+    target_link_libraries(amurcore_qml PUBLIC Qt5::QuickWidgets)
+    target_link_libraries(${PROJECT_NAME} PRIVATE amurcore_qml)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE AMURCORE_QML_UI)
+endif()
+
 # Opt-in headless gRPC acceptance checks; no Qt event loop or robot required.
 option(RC_API_V2_TESTING "Build loopback protocol integration tests" OFF)
 if(RC_API_V2_TESTING)
     enable_testing()
+    if(AMURCORE_QML_UI)
+        find_package(Qt5 REQUIRED COMPONENTS Test)
+        add_executable(rc_api_v2_qml_dashboard_test tests/qml_dashboard_smoke.cpp)
+        target_include_directories(rc_api_v2_qml_dashboard_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_link_libraries(rc_api_v2_qml_dashboard_test PRIVATE amurcore_qml Qt5::Test)
+        add_test(NAME rc_api_v2_qml_dashboard COMMAND rc_api_v2_qml_dashboard_test)
+        set_tests_properties(rc_api_v2_qml_dashboard PROPERTIES TIMEOUT 15
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+    endif()
+
     add_executable(rc_api_v2_transport_test
         tests/grpc_server_smoke.cpp
         network/server.cpp

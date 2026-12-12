@@ -42,6 +42,9 @@ public:
         setReading(BatteryReading::Disconnected);
     }
 
+    double chargeFraction() const { return lastFraction_; }
+    bool charging() const { return lastCharging_; }
+
     void setReading(BatteryReading state, const Power::BatteryState &sample = {})
     {
         double fraction = -1.0;

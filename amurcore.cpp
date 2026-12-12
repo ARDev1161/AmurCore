@@ -5,8 +5,12 @@
 #include "logic/batteryindicator.h"
 #include "logic/basestatus.h"
 #include "ui_AmurCore.h"
+#ifdef AMURCORE_QML_UI
+#include "qml/dashboardwidget.h"
+#include <QQmlError>
+#endif
 
-AmurCore::AmurCore(QWidget *parent) :
+AmurCore::AmurCore(QWidget *parent, bool qml) :
     QMainWindow(parent),
     ui(new Ui::AmurCore)
 {
@@ -16,6 +20,11 @@ AmurCore::AmurCore(QWidget *parent) :
     fillFieldsByConfig(); // Fill fields by config file
 
     this->initialize();
+#ifdef AMURCORE_QML_UI
+    if (qml) setupDashboard();
+#else
+    Q_UNUSED(qml);
+#endif
 }
 
 AmurCore::~AmurCore()
@@ -196,7 +205,10 @@ void AmurCore::robotInfoDialogOpen()
 void AmurCore::resizeEvent(QResizeEvent *event)
 {    
     QMainWindow::resizeEvent(event);
-    outMat(outputMat);
+#ifdef AMURCORE_QML_UI
+    if (!dashboard_)
+#endif
+        outMat(outputMat);
     if (videoSourceCombo && !updatingVideoSources) {
         if (!videoConfigTimer) {
             videoConfigTimer = new QTimer(this);
@@ -320,6 +332,9 @@ void AmurCore::frameUpdate()
 void AmurCore::outMat(Mat &toOut)
 {
     if (toOut.empty()) {
+#ifdef AMURCORE_QML_UI
+        if (dashboard_) dashboard_->setFrame({});
+#endif
         ui->OutLabel->clear();
         return;
     }
@@ -331,6 +346,22 @@ void AmurCore::outMat(Mat &toOut)
     }
     QImage qimgOut((uchar*) rgb.data, rgb.cols, rgb.rows, rgb.step, QImage::Format_RGB888);
 
+#ifdef AMURCORE_QML_UI
+    if (dashboard_) {
+        if (rgb.channels() == 1 && rgb.depth() == CV_8U) {
+            dashboard_->setFrame(QImage(rgb.data, rgb.cols, rgb.rows, rgb.step, QImage::Format_Grayscale8));
+        } else if (rgb.channels() == 4 && rgb.depth() == CV_8U) {
+            Mat rgba;
+            cv::cvtColor(rgb, rgba, cv::COLOR_BGRA2RGBA);
+            dashboard_->setFrame(QImage(rgba.data, rgba.cols, rgba.rows, rgba.step, QImage::Format_RGBA8888));
+        } else if (rgb.channels() == 3 && rgb.depth() == CV_8U) {
+            dashboard_->setFrame(qimgOut);
+        } else {
+            dashboard_->setFrame({});
+        }
+        return;
+    }
+#endif
     ui->OutLabel->setPixmap(QPixmap::fromImage(qimgOut).scaled(
                                 this->width() - 16,
                                 this->height() - 60
@@ -595,6 +626,9 @@ void AmurCore::updateVideoSources()
     lastVideoSourcesSignature = signature;
     lastVideoActiveType = active_type;
     lastVideoActiveName = active_name;
+#ifdef AMURCORE_QML_UI
+    syncDashboardVideoSources();
+#endif
 }
 
 void AmurCore::applyVideoSelection()
@@ -614,8 +648,15 @@ void AmurCore::applyVideoSelection()
         return;
     }
 
-    int width = ui->OutLabel->width();
-    int height = ui->OutLabel->height();
+    auto viewport = ui->OutLabel->size();
+#ifdef AMURCORE_QML_UI
+    if (dashboard_) viewport = dashboard_->videoSize();
+#endif
+#ifdef AMURCORE_QML_UI
+    if (dashboard_ && (viewport.width() <= 0 || viewport.height() <= 0)) return;
+#endif
+    const int width = viewport.width();
+    const int height = viewport.height();
     if (type == lastVideoSourceType &&
         name == lastVideoSourceName &&
         width == lastVideoWidth &&
@@ -653,5 +694,58 @@ void AmurCore::applyVideoSelection()
 void AmurCore::worker()
 {
     updateStatusMessage();
+#ifdef AMURCORE_QML_UI
+    syncDashboard();
+#endif
     amurLogic->process();
 }
+
+
+#ifdef AMURCORE_QML_UI
+void AmurCore::setupDashboard()
+{
+    auto *widget = new DashboardWidget(ui->centralwidget);
+    if (widget->status() != QQuickWidget::Ready) {
+        qWarning() << "Qt Quick dashboard could not load; keeping Widgets:" << widget->errors();
+        delete widget;
+        return;
+    }
+    dashboard_ = widget;
+    ui->gridLayout->addWidget(widget, 0, 0);
+    ui->OutLabel->hide();
+    ui->statusbar->hide();
+    videoSourceCombo->hide();
+    resize(940, 600);
+
+    connect(widget, &DashboardWidget::navigationRequested, this, &AmurCore::mapDialogOpen);
+    connect(widget, &DashboardWidget::connectionRequested, this, &AmurCore::connectDialogOpen);
+    connect(widget, &DashboardWidget::joystickRequested, this, &AmurCore::joystickDialogOpen);
+    connect(widget, &DashboardWidget::robotInfoRequested, this, &AmurCore::robotInfoDialogOpen);
+    connect(widget, &DashboardWidget::calibrationRequested, this, &AmurCore::calibDialogOpen);
+    connect(widget, &DashboardWidget::batteryRequested, batteryIndicator, &QToolButton::click);
+    connect(widget, &DashboardWidget::videoSourceRequested, this, [this](int index) {
+        if (index > 0 && index < videoSourceCombo->count())
+            videoSourceCombo->setCurrentIndex(index);
+        syncDashboardVideoSources();
+    });
+    syncDashboard();
+    syncDashboardVideoSources();
+    outMat(outputMat);
+}
+
+void AmurCore::syncDashboard()
+{
+    if (!dashboard_) return;
+    dashboard_->setTelemetry(statusMessage, baseStatusLabel->text(), baseStatusLabel->toolTip(),
+                             batteryIndicator->text(), batteryIndicator->chargeFraction(),
+                             batteryIndicator->charging(), videoFormatLabel->text());
+}
+
+void AmurCore::syncDashboardVideoSources()
+{
+    if (!dashboard_) return;
+    QStringList labels;
+    for (int i = 0; i < videoSourceCombo->count(); ++i) labels << videoSourceCombo->itemText(i);
+    dashboard_->setVideoSources(labels, videoSourceCombo->currentIndex());
+}
+#endif
