@@ -17,6 +17,7 @@
 #include <QHideEvent>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QVector>
 #include <cstdint>
 #include "mapwidget.h"
 #include "network/networkcontroller.h"
@@ -53,6 +54,10 @@ public:
                        std::mutex &mapMutex,
                        QWidget *parent = nullptr);
     ~NavDialog();
+    /** Copy the prefix of the existing local route draft on the GUI thread. */
+    QVector<QPointF> waypointsForPreview(int limit) const;
+    /** Display status for this workstation's navigation command; does not consume the reply. */
+    QString navigationStatusForPreview() const;
 
 signals:
     void mouseMoved(double x, double y);
@@ -97,6 +102,14 @@ private:
     QLabel *statusTaskLabel {nullptr};
     std::string pendingNavId;
     bool awaitingNavCancel {false};
+    QString lastNavOutcome;
+    enum class NavReplyPhase { Missing, SessionLost, InProgress, Succeeded, Failed, Canceled };
+    struct NavReply {
+        NavReplyPhase phase;
+        std::optional<quint64> waypoint;
+    };
+    NavReply readNavReplyLocked() const;
+    QString describeNavReply(const NavReply &reply) const;
 
     // Предыдущие данные карты для проверки изменений
     std::vector<int8_t> previousData;

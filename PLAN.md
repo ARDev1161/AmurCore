@@ -1738,3 +1738,71 @@ New headless integration tests complement the earlier protobuf-only and full-bui
 - Replayed three existing #8 commits onto updated #7 without merge; shared receipt classifier uses monotonic age and authenticated identity; added deterministic production-classifier tests for disconnect, stale, no base, odometry expiry and recovery/reconnect. This is not a complete live GUI/mTLS transition test.
 - Zone label rectangle must fit within the full polygon; added a thin concave contour offscreen regression. Existing independent layer and pan/zoom tests retained. Full ZoneMap serialization remains pending actual profiling; no wire change.
 - Local full build and hardware NOT RUN; exact CI pending. Keep both draft PRs open. No changes to rc_agent, protobuf, safety or base branches.
+
+## Handoff — 2026-12-12, opt-in Qt Quick operator dashboard
+
+- Owner requested a separate Qt Quick migration branch. Branch starts from the
+  RC v2 OpenCV fix integration, not dev/master; no protocol, rc_agent, SDL/lease,
+  TLS or authorization changes. `AMURCORE_QML_UI=ON` builds the existing
+  application with an optional `--qml` dashboard; default startup still uses
+  Widgets. If QML runtime modules are unavailable, startup keeps the old UI.
+- Qt Quick shows live connection/base/battery values, received video frames,
+  source/format and settings/navigation entry points. The C++ application still
+  owns all state and requests. Battery details and robot descriptor now use
+  native QML dialogs with the original C++ summary/descriptor formatting.
+  Discovery list, explicit invitation and TLS-mode guidance use native QML.
+  The sender/validation are shared with Widgets; TLS never sends UDP invites.
+  Saved robot database, map, navigation, waypoints/tasks, joystick and
+  calibration retain their existing dialogs.
+- Standalone Qt 5.15.15 C++/QML offscreen test passed: updated telemetry and
+  frame bindings, frame ownership/clear, click routed once to existing workflow,
+  source refresh did not emit a request, only valid manual source index emitted;
+  live battery details update open, robot descriptor snapshots display on click.
+  Mock discovery tests exercise invitation gating and failure through the same
+  validator and sender seam. Initial CI compiled and then hit its termination
+  timeout in the old Widgets smoke; the harness now retains hard kill, as the
+  original smoke used. No evidence of a QML app failure from that run.
+  Full app Qt/gRPC build + loopback pending on exact PR CI. No hardware verified.
+- Next: migrate dialogs in order in docs/QML_MIGRATION.md; preserve defaults
+  and do not mark the UI migration or RC v2 manual acceptance complete here.
+
+
+## Handoff — 2026-12-12, native QML route-draft preview (draft PR #9)
+- Zones predecessor a288a90 verified in exact CI 48971762296. No change to
+  protobuf, active session, navigation publishing, teleop gates, or Widgets default.
+- Qt Quick displays the current local Widgets draft via a bounded read-only
+  snapshot on the GUI thread. List selection highlights in-grid markers with
+  the same map transform as the pose; does not change pan/zoom or submit a goal.
+  Clear/invalid state removes preview metadata. The task editor and send/cancel
+  remain in the old dialog.
+- Offscreen strict Qt Quick tests covered actual row selection, visible highlight,
+  rotated coordinates, disabled out-of-grid marker, 128 cap, no command signals,
+  and clear/preserve-on-pose behavior. Exact full-build/legacy fixture CI pending
+  at publication; real robot and real graphics session NOT RUN.
+- Next: reuse the existing C++ task state/presentation in a read-only native
+  status view before moving any explicit editing or command controls.
+
+
+## Handoff — 2026-12-12, read-only QML navigation execution status (draft PR #9)
+- Route-draft predecessor 521e5769 verified in exact CI 48988292418. The
+  **Map and navigation** preview now observes only this workstation's current
+  NavDialog command, even without a grid. It shares the Widgets command-ID
+  matching and result interpretation. There is no independent accepted stage:
+  an unmatched or absent reply is waiting, and Progress is robot-reported.
+  A local cancel is pending until a matching outcome; SUCCESS racing with
+  cancel is not confirmation of cancellation. Session loss reports unavailable;
+  the last consumed outcome is explicitly local command history.
+- Reading the snapshot does not send, consume, retry, cancel or advance patrol.
+  Widgets still owns command handling and is the default. Corrected the
+  production NavDialog call's existing reversed gRPC/map mutex arguments;
+  the two snapshot locks are taken separately. No protocol, endpoint or
+  motion/authorization changes.
+- Standalone Qt 5.15.15 offscreen/software test: 12 passed with
+  QT_FATAL_WARNINGS=1; the new test follows the actual QML map opening and
+  refresh timer with no grid and no command action. Test-only predecessor
+  failed to compile at the missing status API. Full application and Widgets
+  regression require exact PR CI; the cloud build environment disconnected
+  during full configure. Live GUI, simulator, hardware and ROS action
+  verification NOT RUN. Migration and manual RC v2 gates remain open.
+- Next: keep route editing and command workflows in Widgets until the
+  acknowledgement/controls checks and manual acceptance are reviewed.

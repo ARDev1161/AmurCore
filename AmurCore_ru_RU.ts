@@ -451,6 +451,54 @@
         <translation type="unfinished"></translation>
     </message>
 
+    <message>
+        <source>Waiting for cancellation result</source>
+        <translation>Ожидание результата отмены</translation>
+    </message>
+    <message>
+        <source>Waiting for navigation result</source>
+        <translation>Ожидание результата навигации</translation>
+    </message>
+    <message>
+        <source>Connection lost; navigation result unavailable</source>
+        <translation>Связь потеряна. Результат навигации недоступен</translation>
+    </message>
+    <message>
+        <source>Navigating to waypoint %1</source>
+        <translation>Движение к точке %1</translation>
+    </message>
+    <message>
+        <source>Robot reports navigation in progress</source>
+        <translation>Робот сообщает, что навигация выполняется</translation>
+    </message>
+    <message>
+        <source>Navigation completed; cancellation not confirmed</source>
+        <translation>Навигация завершена. Отмена не подтверждена</translation>
+    </message>
+    <message>
+        <source>Navigation completed</source>
+        <translation>Навигация завершена</translation>
+    </message>
+    <message>
+        <source>Navigation canceled</source>
+        <translation>Навигация отменена</translation>
+    </message>
+    <message>
+        <source>Cancellation result: failure</source>
+        <translation>Ошибка отмены навигации</translation>
+    </message>
+    <message>
+        <source>Navigation failed</source>
+        <translation>Ошибка навигации</translation>
+    </message>
+    <message>
+        <source>Last command: %1</source>
+        <translation>Последняя команда: %1</translation>
+    </message>
+    <message>
+        <source>No navigation command from this workstation</source>
+        <translation>С этой станции не отправлялись команды навигации</translation>
+    </message>
 </context>
 <context>
     <name>RobotInfoDialog</name>
@@ -478,6 +526,37 @@
         <location filename="logic/robotinfodialog.ui" line="81"/>
         <source>Map</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>MapPreview</name>
+    <message>
+        <source>Route draft</source>
+        <translation>Черновик маршрута</translation>
+    </message>
+    <message>
+        <source>Local route draft</source>
+        <translation>Локальный черновик маршрута</translation>
+    </message>
+    <message>
+        <source>No waypoints in the draft</source>
+        <translation>В черновике нет точек</translation>
+    </message>
+    <message>
+        <source>%1: X=%2 Y=%3</source>
+        <translation>%1: X=%2 Y=%3</translation>
+    </message>
+    <message>
+        <source>Showing the first 128 waypoints</source>
+        <translation>Показаны первые 128 точек</translation>
+    </message>
+    <message>
+        <source>Read-only map, zones and route draft. Open Waypoints and tasks to edit or send.</source>
+        <translation>Карта, зоны и черновик доступны для просмотра. Для редактирования и отправки откройте «Точки и задачи».</translation>
+    </message>
+    <message>
+        <source>Navigation status: %1</source>
+        <translation>Состояние навигации: %1</translation>
     </message>
 </context>
 </TS>

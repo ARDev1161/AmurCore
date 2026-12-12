@@ -1,0 +1,162 @@
+import QtQuick 2.12
+import QtQuick.Controls 2.12
+import QtQuick.Layouts 1.12
+
+Rectangle {
+    id: scene
+    color: "#101722"
+    implicitWidth: 960
+    implicitHeight: 600
+
+    StatusDetails {
+        id: batteryDialog
+        objectName: "batteryDetailsDialog"
+        title: qsTr("Battery details")
+        details: dashboard.batteryDetails
+    }
+    StatusDetails {
+        id: robotDialog
+        objectName: "robotDetailsDialog"
+        title: qsTr("Robot info")
+        details: dashboard.robotDetails
+    }
+
+    ConnectionDialog {
+        id: discovery
+        objectName: "connectionDialog"
+    }
+
+    MapPreview {
+        id: mapPreview
+        objectName: "mapPreviewDialog"
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 8
+
+        RowLayout {
+            Layout.fillWidth: true
+            Label {
+                objectName: "robotStatusText"
+                text: dashboard.robotStatus
+                color: "#f4f7fb"
+                font.bold: true
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
+            Button {
+                objectName: "batteryButton"
+                text: qsTr("Battery %1").arg(dashboard.batteryText)
+                Accessible.name: qsTr("Show battery details: %1").arg(dashboard.batteryText)
+                onClicked: batteryDialog.open()
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 3
+                    color: "#526171"
+                    Rectangle {
+                        width: parent.width * Math.max(0, dashboard.batteryFraction)
+                        height: parent.height
+                        color: dashboard.batteryCharging ? "#ffd074" :
+                               dashboard.batteryFraction < .15 ? "#fb8276" : "#65d4a6"
+                    }
+                }
+            }
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: scene.width < 620 ? 2 : 5
+            Button {
+                Layout.fillWidth: true
+                objectName: "connectionButton"
+                text: qsTr("Connect")
+                onClicked: discovery.open()
+            }
+            Button {
+                objectName: "navigationButton"
+                Layout.fillWidth: true
+                text: qsTr("Map and navigation")
+                onClicked: mapPreview.open()
+            }
+            Button {
+                Layout.fillWidth: true
+                text: qsTr("Joystick")
+                onClicked: dashboard.joystickRequested()
+            }
+            Button {
+                Layout.fillWidth: true
+                objectName: "robotInfoButton"
+                text: qsTr("Robot info")
+                onClicked: {
+                    dashboard.robotInfoRequested()
+                    robotDialog.open()
+                }
+            }
+            Button {
+                Layout.fillWidth: true
+                text: qsTr("Camera setup")
+                onClicked: dashboard.calibrationRequested()
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            ComboBox {
+                objectName: "videoSourceSelector"
+                Layout.fillWidth: true
+                Layout.maximumWidth: 320
+                model: dashboard.videoSources
+                currentIndex: dashboard.activeVideoSource
+                enabled: count > 1
+                Accessible.name: qsTr("Video source")
+                onActivated: dashboard.requestVideoSource(index)
+            }
+            Label {
+                Layout.fillWidth: true
+                text: dashboard.videoFormat
+                color: "#ced7e3"
+                elide: Text.ElideRight
+            }
+        }
+
+        Rectangle {
+            objectName: "videoViewport"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 60
+            color: "#080e16"
+            border.color: "#334357"
+            radius: 6
+            clip: true
+            Image {
+                objectName: "videoImage"
+                anchors.fill: parent
+                anchors.margins: 1
+                source: dashboard.frameUrl
+                fillMode: Image.PreserveAspectFit
+                cache: false
+            }
+            Label {
+                anchors.centerIn: parent
+                visible: dashboard.frameUrl.toString() === ""
+                color: "#b7c9de"
+                text: qsTr("No camera image")
+            }
+        }
+
+        Label {
+            Layout.fillWidth: true
+            color: "#ced7e3"
+            text: dashboard.baseStatus
+            elide: Text.ElideRight
+            Accessible.description: dashboard.baseDetails
+            ToolTip.visible: baseHover.containsMouse && dashboard.baseDetails !== ""
+            ToolTip.text: dashboard.baseDetails
+            MouseArea { id: baseHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+        }
+    }
+}

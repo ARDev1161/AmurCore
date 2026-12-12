@@ -187,6 +187,12 @@ void exercise() {
 
     rightClick(*map, center + QPointF(45, 15));
     require(map->getGoals()->size() == 2, "Second waypoint not added");
+    auto preview = dialog.waypointsForPreview(1);
+    require(preview.size() == 1 && preview.front() == first,
+            "QML preview did not read the bounded prefix of the Widgets draft");
+    preview[0] = QPointF(99.,99.);
+    require(map->getGoals()->front() == first && dialog.waypointsForPreview(0).isEmpty(),
+            "Reading the preview could mutate the real route");
     button(dialog, "Undo")->click();
     require(map->getGoals()->size() == 1, "Undo did not restore the first waypoint");
     button(dialog, "Redo")->click();
@@ -208,15 +214,27 @@ void exercise() {
             std::abs(request.follow_waypoints().waypoints(0).x() - first.x()) < 1e-9 &&
             std::abs(request.follow_waypoints().waypoints(0).y() - first.y()) < 1e-9,
             "UI did not write the clicked waypoints and a fresh request ID");
+    require(dialog.navigationStatusForPreview() == "Waiting for navigation result",
+            "A locally queued route was presented as acknowledged");
     auto *status = sensors->mutable_navcontrolstatus();
     status->set_command_id("unrelated");
     status->set_status(Navigation::SUCCESS);
     runEvents();
     require(controls->navcontrol().command_id() == request.command_id(),
             "An unrelated terminal result acknowledged the active route");
+    require(dialog.navigationStatusForPreview() == "Waiting for navigation result",
+            "Unrelated terminal reply changed the QML preview");
+    dialog.hide(); // QML can observe while the Widgets command poll is stopped.
     status->set_command_id(request.command_id());
     status->set_status(Navigation::IN_PROGRESS);
+    require(dialog.navigationStatusForPreview() == "Robot reports navigation in progress",
+            "Matched in-progress reply without waypoint did not render accurately");
     status->mutable_response()->mutable_follow_waypoints_feedback()->set_current_waypoint(1);
+    require(dialog.navigationStatusForPreview() == "Navigating to waypoint 2",
+            "Hidden Widgets dialog did not expose matched waypoint feedback");
+    require(controls->navcontrol().SerializeAsString() == request.SerializeAsString(),
+            "Read-only QML observation changed the pending route command");
+    dialog.show();
     runEvents();
     bool waypoint_visible = false;
     for (auto *label : dialog.findChildren<QLabel *>())
@@ -226,11 +244,23 @@ void exercise() {
     const auto cancel = controls->navcontrol();
     require(cancel.has_cancel_task() && cancel.command_id() != request.command_id(),
             "Stop did not send an independently identified cancel");
+    require(dialog.navigationStatusForPreview() == "Waiting for cancellation result",
+            "Local cancel or old route feedback was treated as an acknowledged stop");
     status->set_command_id(cancel.command_id());
+    require(dialog.navigationStatusForPreview() == "Waiting for cancellation result",
+            "A nonterminal cancellation reply was treated as a stop");
+    status->set_status(Navigation::SUCCESS);
+    require(dialog.navigationStatusForPreview() == "Navigation completed; cancellation not confirmed",
+            "A terminal success racing with cancellation was mislabeled");
     status->set_status(Navigation::CANCELED);
+    require(dialog.navigationStatusForPreview() == "Navigation canceled" && controls->has_navcontrol(),
+            "Read-only preview did not report confirmed cancellation or consumed the command");
     runEvents();
     require(!controls->has_navcontrol() && button(dialog, "Send goals")->isEnabled(),
             "Matched terminal cancellation did not reset the operator UI");
+    sensors->clear_navcontrolstatus(); // Agent can acknowledge that the request was consumed.
+    require(dialog.navigationStatusForPreview() == "Last command: Navigation canceled",
+            "Opening the preview after Widgets consumed the result lost the terminal outcome");
 
     // Result labels can affect the layout. Recenter in the current
     // viewport before checking a metadata change without a resize.
@@ -255,9 +285,19 @@ void exercise() {
             controls->navcontrol().go_through_poses().poses_size() == 3 &&
             controls->navcontrol().command_id() != request.command_id(),
             "Go Through Poses did not serialize the ordered list with a new ID");
+    status = sensors->mutable_navcontrolstatus();
+    status->set_command_id(controls->navcontrol().command_id());
+    status->set_status(Navigation::FAILURE);
+    require(dialog.navigationStatusForPreview() == "Navigation failed",
+            "Matched failure was presented as completion");
+    status->set_status(Navigation::SUCCESS);
+    require(dialog.navigationStatusForPreview() == "Navigation completed",
+            "Matched terminal success did not show route completion");
     controls->Clear();
     sensors->Clear();
     state->Clear();
+    require(dialog.navigationStatusForPreview() == "Connection lost; navigation result unavailable",
+            "Transport teardown showed stale execution state");
     runEvents();
     require(!map->isEnabled(), "Map actions stayed enabled after disconnect");
     rightClick(*map, center);

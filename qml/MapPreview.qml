@@ -1,0 +1,250 @@
+import QtQuick 2.12
+import QtQuick.Controls 2.12
+import QtQuick.Layouts 1.12
+import AmurCore.MapView 1.0
+
+Dialog {
+    id: preview
+    parent: Overlay.overlay
+    title: qsTr("Occupancy map")
+    modal: true
+    standardButtons: Dialog.Close
+    width: parent ? Math.min(parent.width, 900) : 900
+    height: parent ? Math.min(parent.height, 620) : 620
+    x: parent ? Math.max(0, (parent.width - width)/2) : 0
+    y: parent ? Math.max(0, (parent.height - height)/2) : 0
+    property real zoom: 1
+    property int selectedDraftWaypoint: -1
+
+    Connections {
+        target: dashboard
+        function onMapWaypointsChanged() { preview.selectedDraftWaypoint = -1 }
+    }
+    onClosed: preview.selectedDraftWaypoint = -1
+
+    onOpened: dashboard.mapPreviewRefreshRequested()
+    Timer {
+        interval: 200
+        repeat: true
+        running: preview.visible
+        onTriggered: dashboard.mapPreviewRefreshRequested()
+    }
+
+    contentItem: ColumnLayout {
+        RowLayout {
+            Layout.fillWidth: true
+            Button {
+                text: qsTr("−")
+                Accessible.name: qsTr("Zoom out")
+                enabled: preview.zoom > 1
+                onClicked: preview.zoom = Math.max(1, preview.zoom / 1.4)
+            }
+            Button {
+                text: qsTr("+")
+                Accessible.name: qsTr("Zoom in")
+                enabled: preview.zoom < 6 && dashboard.mapUrl.toString() !== ""
+                onClicked: preview.zoom = Math.min(6, preview.zoom * 1.4)
+            }
+            Button {
+                text: qsTr("Fit")
+                onClicked: {
+                    preview.zoom = 1
+                    viewport.contentX = 0
+                    viewport.contentY = 0
+                }
+            }
+            ToolButton {
+                id: layersToggle
+                objectName: "zoneLayerToggle"
+                text: qsTr("Zone layers")
+                checkable: true
+                enabled: dashboard.mapUrl.toString() !== ""
+            }
+            ToolButton {
+                id: draftToggle
+                objectName: "draftWaypointsToggle"
+                text: qsTr("Route draft")
+                checkable: true
+                enabled: dashboard.mapUrl.toString() !== ""
+            }
+            Item { Layout.fillWidth: true }
+            Button {
+                objectName: "legacyNavigationButton"
+                text: qsTr("Waypoints and tasks")
+                onClicked: {
+                    preview.close()
+                    dashboard.navigationRequested()
+                }
+            }
+        }
+        Label {
+            objectName: "navigationStatusText"
+            Layout.fillWidth: true
+            visible: text.length > 0
+            text: dashboard.navigationStatus
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            Accessible.name: qsTr("Navigation status: %1").arg(text)
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            color: "#111822"
+            Flickable {
+                id: viewport
+                objectName: "mapViewport"
+                anchors.fill: parent
+                clip: true
+                contentWidth: width * preview.zoom
+                contentHeight: height * preview.zoom
+                boundsBehavior: Flickable.StopAtBounds
+                Image {
+                    id: occupancy
+                    objectName: "occupancyImage"
+                    width: viewport.contentWidth
+                    height: viewport.contentHeight
+                    source: dashboard.mapUrl
+                    cache: false
+                    smooth: false
+                    fillMode: Image.PreserveAspectFit
+                }
+            }
+            MapZoneLayer {
+                id: zoneOverlay
+                objectName: "mapZoneOverlay"
+                anchors.fill: viewport
+                visible: occupancy.status === Image.Ready &&
+                         dashboard.mapLayers.zones !== undefined && dashboard.mapLayers.zones.length > 0
+                mapRect: Qt.rect((occupancy.width-occupancy.paintedWidth)/2-viewport.contentX,
+                                 (occupancy.height-occupancy.paintedHeight)/2-viewport.contentY,
+                                 occupancy.paintedWidth,occupancy.paintedHeight)
+                layers: dashboard.mapLayers
+                showContours: outlineCheck.checked
+                showFill: fillCheck.checked
+                showNames: nameCheck.checked
+                showPassages: passageCheck.checked
+            }
+            Item {
+                anchors.fill: viewport
+                clip: true
+                Rectangle {
+                    objectName: "mapPoseMarker"
+                    visible: occupancy.status === Image.Ready && dashboard.mapPose.valid
+                    width: 12
+                    height: width
+                    radius: width/2
+                    border.color: "white"
+                    border.width: 2
+                    color: "#0b78d1"
+                    x: visible ? zoneOverlay.mapRect.x + zoneOverlay.mapRect.width * dashboard.mapPose.u - width/2 : 0
+                    y: visible ? zoneOverlay.mapRect.y + zoneOverlay.mapRect.height * dashboard.mapPose.v - height/2 : 0
+                    rotation: visible && dashboard.mapPose.heading ? dashboard.mapPose.degrees : 0
+                    Rectangle {
+                        visible: parent.visible && dashboard.mapPose.heading
+                        x: parent.width - 1
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 9
+                        height: 4
+                        radius: 2
+                        color: "#0b78d1"
+                        border.color: "white"
+                    }
+                }
+            }
+            Item {
+                anchors.fill: viewport
+                clip: true
+                visible: draftToggle.checked && occupancy.status === Image.Ready
+                Repeater {
+                    objectName: "draftWaypointMarkers"
+                    model: dashboard.mapWaypoints.points
+                    delegate: Rectangle {
+                        objectName: "draftWaypointMarker" + modelData.ordinal
+                        property bool selected: index === preview.selectedDraftWaypoint
+                        visible: modelData.valid
+                        width: selected ? 26 : 20
+                        height: width
+                        radius: width/2
+                        x: visible ? zoneOverlay.mapRect.x + zoneOverlay.mapRect.width * modelData.u - width/2 : 0
+                        y: visible ? zoneOverlay.mapRect.y + zoneOverlay.mapRect.height * modelData.v - height/2 : 0
+                        z: selected ? 1 : 0
+                        color: selected ? "#ffb943" : "#7335ab"
+                        border.color: "white"
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            text: modelData.ordinal
+                            color: parent.selected ? "black" : "white"
+                            font.pixelSize: 10
+                        }
+                    }
+                }
+            }
+            Pane {
+                objectName: "draftWaypointsPanel"
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.margins: 6
+                visible: draftToggle.checked && draftToggle.enabled
+                width: Math.max(0, Math.min(224, viewport.width - 12))
+                padding: 6
+                ColumnLayout {
+                    width: parent.width
+                    spacing: 4
+                    Label { text: qsTr("Local route draft") }
+                    Label {
+                        visible: dashboard.mapWaypoints.points.length === 0
+                        text: qsTr("No waypoints in the draft")
+                    }
+                    ListView {
+                        id: draftList
+                        objectName: "draftWaypointsList"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.max(0, Math.min(contentHeight, 140, viewport.height - 92))
+                        clip: true
+                        model: dashboard.mapWaypoints.points
+                        currentIndex: preview.selectedDraftWaypoint
+                        delegate: ItemDelegate {
+                            objectName: "draftWaypointRow" + modelData.ordinal
+                            width: draftList.width
+                            text: qsTr("%1: X=%2 Y=%3").arg(modelData.ordinal)
+                                                      .arg(modelData.x.toFixed(2)).arg(modelData.y.toFixed(2))
+                            highlighted: index === preview.selectedDraftWaypoint
+                            onClicked: preview.selectedDraftWaypoint = index
+                        }
+                    }
+                    Label {
+                        visible: dashboard.mapWaypoints.more
+                        text: qsTr("Showing the first 128 waypoints")
+                    }
+                }
+            }
+            Pane {
+                objectName: "zoneLayerPanel"
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.margins: 6
+                visible: layersToggle.checked
+                padding: 6
+                ColumnLayout {
+                    spacing: 0
+                    CheckBox { id: outlineCheck; objectName: "zoneContours"; text: qsTr("Contours"); checked: true }
+                    CheckBox { id: fillCheck; objectName: "zoneFill"; text: qsTr("Fill"); checked: true }
+                    CheckBox { id: nameCheck; objectName: "zoneNames"; text: qsTr("Names"); checked: true }
+                    CheckBox { id: passageCheck; objectName: "zonePassages"; text: qsTr("Passages"); checked: true }
+                }
+            }
+            Label {
+                anchors.centerIn: parent
+                visible: dashboard.mapUrl.toString() === ""
+                text: qsTr("No valid occupancy map")
+                color: "white"
+            }
+        }
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTr("Read-only map, zones and route draft. Open Waypoints and tasks to edit or send.")
+        }
+    }
+}

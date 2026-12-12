@@ -1,0 +1,479 @@
+#include "qml/dashboardwidget.h"
+#include "qml/mappreview.h"
+#include "network/discoveryinvite.h"
+
+#include <QApplication>
+#include <QSignalSpy>
+#include <cmath>
+#include <limits>
+#include <QMetaObject>
+#include <QMetaProperty>
+#include <QQmlEngine>
+#include <QQuickImageProvider>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QQuickWidget>
+#include <QtTest/QTest>
+
+class DashboardSmoke : public QObject
+{
+    Q_OBJECT
+private slots:
+    void validatedDiscoveryPreservesTransportPolicy()
+    {
+        int invites = 0;
+        QString host;
+        quint16 port = 0;
+        const DiscoveryInvite::Sender sender = [&](const QString &value, quint16 number, QString *) {
+            host = value;
+            port = number;
+            ++invites;
+            return true;
+        };
+        for (const auto &endpoint : {QString{}, QStringLiteral("host:0"),
+                                     QStringLiteral("host:65536"), QStringLiteral("host:not-a-port")}) {
+            QVERIFY(!DiscoveryInvite::send(endpoint, false, sender).sent);
+        }
+        QVERIFY(!DiscoveryInvite::send(QStringLiteral("host"), true, sender).sent);
+        QCOMPARE(invites, 0);
+        const auto defaultPort = DiscoveryInvite::send(QStringLiteral(" 127.0.0.1 "), false, sender);
+        QVERIFY(defaultPort.sent);
+        QCOMPARE(host, QStringLiteral("127.0.0.1"));
+        QCOMPARE(port, quint16(11112));
+        QVERIFY(DiscoveryInvite::send(QStringLiteral("robot.local:22000"), false, sender).sent);
+        QCOMPARE(host, QStringLiteral("robot.local"));
+        QCOMPARE(port, quint16(22000));
+        QCOMPARE(invites, 2);
+        const auto failure = DiscoveryInvite::send(QStringLiteral("127.0.0.1"), false,
+            [](const QString &, quint16, QString *error) {
+                *error = QStringLiteral("offline transport");
+                return false;
+            });
+        QVERIFY(!failure.sent);
+        QVERIFY(failure.message.contains(QStringLiteral("offline transport")));
+    }
+
+    void discoveryActionsAreExplicit()
+    {
+        DashboardWidget dashboard;
+        QVERIFY(dashboard.status() == QQuickWidget::Ready);
+        dashboard.resize(860, 540);
+        dashboard.show();
+        auto *scene = dashboard.rootObject();
+        auto *button = scene->findChild<QObject *>("connectionButton");
+        auto *dialog = scene->findChild<QObject *>("connectionDialog");
+        QVERIFY(button && dialog);
+        int invites = 0;
+        connect(&dashboard, &DashboardWidget::discoveryInviteRequested, [&](const QString &endpoint) {
+            QCOMPARE(endpoint, QStringLiteral("127.0.0.1:11112"));
+            ++invites;
+            dashboard.setDiscoveryFeedback(QStringLiteral("Invitation sent, not connected."));
+        });
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *endpoint = dialog->findChild<QObject *>("discoveryEndpoint");
+        auto *invite = dialog->findChild<QObject *>("inviteButton");
+        auto *feedback = dialog->findChild<QObject *>("discoveryFeedback");
+        QVERIFY(endpoint && invite && feedback);
+        dashboard.setDiscoveryEndpoints({QStringLiteral("127.0.0.1:11112")});
+        QCOMPARE(invites, 0); // Refresh and opening do not invite.
+        QVERIFY(endpoint->setProperty("text", QStringLiteral("127.0.0.1:11112")));
+        QVERIFY(QMetaObject::invokeMethod(invite, "clicked"));
+        QCOMPARE(invites, 1);
+        QCOMPARE(feedback->property("text").toString(), QStringLiteral("Invitation sent, not connected."));
+        dashboard.setAuthenticatedMode(true);
+        QVERIFY(!invite->property("enabled").toBool());
+        dashboard.requestDiscoveryInvite(QStringLiteral("127.0.0.1:11112"));
+        QCOMPARE(invites, 1); // Bound C++ method is also fail-closed in TLS mode.
+    }
+
+    void navigationStatusIsReadOnlyAndIndependentOfTheMap()
+    {
+        DashboardWidget dashboard;
+        QVERIFY(dashboard.status() == QQuickWidget::Ready);
+        dashboard.resize(860, 540);
+        dashboard.show();
+        auto *scene = dashboard.rootObject();
+        auto *button = scene->findChild<QObject *>("navigationButton");
+        auto *dialog = scene->findChild<QObject *>("mapPreviewDialog");
+        QVERIFY(button && dialog);
+        int legacyOpens = 0;
+        connect(&dashboard, &DashboardWidget::navigationRequested, [&] { ++legacyOpens; });
+        QString currentStatus = QStringLiteral("No navigation command from this workstation");
+        connect(&dashboard, &DashboardWidget::mapPreviewRefreshRequested, [&] {
+            dashboard.setNavigationStatus(currentStatus);
+        });
+        QSignalSpy changes(&dashboard, SIGNAL(navigationStatusChanged()));
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *status = dialog->findChild<QObject *>("navigationStatusText");
+        QVERIFY(status);
+        QTRY_VERIFY(status->property("visible").toBool());
+        QCOMPARE(status->property("text").toString(), currentStatus);
+        QCOMPARE(dashboard.property("mapUrl").toUrl(), QUrl{});
+        const auto *propertyOwner = dashboard.metaObject();
+        const auto index = propertyOwner->indexOfProperty("navigationStatus");
+        QVERIFY(index >= 0 && !propertyOwner->property(index).isWritable());
+        for (const auto &message : {QStringLiteral("Waiting for navigation result"),
+                                     QStringLiteral("Robot reports navigation in progress"),
+                                     QStringLiteral("Waiting for cancellation result"),
+                                     QStringLiteral("Navigation canceled"),
+                                     QStringLiteral("Connection lost; navigation result unavailable")}) {
+            currentStatus = message;
+            QTRY_COMPARE(status->property("text").toString(), message); // Actual visible-preview timer.
+            emit dashboard.mapPreviewRefreshRequested(); // Same value does not churn QML.
+        }
+        QCOMPARE(changes.count(), 6);
+        QCOMPARE(legacyOpens, 0);
+    }
+
+    void nativeMapIsReadOnlyAndClearsStaleData()
+    {
+        DashboardWidget dashboard;
+        QVERIFY(dashboard.status() == QQuickWidget::Ready);
+        dashboard.resize(860,540);
+        dashboard.show();
+        auto *scene = dashboard.rootObject();
+        auto *button = scene->findChild<QObject *>("navigationButton");
+        auto *dialog = scene->findChild<QObject *>("mapPreviewDialog");
+        QVERIFY(button && dialog);
+        int legacyOpens=0;
+        connect(&dashboard,&DashboardWidget::navigationRequested,[&] { ++legacyOpens; });
+        QVERIFY(QMetaObject::invokeMethod(button,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        QCOMPARE(legacyOpens,0);
+
+        QByteArray cells(4, char(0));
+        cells[0]=char(100); cells[3]=char(255);
+        MapPreview::Grid map{2,2,1.,10.,20.,0.,cells};
+        dashboard.setMapPreview(map,{true,10.5,20.5,true,0.});
+        const auto firstSource=dashboard.property("mapUrl").toUrl();
+        QVERIFY(!firstSource.isEmpty());
+        const auto *marker = dialog->findChild<QObject *>("mapPoseMarker");
+        QVERIFY(marker);
+        QTRY_VERIFY(marker->property("visible").toBool());
+        const QVariantMap pose = dashboard.property("mapPose").toMap();
+        QCOMPARE(pose.value("u").toDouble(),.25);
+        QCOMPARE(pose.value("v").toDouble(),.75);
+
+        auto *provider=static_cast<QQuickImageProvider *>(dashboard.engine()->imageProvider("occupancy"));
+        QVERIFY(provider);
+        const auto image=provider->requestImage(QString{},nullptr,QSize{});
+        QCOMPARE(image.pixelColor(0,1),QColor(Qt::black)); // Grid Y up, image Y down.
+        QCOMPARE(image.pixelColor(1,0),QColor(128,128,128));
+        dashboard.setMapPreview(map,{true,11.5,20.5,true,0.});
+        QCOMPARE(dashboard.property("mapUrl").toUrl(),firstSource); // Pose-only update.
+        QCOMPARE(dashboard.property("mapPose").toMap().value("u").toDouble(),.75);
+        dashboard.setMapPreview(map,{true,99.,99.,true,0.});
+        QTRY_VERIFY(!marker->property("visible").toBool());
+        dashboard.setMapPreview({},{});
+        QCOMPARE(dashboard.property("mapUrl").toUrl(),QUrl{});
+        QVERIFY(provider->requestImage(QString{},nullptr,QSize{}).isNull());
+        auto *legacy=dialog->findChild<QObject *>("legacyNavigationButton");
+        QVERIFY(legacy && QMetaObject::invokeMethod(legacy,"clicked"));
+        QCOMPARE(legacyOpens,1);
+    }
+
+    void nativeDraftWaypointsShowAndSelectWithoutCommands()
+    {
+        DashboardWidget dashboard;
+        QCOMPARE(dashboard.status(),QQuickWidget::Ready);
+        dashboard.resize(896,580);
+        dashboard.show();
+        auto *scene=dashboard.rootObject();
+        auto *dialog=scene->findChild<QObject *>("mapPreviewDialog");
+        auto *openMap=scene->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && openMap);
+        QVERIFY(QMetaObject::invokeMethod(openMap,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *toggle=dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *list=dialog->findChild<QQuickItem *>("draftWaypointsList");
+        auto *viewport=dialog->findChild<QQuickItem *>("mapViewport");
+        QVERIFY(toggle && list && viewport);
+        QVERIFY(!toggle->property("enabled").toBool());
+        QSignalSpy nav(&dashboard,&DashboardWidget::navigationRequested);
+        QSignalSpy invites(&dashboard,&DashboardWidget::discoveryInviteRequested);
+        QSignalSpy video(&dashboard,&DashboardWidget::videoSourceRequested);
+        QSignalSpy changed(&dashboard,&DashboardWidget::mapWaypointsChanged);
+        const MapPreview::Grid grid{10,10,1.,10.,20.,M_PI_2,QByteArray(100,char(0))};
+        const QVector<QPointF> draft{{8.,24.},{7.,25.},{99.,99.},
+                                     {std::numeric_limits<double>::quiet_NaN(),0.}};
+        dashboard.setMapPreview(grid,{}, {},draft);
+        QCOMPARE(changed.size(),1);
+        const auto points=dashboard.mapWaypoints().value("points").toList();
+        QCOMPARE(points.size(),3); // Nonfinite point is not presented; outside remains in list.
+        QCOMPARE(points[0].toMap().value("u").toDouble(),.4);
+        QCOMPARE(points[0].toMap().value("v").toDouble(),.8);
+        QVERIFY(!points[2].toMap().value("valid").toBool());
+        QVERIFY(dialog->setProperty("zoom",2.));
+        QVERIFY(toggle->setProperty("checked",true));
+        QVERIFY(viewport->setProperty("contentX",40.0));
+        QVERIFY(viewport->setProperty("contentY",20.0));
+        const QVariant panX=viewport->property("contentX"),panY=viewport->property("contentY");
+
+        const auto findVisual=[](QQuickItem *parent,const QString &name) {
+            QList<QQuickItem *> nodes{parent};
+            while (!nodes.isEmpty()) {
+                auto *item=nodes.takeLast();
+                if (item->objectName()==name) return item;
+                nodes.append(item->childItems());
+            }
+            return static_cast<QQuickItem *>(nullptr);
+        };
+        auto *root=dashboard.quickWindow()->contentItem();
+        QTRY_VERIFY(findVisual(list,QStringLiteral("draftWaypointRow2")));
+        auto *row=findVisual(list,QStringLiteral("draftWaypointRow2"));
+        QTRY_VERIFY(findVisual(root,QStringLiteral("draftWaypointMarker2")));
+        auto *marker=findVisual(root,QStringLiteral("draftWaypointMarker2"));
+        auto *outside=findVisual(root,QStringLiteral("draftWaypointMarker3"));
+        QVERIFY(outside && !outside->isVisible());
+        const auto normal=dashboard.grabFramebuffer();
+        QVERIFY(!normal.isNull());
+        QVERIFY(QMetaObject::invokeMethod(row,"clicked"));
+        QCOMPARE(dialog->property("selectedDraftWaypoint").toInt(),1);
+        QVERIFY(marker->property("selected").toBool());
+        QTRY_VERIFY(dashboard.grabFramebuffer()!=normal);
+        QCOMPARE(viewport->property("contentX"),panX);
+        QCOMPARE(viewport->property("contentY"),panY);
+        dashboard.setMapPreview(grid,{true,7.,22.}, {},draft);
+        QCOMPARE(changed.size(),1);
+        QCOMPARE(dialog->property("selectedDraftWaypoint").toInt(),1);
+        dashboard.setMapPreview(grid,{},{},{{7.,25.}});
+        QCOMPARE(dialog->property("selectedDraftWaypoint").toInt(),-1);
+        dashboard.setMapPreview({}, {}, {},draft);
+        QVERIFY(dashboard.mapWaypoints().value("points").toList().isEmpty());
+        QVERIFY(!toggle->property("enabled").toBool());
+        QCOMPARE(nav.size(),0);
+        QCOMPARE(invites.size(),0);
+        QCOMPARE(video.size(),0);
+    }
+
+    void draftWaypointsAreBoundedAndKeepLegacyOrdinal()
+    {
+        const MapPreview::Grid grid{2,2,1.,0.,0.,0.,QByteArray(4,char(0))};
+        QVector<QPointF> draft(130,QPointF(1.,1.));
+        draft[0]=QPointF(0.,std::numeric_limits<double>::infinity());
+        const auto snapshot=MapPreview::projectWaypoints(grid,draft);
+        const auto points=snapshot.value("points").toList();
+        QVERIFY(snapshot.value("more").toBool());
+        QCOMPARE(points.size(),127);
+        QCOMPARE(points.front().toMap().value("ordinal").toInt(),2);
+        QCOMPARE(points.back().toMap().value("ordinal").toInt(),128);
+    }
+
+    void nativeZoneLayersAreIndependent()
+    {
+        DashboardWidget dashboard;
+        QCOMPARE(dashboard.status(),QQuickWidget::Ready);
+        dashboard.resize(896,580);
+        dashboard.show();
+        auto *scene=dashboard.rootObject();
+        auto *dialog=scene->findChild<QObject *>("mapPreviewDialog");
+        auto *openMap=scene->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && openMap);
+        QSignalSpy nav(&dashboard,&DashboardWidget::navigationRequested);
+        QSignalSpy invites(&dashboard,&DashboardWidget::discoveryInviteRequested);
+        QSignalSpy video(&dashboard,&DashboardWidget::videoSourceRequested);
+        QSignalSpy layersChanged(&dashboard,&DashboardWidget::mapLayersChanged);
+        QVERIFY(QMetaObject::invokeMethod(openMap,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        // Rotated 10m × 10m grid, world (-localY+10, localX+20).
+        MapPreview::Grid grid{10,10,1.,10.,20.,M_PI_2,QByteArray(100,char(0))};
+        const quint64 idA=9007199254740992ULL, idB=idA+1;
+        const auto polygon=[](QVector<QPointF> points) { return QPolygonF(points); };
+        MapPreview::Zone a{idA,QStringLiteral("Alpha"),QColor("#329c65"),
+            polygon({{9,21},{9,24},{6,24},{6,21}}),QPointF(7.5,22.5),
+            {{idB,polygon({{8,24},{7,24}})},{idA,polygon({{8,22}})},{quint64(9007199254740994ULL),polygon({{8,22}})}}};
+        MapPreview::Zone b{idB,QStringLiteral("Beta"),QColor("#5c65cb"),
+            polygon({{9,24},{9,28},{6,28},{6,24}}),QPointF(7.5,26),{}};
+        dashboard.setMapPreview(grid,{},{a,b});
+        const auto model=dashboard.property("mapLayers").toMap();
+        const auto zones=model.value("zones").toList(), passages=model.value("passages").toList();
+        QCOMPARE(zones.size(),2);
+        QCOMPARE(zones[0].toMap().value("id").toString(),QString::number(idA));
+        QCOMPARE(zones[1].toMap().value("id").toString(),QString::number(idB));
+        QCOMPARE(passages.size(),1);
+        QCOMPARE(passages[0].toMap().value("targetId").toString(),QString::number(idB));
+        const auto first=zones[0].toMap().value("polygon").toList().front().toPointF();
+        QVERIFY(std::abs(first.x()-.1)<1e-12 && std::abs(first.y()-.9)<1e-12);
+        QCOMPARE(layersChanged.size(),1);
+        dashboard.setMapPreview(grid,{true,7.0,22.0,true,0.},{a,b});
+        QCOMPARE(layersChanged.size(),1); // A pose tick does not repaint contours.
+
+        auto *pane=dialog->findChild<QQuickItem *>("mapViewport");
+        auto *panel=dialog->findChild<QObject *>("zoneLayerPanel");
+        auto *expander=dialog->findChild<QObject *>("zoneLayerToggle");
+        auto *overlay=dialog->findChild<QQuickItem *>("mapZoneOverlay");
+        QVERIFY(pane && panel && expander && overlay);
+        QVERIFY(!panel->property("visible").toBool());
+        QVERIFY(dialog->setProperty("zoom",2.0));
+        QVERIFY(expander->setProperty("checked",true));
+        QTRY_VERIFY(panel->property("visible").toBool());
+        QTRY_VERIFY(overlay->isVisible());
+        QCoreApplication::processEvents();
+        const auto transform=[&] {
+            return QVariantList{dialog->property("zoom"),pane->property("contentX"),pane->property("contentY"),
+                                overlay->property("mapRect")};
+        };
+        const QStringList controls{QStringLiteral("zoneContours"),QStringLiteral("zoneFill"),
+                                   QStringLiteral("zoneNames"),QStringLiteral("zonePassages")};
+        const QStringList visibleProps{QStringLiteral("showContours"),QStringLiteral("showFill"),
+                                       QStringLiteral("showNames"),QStringLiteral("showPassages")};
+        for (const auto &name:controls) {
+            auto *check=panel->findChild<QObject *>(name);
+            QVERIFY(check && check->setProperty("checked",false));
+        }
+        const auto blank=dashboard.grabFramebuffer();
+        QVERIFY(!blank.isNull());
+        const double scrollY=pane->property("contentHeight").toDouble()-pane->height();
+        QVERIFY(scrollY>0.0);
+        QVERIFY(pane->setProperty("contentX",std::floor(pane->width()*.50)));
+        QVERIFY(pane->setProperty("contentY",std::floor(scrollY*.925)));
+        QVERIFY(!dashboard.grabFramebuffer().isNull());
+        const auto initial=transform();
+        QVERIFY(initial[2].toDouble()>0.0);
+        for (int i=0;i<controls.size();++i) {
+            auto *check=panel->findChild<QObject *>(controls[i]);
+            QVERIFY(check->setProperty("checked",true));
+            for (int j=0;j<visibleProps.size();++j)
+                QCOMPARE(overlay->property(visibleProps[j].toLatin1().constData()).toBool(),i==j);
+            QCOMPARE(transform(),initial);
+            // Turn the popover off for the pixel comparison; it covers part of the viewport.
+            QVERIFY(expander->setProperty("checked",false));
+            const auto local=QRectF(overlay->mapToScene(QPointF(0,0)),QSizeF(overlay->width(),overlay->height())).toRect();
+            const auto image=dashboard.grabFramebuffer().copy(local);
+            QVERIFY(check->setProperty("checked",false));
+            QTRY_VERIFY(dashboard.grabFramebuffer().copy(local)!=image);
+            QCOMPARE(transform(),initial);
+            QVERIFY(expander->setProperty("checked",true));
+        }
+        QCOMPARE(nav.size(),0);
+        QCOMPARE(invites.size(),0);
+        QCOMPARE(video.size(),0);
+        dashboard.setMapPreview({}, {}, {a,b});
+        QVERIFY(dashboard.property("mapLayers").toMap().value("zones").toList().isEmpty());
+        QTRY_VERIFY(!overlay->isVisible());
+    }
+
+    void corruptZoneGeometryDoesNotInventPassages()
+    {
+        const MapPreview::Grid grid{16,16,1.,0.,0.,0.,QByteArray(256,char(0))};
+        const auto polygon=[](QVector<QPointF> points) { return QPolygonF(points); };
+        const QPolygonF region=polygon({{1,1},{5,1},{5,2},{2,2},{2,5},{1,5}});
+        const MapPreview::Zone ok{11,QStringLiteral("Concave"),QColor(Qt::green),region,
+            QPointF(4,4),{{12,polygon({{2,2},{2,3}})}}};
+        MapPreview::Zone corrupt{12,QStringLiteral("Broken"),QColor(Qt::red),
+            polygon({{8,2},{9,2},{9,std::numeric_limits<double>::quiet_NaN()}}),std::nullopt,{}};
+        auto snapshot=MapPreview::projectZones(grid,{ok,corrupt});
+        const auto visible=snapshot.value("zones").toList();
+        QCOMPARE(visible.size(),1);
+        QVERIFY(snapshot.value("passages").toList().isEmpty());
+        const auto label=visible.front().toMap().value("labelAt").toPointF();
+        QVERIFY(region.containsPoint({label.x()*16.,(1.-label.y())*16.},Qt::OddEvenFill));
+        corrupt.polygon=polygon({{8,2},{9,2},{9,3}});
+        snapshot=MapPreview::projectZones(grid,{ok,corrupt,corrupt});
+        QCOMPARE(snapshot.value("zones").toList().size(),1);
+        QVERIFY(snapshot.value("passages").toList().isEmpty());
+    }
+
+    void mapProjectionBoundsAndRotation()
+    {
+        const auto p = MapPreview::project({2,2,1.,10.,20.,M_PI_2,QByteArray(4,char(0))},
+                                          {true,9.5,20.5,true,M_PI_2});
+        QVERIFY(p.value("valid").toBool());
+        QCOMPARE(p.value("u").toDouble(),.25);
+        QCOMPARE(p.value("v").toDouble(),.75);
+        QCOMPARE(p.value("degrees").toDouble(),0.);
+        QVERIFY(!MapPreview::Grid::validSize(100000,100000,0));
+        QVERIFY(!MapPreview::Grid::validSize(2,2,3));
+    }
+
+    void liveStateAndLocalActions()
+    {
+        DashboardWidget dashboard;
+        QVERIFY(dashboard.status() == QQuickWidget::Ready);
+        dashboard.resize(860, 540);
+        dashboard.show();
+
+        auto *scene = dashboard.rootObject();
+        QVERIFY(scene);
+        auto *label = scene->findChild<QObject *>("robotStatusText");
+        auto *mapButton = scene->findChild<QObject *>("navigationButton");
+        auto *selector = scene->findChild<QObject *>("videoSourceSelector");
+        QVERIFY(label && mapButton && selector);
+        QTRY_VERIFY(dashboard.videoSize().width() >= 640);
+
+        dashboard.setTelemetry(QStringLiteral("Loopback robot"), QStringLiteral("READY"), QStringLiteral("Live"),
+                               QStringLiteral("74%"), .74, true, QStringLiteral("Video: 640×480"));
+        QTRY_COMPARE(label->property("text").toString(), QStringLiteral("Loopback robot"));
+        auto *battery = scene->findChild<QObject *>("batteryButton");
+        QVERIFY(battery);
+        QTRY_COMPARE(battery->property("text").toString(), QStringLiteral("Battery 74%"));
+
+        auto *batteryDialog = scene->findChild<QObject *>("batteryDetailsDialog");
+        auto *robotDialog = scene->findChild<QObject *>("robotDetailsDialog");
+        QVERIFY(batteryDialog && robotDialog);
+        dashboard.setBatteryDetails(QStringLiteral("74% / 14.40 V"));
+        QVERIFY(QMetaObject::invokeMethod(battery, "clicked"));
+        QTRY_VERIFY(batteryDialog->property("visible").toBool());
+        auto *batterySummary = batteryDialog->findChild<QObject *>("detailsText");
+        QVERIFY(batterySummary);
+        QCOMPARE(batterySummary->property("text").toString(), QStringLiteral("74% / 14.40 V"));
+        dashboard.setBatteryDetails(QStringLiteral("Telemetry is stale"));
+        QTRY_COMPARE(batterySummary->property("text").toString(), QStringLiteral("Telemetry is stale"));
+        QVERIFY(QMetaObject::invokeMethod(batteryDialog, "close"));
+
+        auto *robotInfo = scene->findChild<QObject *>("robotInfoButton");
+        QVERIFY(robotInfo);
+        int infoRequests = 0;
+        connect(&dashboard, &DashboardWidget::robotInfoRequested, [&] {
+            ++infoRequests;
+            dashboard.setRobotDetails(QStringLiteral("Loopback robot\nRC API: 2.1"));
+        });
+        QVERIFY(QMetaObject::invokeMethod(robotInfo, "clicked"));
+        QTRY_VERIFY(robotDialog->property("visible").toBool());
+        QCOMPARE(infoRequests, 1);
+        auto *robotSummary = robotDialog->findChild<QObject *>("detailsText");
+        QVERIFY(robotSummary);
+        QCOMPARE(robotSummary->property("text").toString(), QStringLiteral("Loopback robot\nRC API: 2.1"));
+        QVERIFY(QMetaObject::invokeMethod(robotDialog, "close"));
+
+
+        int sourceCount = 0, sourceIndex = -1;
+        connect(&dashboard, &DashboardWidget::videoSourceRequested, [&](int index) {
+            ++sourceCount;
+            sourceIndex = index;
+        });
+        dashboard.setVideoSources({QStringLiteral("Video source"), QStringLiteral("Example camera")}, 1);
+        QTRY_COMPARE(selector->property("currentIndex").toInt(), 1);
+        QCOMPARE(sourceCount, 0); // Telemetry must not emit a command.
+        QVERIFY(QMetaObject::invokeMethod(selector, "activated", Q_ARG(int, 1)));
+        QCOMPARE(sourceCount, 1);
+        QCOMPARE(sourceIndex, 1);
+        QVERIFY(QMetaObject::invokeMethod(selector, "activated", Q_ARG(int, 0)));
+        QVERIFY(QMetaObject::invokeMethod(selector, "activated", Q_ARG(int, 3)));
+        QCOMPARE(sourceCount, 1);
+
+        QImage frame(64, 48, QImage::Format_RGB32);
+        frame.fill(Qt::green);
+        dashboard.setFrame(frame);
+        auto *image = scene->findChild<QObject *>("videoImage");
+        QVERIFY(image);
+        QTRY_COMPARE(image->property("status").toInt(), 1); // Image.Ready
+        frame.fill(Qt::red);
+        auto *provider = static_cast<QQuickImageProvider *>(dashboard.engine()->imageProvider(QStringLiteral("preview")));
+        QVERIFY(provider);
+        QCOMPARE(provider->requestImage(QString{}, nullptr, QSize{}).pixelColor(0, 0), QColor(Qt::green));
+
+        dashboard.setFrame({});
+        QTRY_VERIFY(image->property("source").toUrl().isEmpty());
+    }
+};
+
+int main(int argc, char **argv)
+{
+    QApplication app(argc, argv);
+    DashboardSmoke test;
+    return QTest::qExec(&test, argc, argv);
+}
+#include "qml_dashboard_smoke.moc"

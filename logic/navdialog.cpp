@@ -157,8 +157,8 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
     controls(controlsPtr),
     sensors(sensorsPtr),
     mapPtr(mapPtr),
-    mapMutex_(mapMutex),
     grpcMutex_(grpcMutex),
+    mapMutex_(mapMutex),
     networkController(std::make_shared<NetworkController>(controlsPtr, sensorsPtr, mapPtr)),
     navCmdBuilder(std::make_unique<NavCommandBuilder>(controlsPtr)),
     timer(new QTimer(this)),
@@ -508,6 +508,17 @@ void NavDialog::recordGoalsSnapshot()
         navGoalsHistory->record();
 }
 
+QVector<QPointF> NavDialog::waypointsForPreview(int limit) const
+{
+    QVector<QPointF> snapshot;
+    if (!navigationGoalsList || limit <= 0) return snapshot;
+    const int count = int(std::min(navigationGoalsList->size(),std::size_t(limit)));
+    snapshot.reserve(count);
+    for (int i=0;i<count;++i)
+        snapshot.push_back((*navigationGoalsList)[std::size_t(i)]);
+    return snapshot;
+}
+
 void NavDialog::refreshGoalList()
 {
     if(!goalListWidget)
@@ -539,46 +550,87 @@ void NavDialog::updateStateFromGoals()
     }
 }
 
+NavDialog::NavReply NavDialog::readNavReplyLocked() const
+{
+    if (!sensors->has_robot_info() || controls->navcontrol().command_id() != pendingNavId)
+        return {NavReplyPhase::SessionLost, {}};
+
+    const auto &reply = sensors->navcontrolstatus();
+    if (reply.command_id() != pendingNavId) return {NavReplyPhase::Missing, {}};
+    switch (reply.status()) {
+    case Navigation::IN_PROGRESS:
+        if (!awaitingNavCancel && reply.has_response() && reply.response().has_follow_waypoints_feedback())
+            return {NavReplyPhase::InProgress,
+                    quint64(reply.response().follow_waypoints_feedback().current_waypoint()) + 1};
+        return {NavReplyPhase::InProgress, {}};
+    case Navigation::SUCCESS: return {NavReplyPhase::Succeeded, {}};
+    case Navigation::CANCELED: return {NavReplyPhase::Canceled, {}};
+    default: return {NavReplyPhase::Failed, {}};
+    }
+}
+
+QString NavDialog::describeNavReply(const NavReply &reply) const
+{
+    switch (reply.phase) {
+    case NavReplyPhase::Missing:
+        return awaitingNavCancel ? tr("Waiting for cancellation result")
+                                 : tr("Waiting for navigation result");
+    case NavReplyPhase::SessionLost:
+        return tr("Connection lost; navigation result unavailable");
+    case NavReplyPhase::InProgress:
+        if (awaitingNavCancel) return tr("Waiting for cancellation result");
+        if (reply.waypoint) return tr("Navigating to waypoint %1").arg(*reply.waypoint);
+        return tr("Robot reports navigation in progress");
+    case NavReplyPhase::Succeeded:
+        return awaitingNavCancel ? tr("Navigation completed; cancellation not confirmed")
+                                 : tr("Navigation completed");
+    case NavReplyPhase::Canceled:
+        return tr("Navigation canceled");
+    case NavReplyPhase::Failed:
+        return awaitingNavCancel ? tr("Cancellation result: failure") : tr("Navigation failed");
+    }
+    return {};
+}
+
+QString NavDialog::navigationStatusForPreview() const
+{
+    // No timer, command acknowledgement or patrol side effects from Qt Quick.
+    if (pendingNavId.empty()) {
+        if (!lastNavOutcome.isEmpty()) return tr("Last command: %1").arg(lastNavOutcome);
+        return tr("No navigation command from this workstation");
+    }
+    const auto reply = [this]() {
+        std::scoped_lock lock(grpcMutex_);
+        return readNavReplyLocked();
+    }();
+    return describeNavReply(reply);
+}
+
 void NavDialog::updateStateFromStatus()
 {
     if (pendingNavId.empty()) return;
 
-    Navigation::NavCommandResponse reply;
-    bool sessionLost = false;
+    NavReply reply;
     {
         std::scoped_lock lock(grpcMutex_);
-        if (!sensors->has_robot_info() || controls->navcontrol().command_id() != pendingNavId) {
-            sessionLost = true;
-        } else {
-            const auto &status = sensors->navcontrolstatus();
-            if (status.command_id() != pendingNavId) return;
-            reply = status;
-            if (reply.status() != Navigation::IN_PROGRESS) controls->clear_navcontrol();
-        }
+        reply = readNavReplyLocked();
+        if (reply.phase == NavReplyPhase::Missing) return;
+        if (reply.phase != NavReplyPhase::InProgress && reply.phase != NavReplyPhase::SessionLost)
+            controls->clear_navcontrol();
     }
 
-    if (!sessionLost && reply.status() == Navigation::IN_PROGRESS) {
-        if (!awaitingNavCancel && reply.has_response() && reply.response().has_follow_waypoints_feedback()) {
-            statusTaskLabel->setText(tr("Navigating to waypoint %1")
-                .arg(reply.response().follow_waypoints_feedback().current_waypoint() + 1));
-        }
+    if (reply.phase == NavReplyPhase::InProgress) {
+        if (reply.waypoint) statusTaskLabel->setText(describeNavReply(reply));
         return;
     }
 
-    const bool patrolAgain = !sessionLost && reply.status() == Navigation::SUCCESS &&
+    const bool patrolAgain = reply.phase == NavReplyPhase::Succeeded &&
                              isPatrolMode && !awaitingNavCancel;
+    lastNavOutcome = describeNavReply(reply);
     pendingNavId.clear();
     awaitingNavCancel = false;
     setTaskState(navigationGoalsList->empty() ? NavTaskState::Idle : NavTaskState::Ready);
-    if (sessionLost) {
-        statusTaskLabel->setText(tr("Connection lost; navigation result unavailable"));
-    } else {
-        switch (reply.status()) {
-            case Navigation::SUCCESS: statusTaskLabel->setText(tr("Navigation completed")); break;
-            case Navigation::CANCELED: statusTaskLabel->setText(tr("Navigation canceled")); break;
-            default: statusTaskLabel->setText(tr("Navigation failed")); break;
-        }
-    }
+    statusTaskLabel->setText(lastNavOutcome);
     if (patrolAgain) sendGoals();
 }
 

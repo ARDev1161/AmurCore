@@ -1,0 +1,82 @@
+# AmurCore Qt Quick migration
+
+Approach: preserve one composed application and the existing RC v2 C++
+transport, timers, SDL and motion authorization. The opt-in Qt Quick
+dashboard replaces the camera surface and main controls; the Widgets build
+and normal startup remain unchanged. The dashboard can only request named
+local workflow actions; it has no API to publish motion, override video
+pipelines, change security settings, or bypass the existing joystick
+safety checks.
+
+1. Build an opt-in shell with dynamic video frame ownership, telemetry,
+   user-only camera selection, and reliable routes to the current workflows.
+2. Replace dialogs feature-by-feature, migrating presentation separately
+   from C++ controls: battery details and robot information now use native
+   Qt Quick; discovery is native, saved addresses retain their manager. The occupancy
+   map, robot pose, zone layers and waypoint draft preview are native and read-only.
+   The map's navigation status observes the existing navigation dialog's
+   command/result. Waypoint editing, sending and cancelling commands, and
+   joystick profiles/calibration still use Widgets.
+3. Keep Widgets as default until offline parity and manual acceptance
+   against the peer pass. Do not infer physical testing from Qt offscreen CI.
+
+| Surface | Dashboard migration stage |
+|---|---|
+| Main dashboard, video, camera source and live robot/base/battery status | Native QML, existing C++ backend |
+| Battery details and advertised robot capabilities | Native QML; same summary and descriptor formatter as Widgets |
+| Discovery list, explicit endpoint invitation and TLS-mode guidance | Native QML; existing endpoint validator and network service, no invites in TLS |
+| Occupancy map, robot pose and zone layers | Native QML with pan, zoom and fit; bounded snapshots from the existing map state |
+| Draft waypoint list and numbered markers | Native QML, shared local Widgets draft, selection only |
+| Navigation execution status | Native QML, reads the same matched route/cancel acknowledgements as Widgets |
+| Saved robot database, waypoint editing, task commands and calibration | Existing dialogs opened from QML |
+| SDL joystick, deadman, lease, TTL, watchdog and robot safety gates | Existing backend; profile/calibration dialog stays Widgets |
+| Old menu/system controls | Existing menu retained; no new direct navigation, video-pipeline or drive APIs |
+
+To build with Qt 5 Declarative and installed Qt Quick Controls 2 / Layouts QML
+modules, add `-DAMURCORE_QML_UI=ON` (off by default). Launch from the build
+directory with `./AmurCore --qml`. Without the switch, Widgets is unchanged.
+Run the offline test target with `-DRC_API_V2_TESTING=ON` and
+`ctest -R rc_api_v2_qml_dashboard --output-on-failure`.
+
+
+The preview reads the latest map, pose and zones under the existing MapStream
+mutex; it renders outside the lock, only refreshes while visible, and does not
+re-upload pixels on pose-only updates. The preview rejects oversized/invalid
+grids and out-of-grid pose markers, supports planar rotated origins, and treats
+a legacy all-zero origin quaternion as identity. It shows the latest received
+map, not a separate claim of live tracking. Map points cannot send commands
+from the preview. Use **Waypoints and tasks** to open the current Widgets
+navigation window for existing commands. **Zone layers** expands a panel with
+independent Contours, Fill, Names and Passages checkboxes without resetting pan
+or zoom. Passages follow the supplied geometry and connect known, distinct
+zones by their full 64-bit IDs. Labels are drawn inside a zone only if they fit.
+Missing or invalid data does not invent edges; a cleared/invalid grid clears the
+overlay. Zone limits: 512 zones, 2,048 points per contour, 128 per passage, and
+32,768 total copied points. The overlay paints only the viewport, not the whole
+zoomed image, and does not repaint contours on pose-only updates.
+
+
+**Route draft** lists the existing navigation dialog's local waypoints and
+marks in-grid positions using the same projection as the robot pose. The
+preview preserves the draft order and highlights the selected row and
+marker without changing the camera or sending a command. Coordinates are
+in the map frame, in metres. A point outside the grid is listed without
+a marker; nonfinite points are omitted and display is limited to the
+first 128 draft positions. This is the existing workstation draft, not
+robot-reported task state or a validated executable route. A cleared grid
+clears the preview; editing, undo/redo, submitting, patrol and cancelling
+remain in the Widgets navigation dialog.
+
+
+**Navigation status** in **Map and navigation** is separate from the local
+draft and works without an occupancy grid. It reports only this workstation's
+navigation command. A submitted route waits for a reply; a matching robot
+reply can report in progress, an optional waypoint, or a terminal result.
+The current protocol does not expose a separate accepted state. Opening the
+preview does not submit a route, consume an acknowledgement, cancel, or
+advance a patrol. A cancel request still waits for the robot: only a
+matching canceled result confirms cancellation. If the route finishes
+instead, the preview shows completion without confirmed cancellation. A
+lost session makes the outstanding result unavailable; “Last command”
+labels local history, not another robot's current task. There is no
+task-tree or orchestrator status in this slice.

@@ -22,13 +22,14 @@ RobotInfoDialog::~RobotInfoDialog()
 
 void RobotInfoDialog::setRobotInfo(const rc::api::v2::RobotInfo &info)
 {
-    if (!capabilitiesView) {
-        return;
-    }
+    if (capabilitiesView) capabilitiesView->setPlainText(describe(info));
+}
+
+QString RobotInfoDialog::describe(const rc::api::v2::RobotInfo &info)
+{
     if (QString::fromStdString(info.robot_id()).trimmed().isEmpty() ||
         info.api_major() != 2) {
-        capabilitiesView->setPlainText(tr("No v2 robot descriptor received"));
-        return;
+        return tr("No v2 robot descriptor received");
     }
     QStringList lines;
     lines << tr("Robot: %1 (%2)")
@@ -46,7 +47,7 @@ void RobotInfoDialog::setRobotInfo(const rc::api::v2::RobotInfo &info)
         }
         lines << QString("  - %1").arg(label);
     }
-    capabilitiesView->setPlainText(lines.join("\n"));
+    return lines.join(QLatin1Char('\n'));
 }
 
 void RobotInfoDialog::on_pushButton_clicked()

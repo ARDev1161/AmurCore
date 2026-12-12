@@ -1,0 +1,179 @@
+#include "dashboardwidget.h"
+#include "mapzonelayer.h"
+
+#include <QMutex>
+#include <QMutexLocker>
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QQuickImageProvider>
+#include <QQuickItem>
+#include <cmath>
+
+class DashboardFrameProvider final : public QQuickImageProvider
+{
+public:
+    DashboardFrameProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
+
+    void publish(const QImage &frame)
+    {
+        QMutexLocker lock(&mutex_);
+        // The producer may be a view of short-lived OpenCV storage.
+        frame_ = frame.copy();
+    }
+
+    QImage requestImage(const QString &, QSize *size, const QSize &) override
+    {
+        QMutexLocker lock(&mutex_);
+        if (size) *size = frame_.size();
+        return frame_;
+    }
+
+private:
+    QMutex mutex_;
+    QImage frame_;
+};
+
+DashboardWidget::DashboardWidget(QWidget *parent) : QQuickWidget(parent)
+{
+    setObjectName(QStringLiteral("qmlDashboard"));
+    setResizeMode(QQuickWidget::SizeRootObjectToView);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    rootContext()->setContextProperty(QStringLiteral("dashboard"), this);
+    frames_ = new DashboardFrameProvider;
+    engine()->addImageProvider(QStringLiteral("preview"), frames_);
+    occupancy_ = new DashboardFrameProvider;
+    engine()->addImageProvider(QStringLiteral("occupancy"), occupancy_);
+    static const int layerType=qmlRegisterType<MapZoneLayer>("AmurCore.MapView",1,0,"MapZoneLayer");
+    Q_UNUSED(layerType);
+    setSource(QUrl(QStringLiteral("qrc:/amurcore/qml/Dashboard.qml")));
+}
+
+QSize DashboardWidget::videoSize() const
+{
+    const auto *item = rootObject() ? rootObject()->findChild<QQuickItem *>("videoViewport") : nullptr;
+    return item ? QSize(qRound(item->width()), qRound(item->height())) : QSize{};
+}
+
+void DashboardWidget::setTelemetry(const QString &robot, const QString &base, const QString &baseDetails,
+                                   const QString &battery, double fraction, bool charging, const QString &format)
+{
+    fraction = std::isfinite(fraction) && fraction >= 0 && fraction <= 1 ? fraction : -1;
+    if (robotStatus_ == robot && baseStatus_ == base && baseDetails_ == baseDetails &&
+        batteryText_ == battery && batteryFraction_ == fraction && batteryCharging_ == charging &&
+        videoFormat_ == format) return;
+    robotStatus_ = robot;
+    baseStatus_ = base;
+    baseDetails_ = baseDetails;
+    batteryText_ = battery;
+    batteryFraction_ = fraction;
+    batteryCharging_ = charging;
+    videoFormat_ = format;
+    emit telemetryChanged();
+}
+
+void DashboardWidget::setBatteryDetails(const QString &details)
+{
+    if (batteryDetails_ == details) return;
+    batteryDetails_ = details;
+    emit batteryDetailsChanged();
+}
+
+void DashboardWidget::setRobotDetails(const QString &details)
+{
+    if (robotDetails_ == details) return;
+    robotDetails_ = details;
+    emit robotDetailsChanged();
+}
+
+void DashboardWidget::setVideoSources(const QStringList &sources, int index)
+{
+    if (index < 0 || index >= sources.size()) index = -1;
+    if (videoSources_ == sources && activeVideoSource_ == index) return;
+    videoSources_ = sources;
+    activeVideoSource_ = index;
+    emit videoSourcesChanged();
+}
+
+void DashboardWidget::requestVideoSource(int index)
+{
+    if (index > 0 && index < videoSources_.size()) emit videoSourceRequested(index);
+}
+
+void DashboardWidget::setFrame(const QImage &frame)
+{
+    if (frame.isNull() && frameUrl_.isEmpty()) return;
+    frames_->publish(frame);
+    frameUrl_ = frame.isNull() ? QUrl{} : QUrl(QStringLiteral("image://preview/%1").arg(++frameRevision_));
+    emit frameChanged();
+}
+
+
+void DashboardWidget::setAuthenticatedMode(bool value)
+{
+    if (authenticatedMode_ == value) return;
+    authenticatedMode_ = value;
+    if (authenticatedMode_) {
+        discoveryEndpoints_.clear();
+        discoveryFeedback_.clear();
+    }
+    emit discoveryChanged();
+}
+
+void DashboardWidget::setDiscoveryEndpoints(const QStringList &endpoints)
+{
+    if (authenticatedMode_ || discoveryEndpoints_ == endpoints) return;
+    discoveryEndpoints_ = endpoints;
+    emit discoveryChanged();
+}
+
+void DashboardWidget::setDiscoveryFeedback(const QString &feedback)
+{
+    if (authenticatedMode_ || discoveryFeedback_ == feedback) return;
+    discoveryFeedback_ = feedback;
+    emit discoveryChanged();
+}
+
+void DashboardWidget::requestDiscoveryInvite(const QString &endpoint)
+{
+    if (!authenticatedMode_ && !endpoint.trimmed().isEmpty())
+        emit discoveryInviteRequested(endpoint.trimmed());
+}
+
+
+void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPreview::Pose &pose,
+                                    MapPreview::Zones zones,const QVector<QPointF> &draft)
+{
+    const auto grid = incoming.valid() ? incoming : MapPreview::Grid{};
+    const auto point = MapPreview::project(grid,pose);
+    const bool rasterChanged = !grid_.sameRaster(grid);
+    const bool poseChanged = mapPose_ != point;
+    if (!grid.valid()) zones.clear();
+    const bool refreshLayers = !MapPreview::sameTransform(grid_,grid) || zones_ != zones;
+    zones_=std::move(zones);
+    grid_=grid;
+    if (rasterChanged) {
+        occupancy_->publish(MapPreview::image(grid));
+        mapUrl_=grid.cells.isEmpty() ? QUrl{} : QUrl(QStringLiteral("image://occupancy/%1").arg(++mapRevision_));
+    }
+    mapPose_=point;
+    if (refreshLayers) {
+        const auto layers=MapPreview::projectZones(grid_,zones_);
+        if (mapLayers_!=layers) {
+            mapLayers_=layers;
+            emit mapLayersChanged();
+        }
+    }
+    const auto waypoints=MapPreview::projectWaypoints(grid_,draft);
+    if (mapWaypoints_!=waypoints) {
+        mapWaypoints_=waypoints;
+        emit mapWaypointsChanged();
+    }
+    if (rasterChanged || poseChanged) emit mapPreviewChanged();
+}
+
+void DashboardWidget::setNavigationStatus(const QString &status)
+{
+    if (navigationStatus_ == status) return;
+    navigationStatus_ = status;
+    emit navigationStatusChanged();
+}
