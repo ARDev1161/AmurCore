@@ -1765,3 +1765,19 @@ New headless integration tests complement the earlier protobuf-only and full-bui
   Full app Qt/gRPC build + loopback pending on exact PR CI. No hardware verified.
 - Next: migrate dialogs in order in docs/QML_MIGRATION.md; preserve defaults
   and do not mark the UI migration or RC v2 manual acceptance complete here.
+
+
+## Handoff — 2026-12-12, native QML route-draft preview (draft PR #9)
+- Zones predecessor a288a90 verified in exact CI 48971762296. No change to
+  protobuf, active session, navigation publishing, teleop gates, or Widgets default.
+- Qt Quick displays the current local Widgets draft via a bounded read-only
+  snapshot on the GUI thread. List selection highlights in-grid markers with
+  the same map transform as the pose; does not change pan/zoom or submit a goal.
+  Clear/invalid state removes preview metadata. The task editor and send/cancel
+  remain in the old dialog.
+- Offscreen strict Qt Quick tests covered actual row selection, visible highlight,
+  rotated coordinates, disabled out-of-grid marker, 128 cap, no command signals,
+  and clear/preserve-on-pose behavior. Exact full-build/legacy fixture CI pending
+  at publication; real robot and real graphics session NOT RUN.
+- Next: reuse the existing C++ task state/presentation in a read-only native
+  status view before moving any explicit editing or command controls.

@@ -3,6 +3,8 @@
 #include <QByteArray>
 #include <QImage>
 #include <QVariantMap>
+#include <QVector>
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -64,5 +66,25 @@ inline QVariantMap project(const Grid &g,const Pose &p)
             {QStringLiteral("u"),x/g.width}, {QStringLiteral("v"),1-y/g.height},
             {QStringLiteral("heading"),heading},
             {QStringLiteral("degrees"),heading ? (g.yaw-p.yaw)*57.29577951308232 : 0.}};
+}
+
+inline constexpr int WaypointPreviewLimit=128;
+
+inline QVariantMap projectWaypoints(const Grid &grid,const QVector<QPointF> &draft)
+{
+    QVariantList points;
+    if (!grid.valid()) return {{QStringLiteral("points"),points},{QStringLiteral("more"),false}};
+    const int count=std::min(WaypointPreviewLimit,draft.size());
+    points.reserve(count);
+    for (int i=0;i<count;++i) {
+        const auto &source=draft[i];
+        if (!std::isfinite(source.x()) || !std::isfinite(source.y())) continue;
+        auto point=project(grid,{true,source.x(),source.y()});
+        point.insert(QStringLiteral("ordinal"),i+1);
+        point.insert(QStringLiteral("x"),source.x());
+        point.insert(QStringLiteral("y"),source.y());
+        points.push_back(point);
+    }
+    return {{QStringLiteral("points"),points},{QStringLiteral("more"),draft.size()>WaypointPreviewLimit}};
 }
 } // namespace MapPreview

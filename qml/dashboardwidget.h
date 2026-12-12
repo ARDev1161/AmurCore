@@ -31,6 +31,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QUrl mapUrl READ mapUrl NOTIFY mapPreviewChanged)
     Q_PROPERTY(QVariantMap mapPose READ mapPose NOTIFY mapPreviewChanged)
     Q_PROPERTY(QVariantMap mapLayers READ mapLayers NOTIFY mapLayersChanged)
+    Q_PROPERTY(QVariantMap mapWaypoints READ mapWaypoints NOTIFY mapWaypointsChanged)
 
 public:
     explicit DashboardWidget(QWidget *parent = nullptr);
@@ -54,7 +55,9 @@ public:
     QVariantMap mapPose() const { return mapPose_; }
     const QByteArray &mapCells() const { return grid_.cells; }
     QVariantMap mapLayers() const { return mapLayers_; }
-    void setMapPreview(const MapPreview::Grid &grid,const MapPreview::Pose &pose,MapPreview::Zones zones={});
+    QVariantMap mapWaypoints() const { return mapWaypoints_; }
+    void setMapPreview(const MapPreview::Grid &grid,const MapPreview::Pose &pose,
+                       MapPreview::Zones zones={},const QVector<QPointF> &draft={});
 
     void setTelemetry(const QString &robot, const QString &base, const QString &baseDetails,
                       const QString &battery, double fraction, bool charging, const QString &format);
@@ -78,6 +81,7 @@ signals:
     void navigationRequested();
     void mapPreviewChanged();
     void mapLayersChanged();
+    void mapWaypointsChanged();
     void mapPreviewRefreshRequested();
     void connectionRequested();
     void discoveryChanged();
@@ -105,6 +109,7 @@ private:
     DashboardFrameProvider *occupancy_ = nullptr;
     QUrl mapUrl_;
     QVariantMap mapPose_{{QStringLiteral("valid"),false}};
+    QVariantMap mapWaypoints_{{QStringLiteral("points"),QVariantList{}},{QStringLiteral("more"),false}};
     MapPreview::Grid grid_;
     MapPreview::Zones zones_;
     QVariantMap mapLayers_;

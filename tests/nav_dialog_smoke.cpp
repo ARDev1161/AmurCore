@@ -187,6 +187,12 @@ void exercise() {
 
     rightClick(*map, center + QPointF(45, 15));
     require(map->getGoals()->size() == 2, "Second waypoint not added");
+    auto preview = dialog.waypointsForPreview(1);
+    require(preview.size() == 1 && preview.front() == first,
+            "QML preview did not read the bounded prefix of the Widgets draft");
+    preview[0] = QPointF(99.,99.);
+    require(map->getGoals()->front() == first && dialog.waypointsForPreview(0).isEmpty(),
+            "Reading the preview could mutate the real route");
     button(dialog, "Undo")->click();
     require(map->getGoals()->size() == 1, "Undo did not restore the first waypoint");
     button(dialog, "Redo")->click();

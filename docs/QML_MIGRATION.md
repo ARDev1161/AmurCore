@@ -13,8 +13,8 @@ safety checks.
 2. Replace dialogs feature-by-feature, migrating presentation separately
    from C++ controls: battery details and robot information now use native
    Qt Quick; discovery is native, saved addresses retain their manager. The occupancy
-   map, robot pose and zone layers are native and read-only. Waypoint/task workflows
-   and joystick profiles/calibration are still in Widgets.
+   map, robot pose, zone layers and waypoint draft preview are native and read-only.
+   Waypoint editing and tasks, and joystick profiles/calibration, still use Widgets.
 3. Keep Widgets as default until offline parity and manual acceptance
    against the peer pass. Do not infer physical testing from Qt offscreen CI.
 
@@ -24,7 +24,8 @@ safety checks.
 | Battery details and advertised robot capabilities | Native QML; same summary and descriptor formatter as Widgets |
 | Discovery list, explicit endpoint invitation and TLS-mode guidance | Native QML; existing endpoint validator and network service, no invites in TLS |
 | Occupancy map, robot pose and zone layers | Native QML with pan, zoom and fit; bounded snapshots from the existing map state |
-| Saved robot database, waypoints, tasks and calibration | Existing dialogs opened from QML |
+| Draft waypoint list and numbered markers | Native QML, shared local Widgets draft, selection only |
+| Saved robot database, waypoint editing, task commands and calibration | Existing dialogs opened from QML |
 | SDL joystick, deadman, lease, TTL, watchdog and robot safety gates | Existing backend; profile/calibration dialog stays Widgets |
 | Old menu/system controls | Existing menu retained; no new direct navigation, video-pipeline or drive APIs |
 
@@ -50,3 +51,15 @@ Missing or invalid data does not invent edges; a cleared/invalid grid clears the
 overlay. Zone limits: 512 zones, 2,048 points per contour, 128 per passage, and
 32,768 total copied points. The overlay paints only the viewport, not the whole
 zoomed image, and does not repaint contours on pose-only updates.
+
+
+**Route draft** lists the existing navigation dialog's local waypoints and
+marks in-grid positions using the same projection as the robot pose. The
+preview preserves the draft order and highlights the selected row and
+marker without changing the camera or sending a command. Coordinates are
+in the map frame, in metres. A point outside the grid is listed without
+a marker; nonfinite points are omitted and display is limited to the
+first 128 draft positions. This is the existing workstation draft, not
+robot-reported task state or a validated executable route. A cleared grid
+clears the preview; editing, undo/redo, submitting, patrol and cancelling
+remain in the Widgets navigation dialog.

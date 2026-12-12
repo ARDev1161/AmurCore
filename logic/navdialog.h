@@ -17,6 +17,7 @@
 #include <QHideEvent>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QVector>
 #include <cstdint>
 #include "mapwidget.h"
 #include "network/networkcontroller.h"
@@ -53,6 +54,8 @@ public:
                        std::mutex &mapMutex,
                        QWidget *parent = nullptr);
     ~NavDialog();
+    /** Copy the prefix of the existing local route draft on the GUI thread. */
+    QVector<QPointF> waypointsForPreview(int limit) const;
 
 signals:
     void mouseMoved(double x, double y);
