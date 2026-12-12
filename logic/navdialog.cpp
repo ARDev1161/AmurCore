@@ -508,6 +508,17 @@ void NavDialog::recordGoalsSnapshot()
         navGoalsHistory->record();
 }
 
+QVector<QPointF> NavDialog::waypointsForPreview(int limit) const
+{
+    QVector<QPointF> snapshot;
+    if (!navigationGoalsList || limit <= 0) return snapshot;
+    const int count = int(std::min(navigationGoalsList->size(),std::size_t(limit)));
+    snapshot.reserve(count);
+    for (int i=0;i<count;++i)
+        snapshot.push_back((*navigationGoalsList)[std::size_t(i)]);
+    return snapshot;
+}
+
 void NavDialog::refreshGoalList()
 {
     if(!goalListWidget)

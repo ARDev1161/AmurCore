@@ -14,6 +14,13 @@ Dialog {
     x: parent ? Math.max(0, (parent.width - width)/2) : 0
     y: parent ? Math.max(0, (parent.height - height)/2) : 0
     property real zoom: 1
+    property int selectedDraftWaypoint: -1
+
+    Connections {
+        target: dashboard
+        function onMapWaypointsChanged() { preview.selectedDraftWaypoint = -1 }
+    }
+    onClosed: preview.selectedDraftWaypoint = -1
 
     onOpened: dashboard.mapPreviewRefreshRequested()
     Timer {
@@ -50,6 +57,13 @@ Dialog {
                 id: layersToggle
                 objectName: "zoneLayerToggle"
                 text: qsTr("Zone layers")
+                checkable: true
+                enabled: dashboard.mapUrl.toString() !== ""
+            }
+            ToolButton {
+                id: draftToggle
+                objectName: "draftWaypointsToggle"
+                text: qsTr("Route draft")
                 checkable: true
                 enabled: dashboard.mapUrl.toString() !== ""
             }
@@ -128,6 +142,74 @@ Dialog {
                     }
                 }
             }
+            Item {
+                anchors.fill: viewport
+                clip: true
+                visible: draftToggle.checked && occupancy.status === Image.Ready
+                Repeater {
+                    objectName: "draftWaypointMarkers"
+                    model: dashboard.mapWaypoints.points
+                    delegate: Rectangle {
+                        objectName: "draftWaypointMarker" + modelData.ordinal
+                        property bool selected: index === preview.selectedDraftWaypoint
+                        visible: modelData.valid
+                        width: selected ? 26 : 20
+                        height: width
+                        radius: width/2
+                        x: visible ? zoneOverlay.mapRect.x + zoneOverlay.mapRect.width * modelData.u - width/2 : 0
+                        y: visible ? zoneOverlay.mapRect.y + zoneOverlay.mapRect.height * modelData.v - height/2 : 0
+                        z: selected ? 1 : 0
+                        color: selected ? "#ffb943" : "#7335ab"
+                        border.color: "white"
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            text: modelData.ordinal
+                            color: parent.selected ? "black" : "white"
+                            font.pixelSize: 10
+                        }
+                    }
+                }
+            }
+            Pane {
+                objectName: "draftWaypointsPanel"
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.margins: 6
+                visible: draftToggle.checked && draftToggle.enabled
+                width: Math.max(0, Math.min(224, viewport.width - 12))
+                padding: 6
+                ColumnLayout {
+                    width: parent.width
+                    spacing: 4
+                    Label { text: qsTr("Local route draft") }
+                    Label {
+                        visible: dashboard.mapWaypoints.points.length === 0
+                        text: qsTr("No waypoints in the draft")
+                    }
+                    ListView {
+                        id: draftList
+                        objectName: "draftWaypointsList"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.max(0, Math.min(contentHeight, 140, viewport.height - 92))
+                        clip: true
+                        model: dashboard.mapWaypoints.points
+                        currentIndex: preview.selectedDraftWaypoint
+                        delegate: ItemDelegate {
+                            objectName: "draftWaypointRow" + modelData.ordinal
+                            width: draftList.width
+                            text: qsTr("%1: X=%2 Y=%3").arg(modelData.ordinal)
+                                                      .arg(modelData.x.toFixed(2)).arg(modelData.y.toFixed(2))
+                            highlighted: index === preview.selectedDraftWaypoint
+                            onClicked: preview.selectedDraftWaypoint = index
+                        }
+                    }
+                    Label {
+                        visible: dashboard.mapWaypoints.more
+                        text: qsTr("Showing the first 128 waypoints")
+                    }
+                }
+            }
             Pane {
                 objectName: "zoneLayerPanel"
                 anchors.top: parent.top
@@ -153,7 +235,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Read-only map and zones. Open Waypoints and tasks for navigation commands.")
+            text: qsTr("Read-only map, zones and route draft. Open Waypoints and tasks to edit or send.")
         }
     }
 }

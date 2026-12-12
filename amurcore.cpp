@@ -768,7 +768,10 @@ void AmurCore::setupDashboard()
             }
         }
         // Convert/upload the image outside the transport lock.
-        widget->setMapPreview(grid,pose,std::move(zones));
+        const auto draft = grid.valid() && navigationDialog
+            ? navigationDialog->waypointsForPreview(MapPreview::WaypointPreviewLimit+1)
+            : QVector<QPointF>{};
+        widget->setMapPreview(grid,pose,std::move(zones),draft);
     });
     connect(widget, &DashboardWidget::connectionRequested, this, &AmurCore::connectDialogOpen);
     widget->setAuthenticatedMode(authenticatedNetwork_);

@@ -140,7 +140,8 @@ void DashboardWidget::requestDiscoveryInvite(const QString &endpoint)
 }
 
 
-void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPreview::Pose &pose,MapPreview::Zones zones)
+void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPreview::Pose &pose,
+                                    MapPreview::Zones zones,const QVector<QPointF> &draft)
 {
     const auto grid = incoming.valid() ? incoming : MapPreview::Grid{};
     const auto point = MapPreview::project(grid,pose);
@@ -161,6 +162,11 @@ void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPr
             mapLayers_=layers;
             emit mapLayersChanged();
         }
+    }
+    const auto waypoints=MapPreview::projectWaypoints(grid_,draft);
+    if (mapWaypoints_!=waypoints) {
+        mapWaypoints_=waypoints;
+        emit mapWaypointsChanged();
     }
     if (rasterChanged || poseChanged) emit mapPreviewChanged();
 }

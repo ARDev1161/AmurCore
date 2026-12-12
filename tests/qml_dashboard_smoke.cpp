@@ -10,6 +10,7 @@
 #include <QQmlEngine>
 #include <QQuickImageProvider>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QQuickWidget>
 #include <QtTest/QTest>
 
@@ -130,6 +131,93 @@ private slots:
         auto *legacy=dialog->findChild<QObject *>("legacyNavigationButton");
         QVERIFY(legacy && QMetaObject::invokeMethod(legacy,"clicked"));
         QCOMPARE(legacyOpens,1);
+    }
+
+    void nativeDraftWaypointsShowAndSelectWithoutCommands()
+    {
+        DashboardWidget dashboard;
+        QCOMPARE(dashboard.status(),QQuickWidget::Ready);
+        dashboard.resize(896,580);
+        dashboard.show();
+        auto *scene=dashboard.rootObject();
+        auto *dialog=scene->findChild<QObject *>("mapPreviewDialog");
+        auto *openMap=scene->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && openMap);
+        QVERIFY(QMetaObject::invokeMethod(openMap,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *toggle=dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *list=dialog->findChild<QQuickItem *>("draftWaypointsList");
+        auto *viewport=dialog->findChild<QQuickItem *>("mapViewport");
+        QVERIFY(toggle && list && viewport);
+        QVERIFY(!toggle->property("enabled").toBool());
+        QSignalSpy nav(&dashboard,&DashboardWidget::navigationRequested);
+        QSignalSpy invites(&dashboard,&DashboardWidget::discoveryInviteRequested);
+        QSignalSpy video(&dashboard,&DashboardWidget::videoSourceRequested);
+        QSignalSpy changed(&dashboard,&DashboardWidget::mapWaypointsChanged);
+        const MapPreview::Grid grid{10,10,1.,10.,20.,M_PI_2,QByteArray(100,char(0))};
+        const QVector<QPointF> draft{{8.,24.},{7.,25.},{99.,99.},
+                                     {std::numeric_limits<double>::quiet_NaN(),0.}};
+        dashboard.setMapPreview(grid,{}, {},draft);
+        QCOMPARE(changed.size(),1);
+        const auto points=dashboard.mapWaypoints().value("points").toList();
+        QCOMPARE(points.size(),3); // Nonfinite point is not presented; outside remains in list.
+        QCOMPARE(points[0].toMap().value("u").toDouble(),.4);
+        QCOMPARE(points[0].toMap().value("v").toDouble(),.8);
+        QVERIFY(!points[2].toMap().value("valid").toBool());
+        QVERIFY(dialog->setProperty("zoom",2.));
+        QVERIFY(toggle->setProperty("checked",true));
+        QVERIFY(viewport->setProperty("contentX",40.0));
+        QVERIFY(viewport->setProperty("contentY",20.0));
+        const QVariant panX=viewport->property("contentX"),panY=viewport->property("contentY");
+
+        const auto findVisual=[](QQuickItem *parent,const QString &name) {
+            QList<QQuickItem *> nodes{parent};
+            while (!nodes.isEmpty()) {
+                auto *item=nodes.takeLast();
+                if (item->objectName()==name) return item;
+                nodes.append(item->childItems());
+            }
+            return static_cast<QQuickItem *>(nullptr);
+        };
+        auto *root=dashboard.quickWindow()->contentItem();
+        QTRY_VERIFY(findVisual(list,QStringLiteral("draftWaypointRow2")));
+        auto *row=findVisual(list,QStringLiteral("draftWaypointRow2"));
+        QTRY_VERIFY(findVisual(root,QStringLiteral("draftWaypointMarker2")));
+        auto *marker=findVisual(root,QStringLiteral("draftWaypointMarker2"));
+        auto *outside=findVisual(root,QStringLiteral("draftWaypointMarker3"));
+        QVERIFY(outside && !outside->isVisible());
+        const auto normal=dashboard.grabFramebuffer();
+        QVERIFY(!normal.isNull());
+        QVERIFY(QMetaObject::invokeMethod(row,"clicked"));
+        QCOMPARE(dialog->property("selectedDraftWaypoint").toInt(),1);
+        QVERIFY(marker->property("selected").toBool());
+        QTRY_VERIFY(dashboard.grabFramebuffer()!=normal);
+        QCOMPARE(viewport->property("contentX"),panX);
+        QCOMPARE(viewport->property("contentY"),panY);
+        dashboard.setMapPreview(grid,{true,7.,22.}, {},draft);
+        QCOMPARE(changed.size(),1);
+        QCOMPARE(dialog->property("selectedDraftWaypoint").toInt(),1);
+        dashboard.setMapPreview(grid,{},{},{{7.,25.}});
+        QCOMPARE(dialog->property("selectedDraftWaypoint").toInt(),-1);
+        dashboard.setMapPreview({}, {}, {},draft);
+        QVERIFY(dashboard.mapWaypoints().value("points").toList().isEmpty());
+        QVERIFY(!toggle->property("enabled").toBool());
+        QCOMPARE(nav.size(),0);
+        QCOMPARE(invites.size(),0);
+        QCOMPARE(video.size(),0);
+    }
+
+    void draftWaypointsAreBoundedAndKeepLegacyOrdinal()
+    {
+        const MapPreview::Grid grid{2,2,1.,0.,0.,0.,QByteArray(4,char(0))};
+        QVector<QPointF> draft(130,QPointF(1.,1.));
+        draft[0]=QPointF(0.,std::numeric_limits<double>::infinity());
+        const auto snapshot=MapPreview::projectWaypoints(grid,draft);
+        const auto points=snapshot.value("points").toList();
+        QVERIFY(snapshot.value("more").toBool());
+        QCOMPARE(points.size(),127);
+        QCOMPARE(points.front().toMap().value("ordinal").toInt(),2);
+        QCOMPARE(points.back().toMap().value("ordinal").toInt(),128);
     }
 
     void nativeZoneLayersAreIndependent()
