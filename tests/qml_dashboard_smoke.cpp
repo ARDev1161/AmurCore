@@ -3,7 +3,9 @@
 #include "network/discoveryinvite.h"
 
 #include <QApplication>
+#include <QSignalSpy>
 #include <cmath>
+#include <limits>
 #include <QMetaObject>
 #include <QQmlEngine>
 #include <QQuickImageProvider>
@@ -128,6 +130,121 @@ private slots:
         auto *legacy=dialog->findChild<QObject *>("legacyNavigationButton");
         QVERIFY(legacy && QMetaObject::invokeMethod(legacy,"clicked"));
         QCOMPARE(legacyOpens,1);
+    }
+
+    void nativeZoneLayersAreIndependent()
+    {
+        DashboardWidget dashboard;
+        QCOMPARE(dashboard.status(),QQuickWidget::Ready);
+        dashboard.resize(896,580);
+        dashboard.show();
+        auto *scene=dashboard.rootObject();
+        auto *dialog=scene->findChild<QObject *>("mapPreviewDialog");
+        auto *openMap=scene->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && openMap);
+        QSignalSpy nav(&dashboard,&DashboardWidget::navigationRequested);
+        QSignalSpy invites(&dashboard,&DashboardWidget::discoveryInviteRequested);
+        QSignalSpy video(&dashboard,&DashboardWidget::videoSourceRequested);
+        QSignalSpy layersChanged(&dashboard,&DashboardWidget::mapLayersChanged);
+        QVERIFY(QMetaObject::invokeMethod(openMap,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        // Rotated 10m × 10m grid, world (-localY+10, localX+20).
+        MapPreview::Grid grid{10,10,1.,10.,20.,M_PI_2,QByteArray(100,char(0))};
+        const quint64 idA=9007199254740992ULL, idB=idA+1;
+        const auto polygon=[](QVector<QPointF> points) { return QPolygonF(points); };
+        MapPreview::Zone a{idA,QStringLiteral("Alpha"),QColor("#329c65"),
+            polygon({{9,21},{9,24},{6,24},{6,21}}),QPointF(7.5,22.5),
+            {{idB,polygon({{8,24},{7,24}})},{idA,polygon({{8,22}})},{quint64(9007199254740994ULL),polygon({{8,22}})}}};
+        MapPreview::Zone b{idB,QStringLiteral("Beta"),QColor("#5c65cb"),
+            polygon({{9,24},{9,28},{6,28},{6,24}}),QPointF(7.5,26),{}};
+        dashboard.setMapPreview(grid,{},{a,b});
+        const auto model=dashboard.property("mapLayers").toMap();
+        const auto zones=model.value("zones").toList(), passages=model.value("passages").toList();
+        QCOMPARE(zones.size(),2);
+        QCOMPARE(zones[0].toMap().value("id").toString(),QString::number(idA));
+        QCOMPARE(zones[1].toMap().value("id").toString(),QString::number(idB));
+        QCOMPARE(passages.size(),1);
+        QCOMPARE(passages[0].toMap().value("targetId").toString(),QString::number(idB));
+        const auto first=zones[0].toMap().value("polygon").toList().front().toPointF();
+        QVERIFY(std::abs(first.x()-.1)<1e-12 && std::abs(first.y()-.9)<1e-12);
+        QCOMPARE(layersChanged.size(),1);
+        dashboard.setMapPreview(grid,{true,7.0,22.0,true,0.},{a,b});
+        QCOMPARE(layersChanged.size(),1); // A pose tick does not repaint contours.
+
+        auto *pane=dialog->findChild<QQuickItem *>("mapViewport");
+        auto *panel=dialog->findChild<QObject *>("zoneLayerPanel");
+        auto *expander=dialog->findChild<QObject *>("zoneLayerToggle");
+        auto *overlay=dialog->findChild<QQuickItem *>("mapZoneOverlay");
+        QVERIFY(pane && panel && expander && overlay);
+        QVERIFY(!panel->property("visible").toBool());
+        QVERIFY(dialog->setProperty("zoom",2.0));
+        QVERIFY(expander->setProperty("checked",true));
+        QTRY_VERIFY(panel->property("visible").toBool());
+        QTRY_VERIFY(overlay->isVisible());
+        QCoreApplication::processEvents();
+        const auto transform=[&] {
+            return QVariantList{dialog->property("zoom"),pane->property("contentX"),pane->property("contentY"),
+                                overlay->property("mapRect")};
+        };
+        const QStringList controls{QStringLiteral("zoneContours"),QStringLiteral("zoneFill"),
+                                   QStringLiteral("zoneNames"),QStringLiteral("zonePassages")};
+        const QStringList visibleProps{QStringLiteral("showContours"),QStringLiteral("showFill"),
+                                       QStringLiteral("showNames"),QStringLiteral("showPassages")};
+        for (const auto &name:controls) {
+            auto *check=panel->findChild<QObject *>(name);
+            QVERIFY(check && check->setProperty("checked",false));
+        }
+        const auto blank=dashboard.grabFramebuffer();
+        QVERIFY(!blank.isNull());
+        const double scrollY=pane->property("contentHeight").toDouble()-pane->height();
+        QVERIFY(scrollY>0.0);
+        QVERIFY(pane->setProperty("contentX",std::floor(pane->width()*.50)));
+        QVERIFY(pane->setProperty("contentY",std::floor(scrollY*.925)));
+        QVERIFY(!dashboard.grabFramebuffer().isNull());
+        const auto initial=transform();
+        QVERIFY(initial[2].toDouble()>0.0);
+        for (int i=0;i<controls.size();++i) {
+            auto *check=panel->findChild<QObject *>(controls[i]);
+            QVERIFY(check->setProperty("checked",true));
+            for (int j=0;j<visibleProps.size();++j)
+                QCOMPARE(overlay->property(visibleProps[j].toLatin1().constData()).toBool(),i==j);
+            QCOMPARE(transform(),initial);
+            // Turn the popover off for the pixel comparison; it covers part of the viewport.
+            QVERIFY(expander->setProperty("checked",false));
+            const auto local=QRectF(overlay->mapToScene(QPointF(0,0)),QSizeF(overlay->width(),overlay->height())).toRect();
+            const auto image=dashboard.grabFramebuffer().copy(local);
+            QVERIFY(check->setProperty("checked",false));
+            QTRY_VERIFY(dashboard.grabFramebuffer().copy(local)!=image);
+            QCOMPARE(transform(),initial);
+            QVERIFY(expander->setProperty("checked",true));
+        }
+        QCOMPARE(nav.size(),0);
+        QCOMPARE(invites.size(),0);
+        QCOMPARE(video.size(),0);
+        dashboard.setMapPreview({}, {}, {a,b});
+        QVERIFY(dashboard.property("mapLayers").toMap().value("zones").toList().isEmpty());
+        QTRY_VERIFY(!overlay->isVisible());
+    }
+
+    void corruptZoneGeometryDoesNotInventPassages()
+    {
+        const MapPreview::Grid grid{16,16,1.,0.,0.,0.,QByteArray(256,char(0))};
+        const auto polygon=[](QVector<QPointF> points) { return QPolygonF(points); };
+        const QPolygonF region=polygon({{1,1},{5,1},{5,2},{2,2},{2,5},{1,5}});
+        const MapPreview::Zone ok{11,QStringLiteral("Concave"),QColor(Qt::green),region,
+            QPointF(4,4),{{12,polygon({{2,2},{2,3}})}}};
+        MapPreview::Zone corrupt{12,QStringLiteral("Broken"),QColor(Qt::red),
+            polygon({{8,2},{9,2},{9,std::numeric_limits<double>::quiet_NaN()}}),std::nullopt,{}};
+        auto snapshot=MapPreview::projectZones(grid,{ok,corrupt});
+        const auto visible=snapshot.value("zones").toList();
+        QCOMPARE(visible.size(),1);
+        QVERIFY(snapshot.value("passages").toList().isEmpty());
+        const auto label=visible.front().toMap().value("labelAt").toPointF();
+        QVERIFY(region.containsPoint({label.x()*16.,(1.-label.y())*16.},Qt::OddEvenFill));
+        corrupt.polygon=polygon({{8,2},{9,2},{9,3}});
+        snapshot=MapPreview::projectZones(grid,{ok,corrupt,corrupt});
+        QCOMPARE(snapshot.value("zones").toList().size(),1);
+        QVERIFY(snapshot.value("passages").toList().isEmpty());
     }
 
     void mapProjectionBoundsAndRotation()

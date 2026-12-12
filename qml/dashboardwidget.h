@@ -1,7 +1,7 @@
 // The only object supplied to the Qt Quick dashboard. It has no motion API.
 #pragma once
 
-#include "mappreview.h"
+#include "mapzones.h"
 
 #include <QImage>
 #include <QQuickWidget>
@@ -30,6 +30,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QUrl frameUrl READ frameUrl NOTIFY frameChanged)
     Q_PROPERTY(QUrl mapUrl READ mapUrl NOTIFY mapPreviewChanged)
     Q_PROPERTY(QVariantMap mapPose READ mapPose NOTIFY mapPreviewChanged)
+    Q_PROPERTY(QVariantMap mapLayers READ mapLayers NOTIFY mapLayersChanged)
 
 public:
     explicit DashboardWidget(QWidget *parent = nullptr);
@@ -52,7 +53,8 @@ public:
     QUrl mapUrl() const { return mapUrl_; }
     QVariantMap mapPose() const { return mapPose_; }
     const QByteArray &mapCells() const { return grid_.cells; }
-    void setMapPreview(const MapPreview::Grid &grid,const MapPreview::Pose &pose);
+    QVariantMap mapLayers() const { return mapLayers_; }
+    void setMapPreview(const MapPreview::Grid &grid,const MapPreview::Pose &pose,MapPreview::Zones zones={});
 
     void setTelemetry(const QString &robot, const QString &base, const QString &baseDetails,
                       const QString &battery, double fraction, bool charging, const QString &format);
@@ -75,6 +77,7 @@ signals:
     void frameChanged();
     void navigationRequested();
     void mapPreviewChanged();
+    void mapLayersChanged();
     void mapPreviewRefreshRequested();
     void connectionRequested();
     void discoveryChanged();
@@ -103,5 +106,7 @@ private:
     QUrl mapUrl_;
     QVariantMap mapPose_{{QStringLiteral("valid"),false}};
     MapPreview::Grid grid_;
+    MapPreview::Zones zones_;
+    QVariantMap mapLayers_;
     quint64 mapRevision_ = 0;
 };
