@@ -100,7 +100,7 @@ jobs:
                       raise SystemExit(f"GUI {args} exited unexpectedly: {status}")
               finally:
                   if process.poll() is None:
-                      process.terminate()
+                      process.kill()
                   output, _ = process.communicate(timeout=5)
                   print(output.decode(errors="replace"))
               if args and b"keeping Widgets" in output:

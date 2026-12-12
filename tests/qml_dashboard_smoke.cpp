@@ -1,4 +1,5 @@
 #include "qml/dashboardwidget.h"
+#include "network/discoveryinvite.h"
 
 #include <QApplication>
 #include <QMetaObject>
@@ -12,6 +13,74 @@ class DashboardSmoke : public QObject
 {
     Q_OBJECT
 private slots:
+    void validatedDiscoveryPreservesTransportPolicy()
+    {
+        int invites = 0;
+        QString host;
+        quint16 port = 0;
+        const DiscoveryInvite::Sender sender = [&](const QString &value, quint16 number, QString *) {
+            host = value;
+            port = number;
+            ++invites;
+            return true;
+        };
+        for (const auto &endpoint : {QString{}, QStringLiteral("host:0"),
+                                     QStringLiteral("host:65536"), QStringLiteral("host:not-a-port")}) {
+            QVERIFY(!DiscoveryInvite::send(endpoint, false, sender).sent);
+        }
+        QVERIFY(!DiscoveryInvite::send(QStringLiteral("host"), true, sender).sent);
+        QCOMPARE(invites, 0);
+        const auto defaultPort = DiscoveryInvite::send(QStringLiteral(" 127.0.0.1 "), false, sender);
+        QVERIFY(defaultPort.sent);
+        QCOMPARE(host, QStringLiteral("127.0.0.1"));
+        QCOMPARE(port, quint16(11112));
+        QVERIFY(DiscoveryInvite::send(QStringLiteral("robot.local:22000"), false, sender).sent);
+        QCOMPARE(host, QStringLiteral("robot.local"));
+        QCOMPARE(port, quint16(22000));
+        QCOMPARE(invites, 2);
+        const auto failure = DiscoveryInvite::send(QStringLiteral("127.0.0.1"), false,
+            [](const QString &, quint16, QString *error) {
+                *error = QStringLiteral("offline transport");
+                return false;
+            });
+        QVERIFY(!failure.sent);
+        QVERIFY(failure.message.contains(QStringLiteral("offline transport")));
+    }
+
+    void discoveryActionsAreExplicit()
+    {
+        DashboardWidget dashboard;
+        QVERIFY(dashboard.status() == QQuickWidget::Ready);
+        dashboard.resize(860, 540);
+        dashboard.show();
+        auto *scene = dashboard.rootObject();
+        auto *button = scene->findChild<QObject *>("connectionButton");
+        auto *dialog = scene->findChild<QObject *>("connectionDialog");
+        QVERIFY(button && dialog);
+        int invites = 0;
+        connect(&dashboard, &DashboardWidget::discoveryInviteRequested, [&](const QString &endpoint) {
+            QCOMPARE(endpoint, QStringLiteral("127.0.0.1:11112"));
+            ++invites;
+            dashboard.setDiscoveryFeedback(QStringLiteral("Invitation sent, not connected."));
+        });
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *endpoint = dialog->findChild<QObject *>("discoveryEndpoint");
+        auto *invite = dialog->findChild<QObject *>("inviteButton");
+        auto *feedback = dialog->findChild<QObject *>("discoveryFeedback");
+        QVERIFY(endpoint && invite && feedback);
+        dashboard.setDiscoveryEndpoints({QStringLiteral("127.0.0.1:11112")});
+        QCOMPARE(invites, 0); // Refresh and opening do not invite.
+        QVERIFY(endpoint->setProperty("text", QStringLiteral("127.0.0.1:11112")));
+        QVERIFY(QMetaObject::invokeMethod(invite, "clicked"));
+        QCOMPARE(invites, 1);
+        QCOMPARE(feedback->property("text").toString(), QStringLiteral("Invitation sent, not connected."));
+        dashboard.setAuthenticatedMode(true);
+        QVERIFY(!invite->property("enabled").toBool());
+        dashboard.requestDiscoveryInvite(QStringLiteral("127.0.0.1:11112"));
+        QCOMPARE(invites, 1); // Bound C++ method is also fail-closed in TLS mode.
+    }
+
     void liveStateAndLocalActions()
     {
         DashboardWidget dashboard;

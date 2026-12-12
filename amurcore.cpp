@@ -8,6 +8,7 @@
 #ifdef AMURCORE_QML_UI
 #include "qml/dashboardwidget.h"
 #include <QQmlError>
+#include "network/discoveryinvite.h"
 #endif
 
 AmurCore::AmurCore(QWidget *parent, bool qml) :
@@ -73,7 +74,7 @@ void AmurCore::initialize()
         qCritical() << "Network configuration rejected:" << error.what();
     }
     connect(network.get(), &NetworkController::sensorsUpdated, this, &AmurCore::onSensorsUpdated);
-    connectDialog = new ConnectDialog(this, network, repo);
+    connectDialog = new ConnectDialog(this, network, repo, authenticatedNetwork_);
     statusLabel = new QLabel(statusMessage, this);
     ui->statusbar->addPermanentWidget(statusLabel);
     batteryIndicator = new BatteryIndicator(this);
@@ -724,6 +725,27 @@ void AmurCore::setupDashboard()
 
     connect(widget, &DashboardWidget::navigationRequested, this, &AmurCore::mapDialogOpen);
     connect(widget, &DashboardWidget::connectionRequested, this, &AmurCore::connectDialogOpen);
+    widget->setAuthenticatedMode(authenticatedNetwork_);
+    connect(widget, &DashboardWidget::discoveryRefreshRequested, this, [this]() {
+        QStringList endpoints;
+        if (network && !authenticatedNetwork_) {
+            for (const auto &entry : network->getRobots()) {
+                if (!entry || entry->address().protocol() != QAbstractSocket::IPv4Protocol) continue;
+                // RobotEntry::port() may be the announcement sender's source port.
+                // Suggest only the address; invitation port is validated/defaulted separately.
+                endpoints << entry->address().toString();
+            }
+            endpoints.removeDuplicates();
+        }
+        dashboard_->setDiscoveryEndpoints(endpoints);
+    });
+    connect(widget, &DashboardWidget::discoveryInviteRequested, this, [this](const QString &endpoint) {
+        const auto result = DiscoveryInvite::send(endpoint, authenticatedNetwork_,
+            [this](const QString &host, quint16 port, QString *error) {
+                return network && network->inviteRobot(host, port, error);
+            });
+        dashboard_->setDiscoveryFeedback(result.message);
+    });
     connect(widget, &DashboardWidget::joystickRequested, this, &AmurCore::joystickDialogOpen);
     connect(widget, &DashboardWidget::robotInfoRequested, this, [this]() {
         dashboard_->setRobotDetails(RobotInfoDialog::describe(robotInfoSnapshot()));

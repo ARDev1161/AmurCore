@@ -1,14 +1,20 @@
 #include "connectdialog.h"
+#include "discoveryinvite.h"
 #include "ui_connectdialog.h"
 
-ConnectDialog::ConnectDialog(QWidget *parent, std::shared_ptr<NetworkController> networkController, std::shared_ptr<RobotRepository> repo) :
+ConnectDialog::ConnectDialog(QWidget *parent, std::shared_ptr<NetworkController> networkController, std::shared_ptr<RobotRepository> repo,
+                             bool authenticated) :
     QDialog(parent),
     ui(new Ui::ConnectDialog),
     updateTimer(new QTimer(this)),
     networkController(networkController),
-    repo(repo)
+    repo(repo),
+    authenticated_(authenticated)
 {
     ui->setupUi(this);
+    ui->connectButton->setEnabled(!authenticated_);
+    if (authenticated_)
+        ui->connectButton->setToolTip(tr("TLS mode: start the configured robot; discovery invitations are disabled."));
 
     // Настройка таймера
     updateTimer->setInterval(500); // Интервал 500 мс (2 раза в секунду)
@@ -291,36 +297,10 @@ RobotEntryPtr ConnectDialog::findRobotByMachineId(const RobotList &robots, const
 
 void ConnectDialog::on_connectButton_clicked()
 {
-    // "host" or "host:port"; port = UDP port the robot listens on for the
-    // discovery reply (rc_agent network.arping_port, 11112 by default).
-    constexpr quint16 kDefaultRobotPort = 11112;
-    const QString text = ui->lineHostName->text().trimmed();
-    QString host = text;
-    quint16 port = kDefaultRobotPort;
-    const int colon = text.lastIndexOf(u':');
-    if (colon > 0 && text.count(u':') == 1) {
-        bool ok = false;
-        const uint value = text.mid(colon + 1).toUInt(&ok);
-        if (!ok || value == 0 || value > 65535) {
-            QMessageBox::warning(this, tr("Connect"), tr("Invalid port in \"%1\"").arg(text));
-            return;
-        }
-        host = text.left(colon);
-        port = static_cast<quint16>(value);
-    }
-    if (host.isEmpty()) {
-        QMessageBox::warning(this, tr("Connect"), tr("Enter the robot IP address"));
-        return;
-    }
-
-    QString error;
-    if (!networkController || !networkController->inviteRobot(host, port, &error)) {
-        QMessageBox::warning(this, tr("Connect"),
-                             tr("Cannot invite %1:%2: %3").arg(host).arg(port).arg(error));
-        return;
-    }
-    QMessageBox::information(this, tr("Connect"),
-                             tr("Invitation sent to %1:%2. A robot that is looking for an "
-                                "operator connects within a few seconds.").arg(host).arg(port));
+    const auto result = DiscoveryInvite::send(ui->lineHostName->text(), authenticated_,
+        [this](const QString &host, quint16 port, QString *error) {
+            return networkController && networkController->inviteRobot(host, port, error);
+        });
+    if (result.sent) QMessageBox::information(this, tr("Connect"), result.message);
+    else QMessageBox::warning(this, tr("Connect"), result.message);
 }
-

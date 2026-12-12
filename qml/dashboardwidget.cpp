@@ -101,3 +101,35 @@ void DashboardWidget::setFrame(const QImage &frame)
     frameUrl_ = frame.isNull() ? QUrl{} : QUrl(QStringLiteral("image://preview/%1").arg(++frameRevision_));
     emit frameChanged();
 }
+
+
+void DashboardWidget::setAuthenticatedMode(bool value)
+{
+    if (authenticatedMode_ == value) return;
+    authenticatedMode_ = value;
+    if (authenticatedMode_) {
+        discoveryEndpoints_.clear();
+        discoveryFeedback_.clear();
+    }
+    emit discoveryChanged();
+}
+
+void DashboardWidget::setDiscoveryEndpoints(const QStringList &endpoints)
+{
+    if (authenticatedMode_ || discoveryEndpoints_ == endpoints) return;
+    discoveryEndpoints_ = endpoints;
+    emit discoveryChanged();
+}
+
+void DashboardWidget::setDiscoveryFeedback(const QString &feedback)
+{
+    if (authenticatedMode_ || discoveryFeedback_ == feedback) return;
+    discoveryFeedback_ = feedback;
+    emit discoveryChanged();
+}
+
+void DashboardWidget::requestDiscoveryInvite(const QString &endpoint)
+{
+    if (!authenticatedMode_ && !endpoint.trimmed().isEmpty())
+        emit discoveryInviteRequested(endpoint.trimmed());
+}
