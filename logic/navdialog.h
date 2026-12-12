@@ -56,6 +56,10 @@ public:
     ~NavDialog();
     /** Copy the prefix of the existing local route draft on the GUI thread. */
     QVector<QPointF> waypointsForPreview(int limit) const;
+    /** Opaque GUI-thread revision for reordering the local draft, or empty when locked. */
+    QString draftReorderRevision() const;
+    /** Swap a one-based draft ordinal with its neighbour, never touching the active command. */
+    bool reorderDraftWaypoint(int ordinal, int direction, const QString &revision);
     /** Display status for this workstation's navigation command; does not consume the reply. */
     QString navigationStatusForPreview() const;
 
@@ -144,6 +148,7 @@ private:
     void stopUpdates();
 
     std::shared_ptr<std::vector<QPointF>> navigationGoalsList;
+    quint64 draftRevision_{0};
     NavTaskState navTaskState {NavTaskState::Idle};
 };
 

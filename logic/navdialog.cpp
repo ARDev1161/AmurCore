@@ -333,6 +333,7 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
     commandsLayout->addWidget(patrolCheckBox);
     connect(patrolCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
         isPatrolMode = checked;
+        ++draftRevision_;
     });
 
     sendGoalsButton = new QPushButton("Send goals", this);
@@ -384,12 +385,14 @@ NavDialog::~NavDialog()
 
 void NavDialog::showEvent(QShowEvent *event)
 {
+    ++draftRevision_;
     QDialog::showEvent(event);
     startUpdates();
 }
 
 void NavDialog::hideEvent(QHideEvent *event)
 {
+    ++draftRevision_;
     QDialog::hideEvent(event);
     stopUpdates();
 }
@@ -487,6 +490,7 @@ void NavDialog::sendGoals()
 void NavDialog::undoGoals()
 {
     if(navGoalsHistory && navGoalsHistory->undo()) {
+        ++draftRevision_;
         refreshGoalList();
         mapWidget->update();
         updateStateFromGoals();
@@ -496,6 +500,7 @@ void NavDialog::undoGoals()
 void NavDialog::redoGoals()
 {
     if(navGoalsHistory && navGoalsHistory->redo()) {
+        ++draftRevision_;
         refreshGoalList();
         mapWidget->update();
         updateStateFromGoals();
@@ -504,6 +509,7 @@ void NavDialog::redoGoals()
 
 void NavDialog::recordGoalsSnapshot()
 {
+    ++draftRevision_;
     if(navGoalsHistory)
         navGoalsHistory->record();
 }
@@ -517,6 +523,35 @@ QVector<QPointF> NavDialog::waypointsForPreview(int limit) const
     for (int i=0;i<count;++i)
         snapshot.push_back((*navigationGoalsList)[std::size_t(i)]);
     return snapshot;
+}
+
+QString NavDialog::draftReorderRevision() const
+{
+    if (isVisible() || navTaskState != NavTaskState::Ready || !pendingNavId.empty() ||
+        awaitingNavCancel || isPatrolMode || !navigationGoalsList || navigationGoalsList->size() < 2)
+        return {};
+    if (!std::all_of(navigationGoalsList->begin(), navigationGoalsList->end(), [](const QPointF &point) {
+        return std::isfinite(point.x()) && std::isfinite(point.y());
+    })) return {};
+    return QString::number(draftRevision_);
+}
+
+bool NavDialog::reorderDraftWaypoint(int ordinal, int direction, const QString &revision)
+{
+    if (revision.isEmpty() || revision != draftReorderRevision() ||
+        ordinal < 1 || (direction != -1 && direction != 1)) return false;
+    const auto from = std::size_t(ordinal - 1);
+    if (from >= navigationGoalsList->size() || (from == 0 && direction == -1)) return false;
+    const auto to = direction == -1 ? from - 1 : from + 1;
+    if (to >= navigationGoalsList->size()) return false;
+    auto &goals = *navigationGoalsList;
+    // Exact comparison keeps distinct (even very close) coordinates reorderable.
+    if (goals[from].x() == goals[to].x() && goals[from].y() == goals[to].y()) return false;
+    std::swap(goals[from], goals[to]);
+    recordGoalsSnapshot();
+    refreshGoalList();
+    mapWidget->update();
+    return true;
 }
 
 void NavDialog::refreshGoalList()
@@ -636,6 +671,7 @@ void NavDialog::updateStateFromStatus()
 
 void NavDialog::setTaskState(NavTaskState state)
 {
+    if (navTaskState != state) ++draftRevision_;
     navTaskState = state;
     if(sendGoalsButton) {
         switch (state) {

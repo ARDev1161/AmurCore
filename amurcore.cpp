@@ -773,7 +773,14 @@ void AmurCore::setupDashboard()
         const auto draft = grid.valid() && navigationDialog
             ? navigationDialog->waypointsForPreview(MapPreview::WaypointPreviewLimit+1)
             : QVector<QPointF>{};
-        widget->setMapPreview(grid,pose,std::move(zones),draft);
+        const auto revision = navigationDialog && draft.size() <= MapPreview::WaypointPreviewLimit
+            ? navigationDialog->draftReorderRevision() : QString{};
+        widget->setMapPreview(grid,pose,std::move(zones),draft,revision);
+    });
+    connect(widget, &DashboardWidget::draftWaypointReorderRequested, this,
+            [this,widget](int ordinal, int direction, const QString &revision) {
+        if (navigationDialog && navigationDialog->reorderDraftWaypoint(ordinal, direction, revision))
+            emit widget->mapPreviewRefreshRequested();
     });
     connect(widget, &DashboardWidget::connectionRequested, this, &AmurCore::connectDialogOpen);
     widget->setAuthenticatedMode(authenticatedNetwork_);

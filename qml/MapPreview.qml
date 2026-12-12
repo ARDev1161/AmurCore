@@ -200,7 +200,7 @@ Dialog {
                         id: draftList
                         objectName: "draftWaypointsList"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.max(0, Math.min(contentHeight, 140, viewport.height - 92))
+                        Layout.preferredHeight: Math.max(0, Math.min(contentHeight, 140, viewport.height - 128))
                         clip: true
                         model: dashboard.mapWaypoints.points
                         currentIndex: preview.selectedDraftWaypoint
@@ -211,6 +211,31 @@ Dialog {
                                                       .arg(modelData.x.toFixed(2)).arg(modelData.y.toFixed(2))
                             highlighted: index === preview.selectedDraftWaypoint
                             onClicked: preview.selectedDraftWaypoint = index
+                        }
+                    }
+                    RowLayout {
+                        Button {
+                            objectName: "moveDraftWaypointUp"
+                            text: qsTr("Move up")
+                            enabled: preview.selectedDraftWaypoint > 0 &&
+                                     dashboard.draftReorderRevision !== ""
+                            onClicked: {
+                                if (preview.visible && enabled)
+                                    dashboard.requestDraftWaypointReorder(
+                                        preview.selectedDraftWaypoint + 1, -1, dashboard.draftReorderRevision)
+                            }
+                        }
+                        Button {
+                            objectName: "moveDraftWaypointDown"
+                            text: qsTr("Move down")
+                            enabled: preview.selectedDraftWaypoint >= 0 &&
+                                     preview.selectedDraftWaypoint + 1 < dashboard.mapWaypoints.points.length &&
+                                     dashboard.draftReorderRevision !== ""
+                            onClicked: {
+                                if (preview.visible && enabled)
+                                    dashboard.requestDraftWaypointReorder(
+                                        preview.selectedDraftWaypoint + 1, 1, dashboard.draftReorderRevision)
+                            }
                         }
                     }
                     Label {
@@ -244,7 +269,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Read-only map, zones and route draft. Open Waypoints and tasks to edit or send.")
+            text: qsTr("Reordering changes only the local draft. Use Waypoints and tasks to make other edits or send.")
         }
     }
 }
