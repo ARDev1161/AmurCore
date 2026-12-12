@@ -56,10 +56,12 @@ public:
     ~NavDialog();
     /** Copy the prefix of the existing local route draft on the GUI thread. */
     QVector<QPointF> waypointsForPreview(int limit) const;
-    /** Opaque GUI-thread revision for reordering the local draft, or empty when locked. */
-    QString draftReorderRevision() const;
+    /** Opaque GUI-thread revision for editing the local draft, or empty when locked. */
+    QString draftEditRevision() const;
     /** Swap a one-based draft ordinal with its neighbour, never touching the active command. */
     bool reorderDraftWaypoint(int ordinal, int direction, const QString &revision);
+    /** Remove a one-based local draft ordinal, never touching the active command. */
+    bool removeDraftWaypoint(int ordinal, const QString &revision);
     /** Display status for this workstation's navigation command; does not consume the reply. */
     QString navigationStatusForPreview() const;
 
@@ -82,6 +84,7 @@ protected:
     void hideEvent(QHideEvent *event) override;
 
 private:
+    bool removeGoalAt(int row);
     Ui::NavDialog *ui;
     QWidget *navContainer; ///< Главный контейнер всего интерфейса
     std::shared_ptr<MapWidget> mapWidget;

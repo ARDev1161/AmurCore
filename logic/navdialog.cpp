@@ -447,13 +447,19 @@ PoseQuaternion NavDialog::poseToQuaternion(const map_service::Pose &pose) const
 
 void NavDialog::removeSelectedGoal()
 {
-    const int row = goalListWidget->currentRow();
-    if (row < 0 || static_cast<std::size_t>(row) >= navigationGoalsList->size()) return;
+    removeGoalAt(goalListWidget->currentRow());
+}
+
+bool NavDialog::removeGoalAt(int row)
+{
+    if (row < 0 || !navigationGoalsList || static_cast<std::size_t>(row) >= navigationGoalsList->size())
+        return false;
     navigationGoalsList->erase(navigationGoalsList->begin() + row);
     recordGoalsSnapshot();
     refreshGoalList();
     mapWidget->update();
     updateStateFromGoals();
+    return true;
 }
 
 void NavDialog::clearGoals()
@@ -525,10 +531,10 @@ QVector<QPointF> NavDialog::waypointsForPreview(int limit) const
     return snapshot;
 }
 
-QString NavDialog::draftReorderRevision() const
+QString NavDialog::draftEditRevision() const
 {
     if (isVisible() || navTaskState != NavTaskState::Ready || !pendingNavId.empty() ||
-        awaitingNavCancel || isPatrolMode || !navigationGoalsList || navigationGoalsList->size() < 2)
+        awaitingNavCancel || isPatrolMode || !navigationGoalsList || navigationGoalsList->empty())
         return {};
     if (!std::all_of(navigationGoalsList->begin(), navigationGoalsList->end(), [](const QPointF &point) {
         return std::isfinite(point.x()) && std::isfinite(point.y());
@@ -538,7 +544,7 @@ QString NavDialog::draftReorderRevision() const
 
 bool NavDialog::reorderDraftWaypoint(int ordinal, int direction, const QString &revision)
 {
-    if (revision.isEmpty() || revision != draftReorderRevision() ||
+    if (revision.isEmpty() || revision != draftEditRevision() ||
         ordinal < 1 || (direction != -1 && direction != 1)) return false;
     const auto from = std::size_t(ordinal - 1);
     if (from >= navigationGoalsList->size() || (from == 0 && direction == -1)) return false;
@@ -552,6 +558,12 @@ bool NavDialog::reorderDraftWaypoint(int ordinal, int direction, const QString &
     refreshGoalList();
     mapWidget->update();
     return true;
+}
+
+bool NavDialog::removeDraftWaypoint(int ordinal, const QString &revision)
+{
+    if (ordinal < 1 || revision.isEmpty() || revision != draftEditRevision()) return false;
+    return removeGoalAt(ordinal - 1);
 }
 
 void NavDialog::refreshGoalList()

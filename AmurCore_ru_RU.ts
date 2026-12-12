@@ -559,8 +559,12 @@
         <translation>Ниже</translation>
     </message>
     <message>
-        <source>Reordering changes only the local draft. Use Waypoints and tasks to make other edits or send.</source>
-        <translation>Порядок меняется только в локальном черновике. Для других правок или отправки откройте «Точки и задачи».</translation>
+        <source>Remove from draft</source>
+        <translation>Удалить из черновика</translation>
+    </message>
+    <message>
+        <source>Moving or removing changes only the local draft. Use Waypoints and tasks to make other edits or send.</source>
+        <translation>Перемещение и удаление меняют только локальный черновик. Для других правок или отправки откройте «Точки и задачи».</translation>
     </message>
     <message>
         <source>Navigation status: %1</source>

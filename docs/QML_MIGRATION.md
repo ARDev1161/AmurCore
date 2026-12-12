@@ -13,7 +13,7 @@ safety checks.
 2. Replace dialogs feature-by-feature, migrating presentation separately
    from C++ controls: battery details and robot information now use native
    Qt Quick; discovery is native, saved addresses retain their manager. The occupancy
-   map, robot pose and zone layers are native and read-only. The draft preview also supports local reordering.
+   map, robot pose and zone layers are native and read-only. The draft preview also supports local reordering and removal.
    The map's navigation status observes the existing navigation dialog's
    command/result. Other waypoint edits, sending and cancelling commands, and
    joystick profiles/calibration still use Widgets.
@@ -26,7 +26,7 @@ safety checks.
 | Battery details and advertised robot capabilities | Native QML; same summary and descriptor formatter as Widgets |
 | Discovery list, explicit endpoint invitation and TLS-mode guidance | Native QML; existing endpoint validator and network service, no invites in TLS |
 | Occupancy map, robot pose and zone layers | Native QML with pan, zoom and fit; bounded snapshots from the existing map state |
-| Draft waypoint list and numbered markers | Native QML, shared local Widgets draft, selection and guarded adjacent reorder |
+| Draft waypoint list and numbered markers | Native QML, shared local Widgets draft, selection, guarded adjacent reorder and removal |
 | Navigation execution status | Native QML, reads the same matched route/cancel acknowledgements as Widgets |
 | Saved robot database, other waypoint edits, task commands and calibration | Existing dialogs opened from QML |
 | SDL joystick, deadman, lease, TTL, watchdog and robot safety gates | Existing backend; profile/calibration dialog stays Widgets |

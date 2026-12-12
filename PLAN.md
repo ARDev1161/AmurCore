@@ -1827,3 +1827,18 @@ New headless integration tests complement the earlier protobuf-only and full-bui
 - Next: review actual operator workflow/visuals. Other waypoint edits and
   all command actions remain in Widgets. No simulator, hardware or
   manual RC v2 acceptance was verified.
+
+## Handoff — 2026-12-13, guarded local QML waypoint removal (draft PR #9)
+- The opt-in QML map can remove the selected point, including the last point.
+  The existing Widgets removal routine, shared draft and undo history are used.
+  Removal requires the current fully displayed draft revision and is blocked
+  when Widgets is open, a navigation/cancel request is pending, or patrol is
+  armed. Invalid and stale selections do not change state or issue messages.
+- Existing navigation commands and default Widgets UI are unchanged. Other
+  waypoint edits, undo/redo UI and all send/cancel actions remain in Widgets.
+  Live GUI/operator and physical robot were not used.
+- Verified full local CMake/Ninja build, 13 strict Qt Quick offscreen passes
+  (actual pointer click on remove), 10/10 RC v2 CTests, and both Widgets
+  and QML startup without fallback. Nav fixture verifies removal/empty draft,
+  shared undo, guards and unchanged serialized RC controls. Exact PR CI
+  pending at publication; no merge.
