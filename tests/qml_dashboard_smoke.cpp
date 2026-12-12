@@ -34,6 +34,34 @@ private slots:
         QVERIFY(battery);
         QTRY_COMPARE(battery->property("text").toString(), QStringLiteral("Battery 74%"));
 
+        auto *batteryDialog = scene->findChild<QObject *>("batteryDetailsDialog");
+        auto *robotDialog = scene->findChild<QObject *>("robotDetailsDialog");
+        QVERIFY(batteryDialog && robotDialog);
+        dashboard.setBatteryDetails(QStringLiteral("74% / 14.40 V"));
+        QVERIFY(QMetaObject::invokeMethod(battery, "clicked"));
+        QTRY_VERIFY(batteryDialog->property("visible").toBool());
+        auto *batterySummary = batteryDialog->findChild<QObject *>("detailsText");
+        QVERIFY(batterySummary);
+        QCOMPARE(batterySummary->property("text").toString(), QStringLiteral("74% / 14.40 V"));
+        dashboard.setBatteryDetails(QStringLiteral("Telemetry is stale"));
+        QTRY_COMPARE(batterySummary->property("text").toString(), QStringLiteral("Telemetry is stale"));
+        QVERIFY(QMetaObject::invokeMethod(batteryDialog, "close"));
+
+        auto *robotInfo = scene->findChild<QObject *>("robotInfoButton");
+        QVERIFY(robotInfo);
+        int infoRequests = 0;
+        connect(&dashboard, &DashboardWidget::robotInfoRequested, [&] {
+            ++infoRequests;
+            dashboard.setRobotDetails(QStringLiteral("Loopback robot\nRC API: 2.1"));
+        });
+        QVERIFY(QMetaObject::invokeMethod(robotInfo, "clicked"));
+        QTRY_VERIFY(robotDialog->property("visible").toBool());
+        QCOMPARE(infoRequests, 1);
+        auto *robotSummary = robotDialog->findChild<QObject *>("detailsText");
+        QVERIFY(robotSummary);
+        QCOMPARE(robotSummary->property("text").toString(), QStringLiteral("Loopback robot\nRC API: 2.1"));
+        QVERIFY(QMetaObject::invokeMethod(robotDialog, "close"));
+
         int mapCount = 0;
         connect(&dashboard, &DashboardWidget::navigationRequested, [&] { ++mapCount; });
         QVERIFY(QMetaObject::invokeMethod(mapButton, "clicked"));

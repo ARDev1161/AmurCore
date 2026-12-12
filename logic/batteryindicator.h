@@ -44,6 +44,7 @@ public:
 
     double chargeFraction() const { return lastFraction_; }
     bool charging() const { return lastCharging_; }
+    QString summaryText() const { return summary_; }
 
     void setReading(BatteryReading state, const Power::BatteryState &sample = {})
     {

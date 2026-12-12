@@ -17,6 +17,8 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QString batteryText READ batteryText NOTIFY telemetryChanged)
     Q_PROPERTY(double batteryFraction READ batteryFraction NOTIFY telemetryChanged)
     Q_PROPERTY(bool batteryCharging READ batteryCharging NOTIFY telemetryChanged)
+    Q_PROPERTY(QString batteryDetails READ batteryDetails NOTIFY batteryDetailsChanged)
+    Q_PROPERTY(QString robotDetails READ robotDetails NOTIFY robotDetailsChanged)
     Q_PROPERTY(QString videoFormat READ videoFormat NOTIFY telemetryChanged)
     Q_PROPERTY(QStringList videoSources READ videoSources NOTIFY videoSourcesChanged)
     Q_PROPERTY(int activeVideoSource READ activeVideoSource NOTIFY videoSourcesChanged)
@@ -30,6 +32,8 @@ public:
     QString batteryText() const { return batteryText_; }
     double batteryFraction() const { return batteryFraction_; }
     bool batteryCharging() const { return batteryCharging_; }
+    QString batteryDetails() const { return batteryDetails_; }
+    QString robotDetails() const { return robotDetails_; }
     QString videoFormat() const { return videoFormat_; }
     QStringList videoSources() const { return videoSources_; }
     int activeVideoSource() const { return activeVideoSource_; }
@@ -38,6 +42,8 @@ public:
 
     void setTelemetry(const QString &robot, const QString &base, const QString &baseDetails,
                       const QString &battery, double fraction, bool charging, const QString &format);
+    void setBatteryDetails(const QString &details);
+    void setRobotDetails(const QString &details);
     void setVideoSources(const QStringList &sources, int index);
     void setFrame(const QImage &frame);
 
@@ -45,6 +51,8 @@ public:
 
 signals:
     void telemetryChanged();
+    void batteryDetailsChanged();
+    void robotDetailsChanged();
     void videoSourcesChanged();
     void frameChanged();
     void navigationRequested();
@@ -52,7 +60,6 @@ signals:
     void joystickRequested();
     void robotInfoRequested();
     void calibrationRequested();
-    void batteryRequested();
     void videoSourceRequested(int index);
 
 private:
@@ -60,7 +67,7 @@ private:
     QString batteryText_ = QStringLiteral("—");
     double batteryFraction_ = -1;
     bool batteryCharging_ = false;
-    QString videoFormat_;
+    QString batteryDetails_, robotDetails_, videoFormat_;
     QStringList videoSources_;
     int activeVideoSource_ = -1;
     DashboardFrameProvider *frames_ = nullptr; // Owned by the QML engine.

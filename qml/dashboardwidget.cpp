@@ -66,6 +66,20 @@ void DashboardWidget::setTelemetry(const QString &robot, const QString &base, co
     emit telemetryChanged();
 }
 
+void DashboardWidget::setBatteryDetails(const QString &details)
+{
+    if (batteryDetails_ == details) return;
+    batteryDetails_ = details;
+    emit batteryDetailsChanged();
+}
+
+void DashboardWidget::setRobotDetails(const QString &details)
+{
+    if (robotDetails_ == details) return;
+    robotDetails_ = details;
+    emit robotDetailsChanged();
+}
+
 void DashboardWidget::setVideoSources(const QStringList &sources, int index)
 {
     if (index < 0 || index >= sources.size()) index = -1;
