@@ -774,12 +774,17 @@ void AmurCore::setupDashboard()
             ? navigationDialog->waypointsForPreview(MapPreview::WaypointPreviewLimit+1)
             : QVector<QPointF>{};
         const auto revision = navigationDialog && draft.size() <= MapPreview::WaypointPreviewLimit
-            ? navigationDialog->draftReorderRevision() : QString{};
+            ? navigationDialog->draftEditRevision() : QString{};
         widget->setMapPreview(grid,pose,std::move(zones),draft,revision);
     });
     connect(widget, &DashboardWidget::draftWaypointReorderRequested, this,
             [this,widget](int ordinal, int direction, const QString &revision) {
         if (navigationDialog && navigationDialog->reorderDraftWaypoint(ordinal, direction, revision))
+            emit widget->mapPreviewRefreshRequested();
+    });
+    connect(widget, &DashboardWidget::draftWaypointRemoveRequested, this,
+            [this,widget](int ordinal, const QString &revision) {
+        if (navigationDialog && navigationDialog->removeDraftWaypoint(ordinal, revision))
             emit widget->mapPreviewRefreshRequested();
     });
     connect(widget, &DashboardWidget::connectionRequested, this, &AmurCore::connectDialogOpen);

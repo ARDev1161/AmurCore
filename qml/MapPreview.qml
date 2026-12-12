@@ -218,11 +218,11 @@ Dialog {
                             objectName: "moveDraftWaypointUp"
                             text: qsTr("Move up")
                             enabled: preview.selectedDraftWaypoint > 0 &&
-                                     dashboard.draftReorderRevision !== ""
+                                     dashboard.draftEditRevision !== ""
                             onClicked: {
                                 if (preview.visible && enabled)
                                     dashboard.requestDraftWaypointReorder(
-                                        preview.selectedDraftWaypoint + 1, -1, dashboard.draftReorderRevision)
+                                        preview.selectedDraftWaypoint + 1, -1, dashboard.draftEditRevision)
                             }
                         }
                         Button {
@@ -230,12 +230,24 @@ Dialog {
                             text: qsTr("Move down")
                             enabled: preview.selectedDraftWaypoint >= 0 &&
                                      preview.selectedDraftWaypoint + 1 < dashboard.mapWaypoints.points.length &&
-                                     dashboard.draftReorderRevision !== ""
+                                     dashboard.draftEditRevision !== ""
                             onClicked: {
                                 if (preview.visible && enabled)
                                     dashboard.requestDraftWaypointReorder(
-                                        preview.selectedDraftWaypoint + 1, 1, dashboard.draftReorderRevision)
+                                        preview.selectedDraftWaypoint + 1, 1, dashboard.draftEditRevision)
                             }
+                        }
+                    }
+                    Button {
+                        objectName: "removeDraftWaypoint"
+                        text: qsTr("Remove from draft")
+                        enabled: preview.selectedDraftWaypoint >= 0 &&
+                                 preview.selectedDraftWaypoint < dashboard.mapWaypoints.points.length &&
+                                 dashboard.draftEditRevision !== ""
+                        onClicked: {
+                            if (preview.visible && enabled)
+                                dashboard.requestDraftWaypointRemove(
+                                    preview.selectedDraftWaypoint + 1, dashboard.draftEditRevision)
                         }
                     }
                     Label {
@@ -269,7 +281,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Reordering changes only the local draft. Use Waypoints and tasks to make other edits or send.")
+            text: qsTr("Moving or removing changes only the local draft. Use Waypoints and tasks to make other edits or send.")
         }
     }
 }

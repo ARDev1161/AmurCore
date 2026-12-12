@@ -209,9 +209,30 @@ void exercise() {
 
     const auto second = map->getGoals()->back();
     const auto idleControls = controls->SerializeAsString();
-    require(dialog.draftReorderRevision().isEmpty(), "Visible Widgets draft editor must block QML reorder");
+    require(dialog.draftEditRevision().isEmpty(), "Visible Widgets draft editor must block QML reorder");
     dialog.hide();
-    const auto draftRevision = dialog.draftReorderRevision();
+    const auto visibleRevision = dialog.draftEditRevision();
+    dialog.show();
+    require(!dialog.removeDraftWaypoint(1, visibleRevision), "Visible Widgets editor allowed QML removal");
+    dialog.hide();
+    const auto removalRevision = dialog.draftEditRevision();
+    require(!dialog.removeDraftWaypoint(0, removalRevision) &&
+            !dialog.removeDraftWaypoint(3, removalRevision), "Invalid removal index accepted");
+    require(dialog.removeDraftWaypoint(2, removalRevision) &&
+            map->getGoals()->size() == 1 && map->getGoals()->front() == first,
+            "Local removal did not preserve the other waypoint");
+    require(!dialog.removeDraftWaypoint(1, removalRevision), "Stale removal was accepted");
+    require(dialog.removeDraftWaypoint(1, dialog.draftEditRevision()) &&
+            map->getGoals()->empty() && dialog.draftEditRevision().isEmpty(),
+            "Last removal did not leave an empty idle draft");
+    require(controls->SerializeAsString() == idleControls, "Local remove touched transport");
+    dialog.show();
+    button(dialog, "Undo")->click();
+    button(dialog, "Undo")->click();
+    require(map->getGoals()->size() == 2 && map->getGoals()->back() == second,
+            "Widgets undo did not restore the QML removals");
+    dialog.hide();
+    const auto draftRevision = dialog.draftEditRevision();
     require(!draftRevision.isEmpty(), "Two finite local waypoints should be reorderable when idle");
     require(!dialog.reorderDraftWaypoint(1, -1, draftRevision) &&
             !dialog.reorderDraftWaypoint(1, 2, draftRevision) &&
@@ -237,11 +258,12 @@ void exercise() {
     require(patrol, "Missing patrol checkbox");
     patrol->click();
     dialog.hide();
-    require(dialog.draftReorderRevision().isEmpty(), "An armed patrol allowed QML reorder");
+    require(dialog.draftEditRevision().isEmpty() && !dialog.removeDraftWaypoint(1, draftRevision),
+            "An armed patrol allowed QML draft edits");
     dialog.show();
     patrol->click();
     dialog.hide();
-    const auto beforeSendRevision = dialog.draftReorderRevision();
+    const auto beforeSendRevision = dialog.draftEditRevision();
     dialog.show();
 
     button(dialog, "Send goals")->click();
@@ -262,8 +284,9 @@ void exercise() {
     require(dialog.navigationStatusForPreview() == "Waiting for navigation result",
             "Unrelated terminal reply changed the QML preview");
     dialog.hide(); // QML can observe while the Widgets command poll is stopped.
-    require(dialog.draftReorderRevision().isEmpty() &&
-            !dialog.reorderDraftWaypoint(1, 1, beforeSendRevision),
+    require(dialog.draftEditRevision().isEmpty() &&
+            !dialog.reorderDraftWaypoint(1, 1, beforeSendRevision) &&
+            !dialog.removeDraftWaypoint(1, beforeSendRevision),
             "Local reorder was allowed while awaiting route acceptance");
     status->set_command_id(request.command_id());
     status->set_status(Navigation::IN_PROGRESS);
@@ -283,8 +306,9 @@ void exercise() {
     button(dialog, "Stop")->click();
     const auto cancel = controls->navcontrol();
     dialog.hide();
-    require(dialog.draftReorderRevision().isEmpty() &&
+    require(dialog.draftEditRevision().isEmpty() &&
             !dialog.reorderDraftWaypoint(1, 1, beforeSendRevision) &&
+            !dialog.removeDraftWaypoint(1, beforeSendRevision) &&
             controls->navcontrol().SerializeAsString() == cancel.SerializeAsString(),
             "Local reorder was allowed while awaiting cancel or touched the cancel");
     dialog.show();

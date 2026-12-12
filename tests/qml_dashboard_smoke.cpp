@@ -268,6 +268,21 @@ private slots:
         const QVector<QPointF> draft{{1.,2.},{3.,4.}};
         const QString revision = QStringLiteral("4");
         QSignalSpy edits(&dashboard, &DashboardWidget::draftWaypointReorderRequested);
+        auto *remove = dialog->findChild<QQuickItem *>("removeDraftWaypoint");
+        QVERIFY(remove);
+        QSignalSpy removals(&dashboard, &DashboardWidget::draftWaypointRemoveRequested);
+        dashboard.setMapPreview(grid, {}, {}, QVector<QPointF>{{1.,2.}}, revision);
+        QVERIFY(toggle->setProperty("checked", true));
+        QVERIFY(dialog->setProperty("selectedDraftWaypoint", 0));
+        QTRY_VERIFY(remove->isEnabled());
+        QVERIFY(!up->isEnabled() && !down->isEnabled());
+        dashboard.requestDraftWaypointRemove(1, QStringLiteral("3"));
+        dashboard.requestDraftWaypointRemove(2, revision);
+        QCOMPARE(removals.size(), 0);
+        const auto removeClick = remove->mapToScene(QPointF(remove->width()/2., remove->height()/2.));
+        QTest::mouseClick(&dashboard, Qt::LeftButton, Qt::NoModifier, removeClick.toPoint());
+        QCOMPARE(removals.size(), 1);
+        QCOMPARE(removals.front(), (QList<QVariant>{1,revision}));
         dashboard.setMapPreview(grid, {}, {}, draft, revision);
         QVERIFY(toggle->setProperty("checked", true));
         QVERIFY(dialog->setProperty("selectedDraftWaypoint", 0));
@@ -285,8 +300,11 @@ private slots:
             dashboard.setMapPreview(grid, {}, {}, locked, revision);
             QVERIFY(dialog->setProperty("selectedDraftWaypoint", 0));
             QVERIFY(!down->isEnabled());
+            QVERIFY(!remove->isEnabled());
+            QVERIFY(QMetaObject::invokeMethod(remove, "clicked"));
             QVERIFY(QMetaObject::invokeMethod(down, "clicked"));
         }
+        QCOMPARE(removals.size(), 1);
         dashboard.setMapPreview(grid, {}, {}, draft);
         QCOMPARE(edits.size(), 1);
     }
