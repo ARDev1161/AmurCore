@@ -1,32 +1,27 @@
 #include "joystick.h"
 
-Joystick::Joystick(const std::shared_ptr<JoyState> state):
-    joyState(state)
+Joystick::Joystick(const std::shared_ptr<JoyState> state, QObject *parent)
+    : QObject(parent), joyState(state)
 {
-
 }
 
 Joystick::~Joystick()
 {
-    stopThreads();
+    stop();
 }
 
-void Joystick::addThread()
+void Joystick::start()
 {
-    JoystickStateWorker* joyWorker = new JoystickStateWorker(joyState);
-    QThread* joyThread = new QThread;
-    joyWorker->moveToThread(joyThread);
-
-    connect(joyThread, SIGNAL(started()), joyWorker, SLOT(process()));
-    connect(joyWorker, SIGNAL(finished()), joyThread, SLOT(quit()));
-    connect(this, SIGNAL(stopAll()), joyWorker, SLOT(stop()));
-    connect(joyWorker, SIGNAL(finished()), joyWorker, SLOT(deleteLater()));
-    connect(joyThread, SIGNAL(finished()), joyThread, SLOT(deleteLater()));
-
-    joyThread->start();
+    stop();
+    std::uint64_t generation;
+    {
+        std::lock_guard<std::mutex> lock(*joyState->mutex);
+        generation = joyState->generation;
+    }
+    controller_ = std::make_unique<GetStateByJoystick>(joyState, generation);
 }
 
-void Joystick::stopThreads()
+void Joystick::stop()
 {
-    emit  stopAll();
+    controller_.reset();
 }

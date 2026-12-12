@@ -46,9 +46,11 @@ int NetworkController::runClient(std::string &server_address) // TODO - send con
     return 0;
 }
 
-int NetworkController::runServer(std::string &address_mask) // TODO - send const &<vector> of robots id
+int NetworkController::runServer(std::string &address_mask,
+                                 std::shared_ptr<grpc::ServerCredentials> credentials)
 {
-    std::thread thr([&]()
+    if (!credentials) return -1;
+    std::thread thr([this, address_mask, credentials = std::move(credentials)]()
      {
       grpc::EnableDefaultHealthCheckService(true);
       grpc::reflection::InitProtoReflectionServerBuilderPlugin();
@@ -57,8 +59,7 @@ int NetworkController::runServer(std::string &address_mask) // TODO - send const
       serverPtr->setProtosPointers(controls, sensors, map);
       serverPtr->setSensorsUpdatedCallback([this]() { emit sensorsUpdated(); });
 
-      // Listen on the given address without any authentication mechanism.
-      builder.AddListeningPort(address_mask, grpc::InsecureServerCredentials());
+      builder.AddListeningPort(address_mask, credentials);
 
       // Register "service" as the instance through which we'll communicate with
       // clients. In this case it corresponds to an *synchronous* service.
@@ -66,6 +67,10 @@ int NetworkController::runServer(std::string &address_mask) // TODO - send const
 
       // Finally assemble the server.
       std::unique_ptr<grpc::Server> server(builder.BuildAndStart());
+      if (!server) {
+          std::cerr << "Cannot start configured gRPC server" << std::endl;
+          return;
+      }
       std::cout << "Server listening on " << address_mask << std::endl;
 
       // Wait for the server to shutdown. Note that some other thread must be
@@ -82,6 +87,7 @@ int NetworkController::runServer(std::string &address_mask) // TODO - send const
 
 int NetworkController::runArpingService(int arpPort, int gRPCPort, QString &arpHeader)
 {
+    grpcPort_ = gRPCPort;
     udpSocket->bind(QHostAddress::AnyIPv4, arpPort);
 
     QObject::connect(udpSocket, &QUdpSocket::readyRead, [&, gRPCPort](){
@@ -143,6 +149,54 @@ int NetworkController::runArpingService(int arpPort, int gRPCPort, QString &arpH
 
     std::cout << "" << std::endl;
     return 0;
+}
+
+bool NetworkController::inviteRobot(const QString &host, quint16 robotPort, QString *error)
+{
+    const auto fail = [error](const QString &reason) {
+        if (error) *error = reason;
+        return false;
+    };
+    if (!udpSocket || grpcPort_ <= 0)
+        return fail(tr("discovery service is not running"));
+    if (robotPort == 0)
+        return fail(tr("invalid robot port"));
+
+    QHostAddress address;
+    if (!address.setAddress(host.trimmed())) {
+        const QHostInfo info = QHostInfo::fromName(host.trimmed());
+        for (const QHostAddress &candidate : info.addresses()) {
+            if (candidate.protocol() == QAbstractSocket::IPv4Protocol) {
+                address = candidate;
+                break;
+            }
+        }
+        if (address.isNull())
+            return fail(tr("cannot resolve %1").arg(host));
+    }
+    if (address.protocol() != QAbstractSocket::IPv4Protocol)
+        return fail(tr("only IPv4 robots are supported"));
+
+    // List the robot even if its broadcast announcements never reach us.
+    std::shared_ptr<RobotEntry> robot;
+    for (const auto &entry : robots) {
+        if (entry->address() == address) {
+            robot = entry;
+            break;
+        }
+    }
+    if (!robot) {
+        robot = std::make_shared<RobotEntry>(udpSocket, address, robotPort);
+        robots.append(robot);
+    } else {
+        robot->setPort(robotPort);
+    }
+
+    const QByteArray response = "OK:" + QByteArray::number(grpcPort_);
+    if (udpSocket->writeDatagram(response, address, robotPort) != response.size())
+        return fail(udpSocket->errorString());
+    qDebug() << "Invited robot" << address.toString() << ":" << robotPort;
+    return true;
 }
 
 QList< std::shared_ptr<RobotEntry> > NetworkController::getRobots() const

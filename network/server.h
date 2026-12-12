@@ -3,6 +3,11 @@
 
 #include <iostream>
 #include <functional>
+#include <cstdint>
+#include <chrono>
+#include <string>
+#include "telemetry_receipt.h"
+#include "teleop_intent.h"
 
 #include <grpcpp/grpcpp.h>
 #include <grpcpp/health_check_service_interface.h>
@@ -15,12 +20,25 @@ using namespace Robot;
 // Logic and data behind the server's behavior.
 class grpcServer final : public ClientOnRobot::Service
 {
+public:
+  using TelemetryReceipt = Telemetry::Receipt;
+
+private:
   std::shared_ptr<Controls> controls;
   std::shared_ptr<Sensors> sensors;
   std::shared_ptr<map_service::GetMapResponse> map;
 
   std::mutex muServer;
+  TeleopIntent teleop_intent_;
+  Telemetry::LegacyBatteryCache legacy_batteries_; // Protected by muServer.
+  TelemetryReceipt telemetry_receipt_; // Protected by muServer alongside Sensors.
+  const grpc::ServerContext *telemetry_stream_ = nullptr; // Compared only; never dereferenced.
+  std::mutex authenticated_stream_mutex_; // V1: one authenticated data stream at a time.
+  std::uint64_t state_generation_ = 0; // Rebinding invalidates in-flight streams.
   std::mutex muMap;
+  std::uint64_t map_generation_ = 0; // Reject auxiliary streams from an old data session.
+  std::string map_robot_id_; // Protected by muMap; identity established by the data stream.
+  bool mapPeerAllowed(grpc::ServerContext *context) const; // Caller holds muMap.
   std::mutex muSensorsUpdatedCb;
   std::function<void()> sensors_updated_cb_;
 
@@ -51,6 +69,10 @@ public:
     int checkConn();
 
     std::mutex& getMutex() { return muServer; }
+    const TelemetryReceipt &telemetryReceiptLocked() const { return telemetry_receipt_; }
+    const Telemetry::BatterySnapshot *legacyBatteryLocked(const std::string &address) const
+    { return legacy_batteries_.find(address); }
+    TeleopIntent& getTeleopIntent() { return teleop_intent_; }
     std::mutex& getMapMutex() { return muMap; }
 };
 

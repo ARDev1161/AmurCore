@@ -8,11 +8,11 @@ get_directory_property(IS_SUBPROJECT PARENT_DIRECTORY)
 set(JOYSTICK_SOURCES
     v_joystick_adapter.cpp     v_joystick_adapter.h
     getstatebyjoy.cpp          getstatebyjoy.h
-    joystickstateworker.cpp    joystickstateworker.h
     joystick.cpp               joystick.h
 
     joystickdialog.cpp joystickdialog.h
-    joystickdialog.ui
+    axisresponse.h
+    joystickprofile.h joystickprofile.cpp
 )
 
 add_library(${PROJECT_NAME}
@@ -22,6 +22,7 @@ add_library(${PROJECT_NAME}
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
             AMURProtos
+            ${SDL2_LIBRARIES}
             Qt${QT_VERSION_MAJOR}::Core
             Qt${QT_VERSION_MAJOR}::Widgets
            )

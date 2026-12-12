@@ -1,9 +1,12 @@
 #include "mapwidget.h"
+#include <QFontMetrics>
+#include <QPainterPath>
+#include <algorithm>
+#include <unordered_set>
 #include <QPainter>
 #include <QDebug>
 #include <QWheelEvent>
 #include <QMouseEvent>
-#include <algorithm>
 #include <QtMath>
 #include <QPolygonF>
 
@@ -53,8 +56,10 @@ void MapWidget::setMapData(const std::vector<int8_t>& data,
     std::lock_guard<std::mutex> lock(m_mutex);
 
     // Проверка валидности
-    if (width <= 0 || height <= 0 || data.empty()) {
+    if (width <= 0 || height <= 0 || data.empty() || !std::isfinite(resolution) || resolution <= 0.0 ||
+        !std::isfinite(originX) || !std::isfinite(originY)) {
         m_mapImage = QImage();
+        m_firstMapLoaded = false;
         update();
         return;
     }
@@ -64,6 +69,7 @@ void MapWidget::setMapData(const std::vector<int8_t>& data,
         qWarning() << "MapWidget::setMapData size mismatch:" << data.size()
                    << "vs" << expectedSize << "for" << width << "x" << height;
         m_mapImage = QImage();
+        m_firstMapLoaded = false;
         update();
         return;
     }
@@ -148,6 +154,13 @@ void MapWidget::setRobotPose(double posX, double posY, PoseQuaternion quaternion
 
     setRobotLocation(posX, posY);
     setRobotOrientation(quaternion);
+    m_hasRobotPose = true;
+}
+
+void MapWidget::clearRobotPose()
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_hasRobotPose = false;
 }
 
 void MapWidget::setZones(const std::vector<ZoneOverlay> &zones)
@@ -250,7 +263,7 @@ void MapWidget::drawMapLayer(QPainter &painter)
 
 void MapWidget::drawZonesLayer(QPainter &painter)
 {
-    if (m_mapImage.isNull())
+    if (!m_showZoneOutlines || m_mapImage.isNull())
         return;
 
     withMapTransform(painter, [this](QPainter &mapPainter) {
@@ -291,8 +304,6 @@ void MapWidget::drawZones(QPainter &painter)
     if (m_mapImage.isNull() || m_zones.empty())
         return;
 
-    const bool debugZones = true;
-
     for (const auto &zone : m_zones) {
         if (zone.contour.size() < 3)
             continue;
@@ -318,21 +329,125 @@ void MapWidget::drawZones(QPainter &painter)
     }
 }
 
+
+namespace {
+std::optional<QPointF> labelAnchor(const QPolygonF &polygon, const std::optional<QPointF> &centroid)
+{
+    if (centroid && polygon.containsPoint(*centroid, Qt::OddEvenFill)) return centroid;
+    const QRectF bounds = polygon.boundingRect();
+    if (polygon.containsPoint(bounds.center(), Qt::OddEvenFill)) return bounds.center();
+
+    // Concave zones may have a bounding-box center outside the contour.
+    // Find the center of a wide interior span instead of placing the label
+    // in a neighboring zone. Sample away from the top/bottom boundaries.
+    double bestWidth = 0.0;
+    std::optional<QPointF> best;
+    for (int i = 1; i <= 9; ++i) {
+        const double y = bounds.top() + bounds.height() * i / 10.0;
+        QVector<double> crossings;
+        for (int j = 0; j < polygon.size(); ++j) {
+            const auto &a = polygon[j];
+            const auto &b = polygon[(j + 1) % polygon.size()];
+            if ((a.y() > y) != (b.y() > y))
+                crossings.append(a.x() + (b.x() - a.x()) * (y - a.y()) / (b.y() - a.y()));
+        }
+        std::sort(crossings.begin(), crossings.end());
+        for (int j = 1; j < crossings.size(); j += 2) {
+            const double width = crossings[j] - crossings[j - 1];
+            if (width > bestWidth) {
+                const QPointF point((crossings[j] + crossings[j - 1]) / 2.0, y);
+                if (polygon.containsPoint(point, Qt::OddEvenFill)) {
+                    bestWidth = width;
+                    best = point;
+                }
+            }
+        }
+    }
+    return best;
+}
+}
+
+void MapWidget::drawZoneAnnotations(QPainter &painter)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (m_mapImage.isNull() || m_zones.empty() || (!m_showZoneNames && !m_showZonePassages)) return;
+
+    const auto screen = [this](const QPointF &world) { return mapToWidget(worldToMap(world)); };
+    std::unordered_set<std::uint64_t> knownZones;
+    for (const auto &zone : m_zones)
+        if (zone.id != 0 && zone.contour.size() >= 3) knownZones.insert(zone.id);
+
+    painter.save();
+    painter.setClipRect(QRectF(mapToWidget(QPointF()), mapToWidget(QPointF(m_mapImage.width(), m_mapImage.height()))));
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    if (m_showZonePassages) {
+        for (const auto &zone : m_zones) {
+            if (!knownZones.count(zone.id)) continue;
+            for (const auto &passage : zone.passages) {
+                if (passage.targetId == zone.id || !knownZones.count(passage.targetId) || passage.geometry.isEmpty())
+                    continue;
+                QPolygonF line;
+                for (const auto &point : passage.geometry) line << screen(point);
+                // Passage chain codes describe the opening, not a path from a
+                // zone centroid. Draw exactly the supplied geometry.
+                if (line.size() > 1) {
+                    painter.setPen(QPen(QColor(36, 26, 10), 4.5, Qt::SolidLine, Qt::RoundCap));
+                    painter.drawPolyline(line);
+                    painter.setPen(QPen(QColor(255, 189, 50), 2.5, Qt::SolidLine, Qt::RoundCap));
+                    painter.drawPolyline(line);
+                }
+                const QPointF point = line.size() > 1 ? (line[0] + line[1]) / 2.0 : line[0];
+                QPolygonF marker;
+                marker << point + QPointF(0, -5) << point + QPointF(5, 0)
+                       << point + QPointF(0, 5) << point + QPointF(-5, 0);
+                painter.setPen(QPen(QColor(36, 26, 10), 1.2));
+                painter.setBrush(QColor(255, 189, 50));
+                painter.drawPolygon(marker);
+            }
+        }
+    }
+
+    if (m_showZoneNames) {
+        const QFontMetrics metrics(painter.font());
+        QVector<QRectF> labels;
+        for (const auto &zone : m_zones) {
+            if (zone.contour.size() < 3 || zone.name.isEmpty()) continue;
+            QPolygonF polygon;
+            for (const auto &point : zone.contour) polygon << screen(point);
+            const QRectF bounds = polygon.boundingRect();
+            if (!bounds.intersects(rect()) || bounds.height() < metrics.height() + 6 || bounds.width() < 40)
+                continue; // At whole-map zoom, do not stack unreadable labels.
+            const auto centroid = zone.centroid ? std::optional<QPointF>(screen(*zone.centroid)) : std::nullopt;
+            const auto anchor = labelAnchor(polygon, centroid);
+            if (!anchor) continue;
+            const auto label = metrics.elidedText(zone.name, Qt::ElideRight, static_cast<int>(qMin(bounds.width() - 8, 220.0)));
+            const QSizeF size(metrics.horizontalAdvance(label) + 8, metrics.height() + 6);
+            const QRectF box(*anchor - QPointF(size.width() / 2, size.height() / 2), size);
+            QPainterPath interior;
+            interior.addPolygon(polygon);
+            interior.closeSubpath();
+            // A center inside a concave contour does not guarantee that the
+            // label rectangle is inside it. Hide labels that cannot fit.
+            if (!QRectF(rect()).contains(box) || !interior.contains(box) ||
+                std::any_of(labels.cbegin(), labels.cend(), [&box](const QRectF &other) { return box.intersects(other); }))
+                continue;
+            labels.append(box.adjusted(-3, -3, 3, 3));
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(22, 25, 31, 224));
+            painter.drawRoundedRect(box, 3, 3);
+            painter.setPen(Qt::white);
+            painter.drawText(box, Qt::AlignCenter, label);
+        }
+    }
+    painter.restore();
+}
+
 void MapWidget::drawRobot(QPainter &painter)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
-    if (m_mapImage.isNull()) {
-        return; // Нет карты — пока не рисуем робота
-    }
+    if (m_mapImage.isNull() || !m_hasRobotPose) return;
 
-    // Преобразование положения робота из метров в пиксели с учетом происхождения карты
-    double robotPixelX = (m_robot_x - m_originX) / m_mapResolution;
-    // Инверсия Y: высота - 1 - (мировая_коорд / разрешение)
-    double robotPixelY = m_mapImage.height() - (m_robot_y - m_originY) / m_mapResolution;
-
-    // "Экрание" координаты = offset + scaleFactor * (координаты на карте)
-    double screenX = m_offset.x() + m_scaleFactor * robotPixelX;
-    double screenY = m_offset.y() + m_scaleFactor * robotPixelY;
+    const auto robotScreen = mapToWidget(worldToMap(QPointF(m_robot_x, m_robot_y)));
 
     // Определяем размер робота в пикселях
     double robot_size = 20.0;
@@ -342,7 +457,7 @@ void MapWidget::drawRobot(QPainter &painter)
 
     // Создаём трансформацию для робота
     QTransform transform;
-    transform.translate(screenX, screenY);
+    transform.translate(robotScreen.x(), robotScreen.y());
     transform.rotateRadians(m_robot_theta);
 
     painter.save();
@@ -360,7 +475,7 @@ void MapWidget::drawWaypoints(QPainter &painter)
     std::lock_guard<std::mutex> lock(m_mutex);
 
     // Если нет целей, выходим
-    if (!m_goalsWorld || m_goalsWorld->empty()) {
+    if (m_mapImage.isNull() || !m_goalsWorld || m_goalsWorld->empty()) {
         return;
     }
 
@@ -384,14 +499,7 @@ void MapWidget::drawWaypoints(QPainter &painter)
     // Проходим по всем целям
     for (const QPointF &goal : *m_goalsWorld)
     {
-        // 1) Переводим из мировых координат (ROS) -> пиксели карты
-        double mapPixelX = (goal.x() - m_originX) / m_mapResolution;
-        double mapPixelY = m_mapImage.height() - (goal.y() - m_originY) / m_mapResolution;
-
-        // 2) Переводим пиксели карты -> экран
-        double screenX = m_offset.x() + m_scaleFactor * mapPixelX;
-        double screenY = m_offset.y() + m_scaleFactor * mapPixelY;
-        QPointF screenPoint(screenX, screenY);
+        const auto screenPoint = mapToWidget(worldToMap(goal));
 
         // 3) Рисуем маркер (кружок) постоянного радиуса
         painter.drawEllipse(screenPoint, markerRadius, markerRadius);
@@ -466,13 +574,9 @@ QPointF MapWidget::mapToWidget(const QPointF &mapPt) const
 
 void MapWidget::centerOnRobot()
 {
-    if (m_mapImage.isNull())
-        return;
+    if (m_mapImage.isNull() || !m_hasRobotPose) return;
 
-    // 1) Робот в координатах карты (пиксели) до масштабирования
-    double robotMapX = (m_robot_x - m_originX) / m_mapResolution;
-    double robotMapY = (m_mapImage.height() - 1)
-                       - (m_robot_y - m_originY) / m_mapResolution;
+    const auto robotMap = worldToMap(QPointF(m_robot_x, m_robot_y));
 
     // 2) Центр виджета
     QPointF widgetCenter(width()/2.0, height()/2.0);
@@ -483,8 +587,8 @@ void MapWidget::centerOnRobot()
     // => m_offset = widgetCenter - mapXY * m_scaleFactor
 
     QPointF desiredOffset = widgetCenter
-                            - QPointF(robotMapX * m_scaleFactor,
-                                      robotMapY * m_scaleFactor);
+                            - QPointF(robotMap.x() * m_scaleFactor,
+                                      robotMap.y() * m_scaleFactor);
     m_offset = desiredOffset.toPoint();
 
     update();
@@ -502,6 +606,24 @@ void MapWidget::setShowAxis(bool enable)
     update();
 }
 
+void MapWidget::setShowZoneOutlines(bool enable)
+{
+    m_showZoneOutlines = enable;
+    update();
+}
+
+void MapWidget::setShowZoneNames(bool enable)
+{
+    m_showZoneNames = enable;
+    update();
+}
+
+void MapWidget::setShowZonePassages(bool enable)
+{
+    m_showZonePassages = enable;
+    update();
+}
+
 void MapWidget::setupLayers()
 {
     m_layers.clear();
@@ -509,6 +631,7 @@ void MapWidget::setupLayers()
     m_layers.emplace_back([this](QPainter& painter){ drawZonesLayer(painter); });
     m_layers.emplace_back([this](QPainter& painter){ drawGridLayer(painter); });
     m_layers.emplace_back([this](QPainter& painter){ drawAxisLayer(painter); });
+    m_layers.emplace_back([this](QPainter& painter){ drawZoneAnnotations(painter); });
     m_layers.emplace_back([this](QPainter& painter){ drawRobotLayer(painter); });
     m_layers.emplace_back([this](QPainter& painter){ drawWaypointsLayer(painter); });
 }
@@ -571,24 +694,23 @@ void MapWidget::mousePressEvent(QMouseEvent* event)
         }
 
         // Если нажата правая кнопка — добавляем цель
-        if(event->button() == Qt::RightButton){
-            QPointF worldPoint = widgetToWorld(event->pos());
+        if(event->button() == Qt::RightButton && m_goalsWorld) {
+            const QPointF worldPoint = widgetToWorld(event->localPos());
+            int goalIndex;
             {
                 std::lock_guard<std::mutex> lock(m_mutex);
                 m_goalsWorld->push_back(worldPoint);
-                int goalIndex = static_cast<int>(m_goalsWorld->size());
-                qDebug() << "Добавлена цель" << goalIndex << "в" << worldPoint;
-                emit goalAdded(worldPoint, goalIndex);
+                goalIndex = static_cast<int>(m_goalsWorld->size());
             }
+            emit goalAdded(worldPoint, goalIndex);
             update();
-            // Если же это начало панорамирования, можно обрабатывать отдельно
-            // Но если вы хотите отличать клик от панорамирования, возможно, стоит добавить небольшой таймер или порог перемещения.
         }
     }
 }
 
 void MapWidget::mouseMoveEvent(QMouseEvent* event)
 {
+    if (m_mapImage.isNull()) return;
     // панорамирование при зажатой левой кнопке
     if(m_panning) {
         QPoint delta = event->pos() - m_lastMousePos;

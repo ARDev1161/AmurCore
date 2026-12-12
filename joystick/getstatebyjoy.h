@@ -7,13 +7,29 @@
 #include <QDebug>
 #include "v_joystick_adapter.h"
 #include "joystick_factory.h"
+#include "axisresponse.h"
+#include "deadman.h"
+#include "motionmap.h"
 #include <memory>
+#include <mutex>
+#include <chrono>
+#include <cstdint>
 #include "network/protobuf/robot.pb.h"
 
 struct JoyState{
-    int joyId = -1;
+    int joyId = -1; // SDL instance ID; never a device index
+    std::shared_ptr<std::mutex> mutex = std::make_shared<std::mutex>();
+    std::uint64_t generation = 0;
+    bool connected = false;
+    std::chrono::steady_clock::time_point sample_time{};
 
     QVector<bool> buttonVector; // Buttons state
+    QString profileId; // Named profile selected when applying calibration
+    QVector<joystick::AxisResponse> axisResponses; // Applied profile, immutable during a generation
+    joystick::DeadmanBinding deadman; // Applied profile's robot enable binding (same generation rule)
+    joystick::MotionMapping motion;   // Applied profile's axis -> robot DoF mapping (same generation rule)
+    QVector<int> rawAxes;
+    QVector<int> processedAxes;
 
     int joystickXaxis = 0;
     int joystickYaxis = 0;
@@ -34,25 +50,19 @@ class GetStateByJoystick : public QObject
     enum { MAX_JOYSTICK_BUTTONS = 30 };
 
     int LoopTime=50;
-    bool loopFlag;
+    QTimer *pollTimer = nullptr;
+    std::uint64_t generation_;
 
     std::shared_ptr<JoyState> joyState;
 public:
-    GetStateByJoystick(const std::shared_ptr<JoyState> state, QObject *parent = nullptr);
+    GetStateByJoystick(const std::shared_ptr<JoyState> state, std::uint64_t generation, QObject *parent = nullptr);
     ~GetStateByJoystick();
     void stop();
 
-private:
-    void setAvaliableJoystick();
-
 private slots:
-    void connectToJoystick();
-    void disconnectFromJoystick();
-
-    void axisSetup(int id, int state);
-    void hatSetup(int id, int state);
-    void buttonSetup(int id, bool state);
-    void ballSetup(int id, int stateX, int stateY);
+    void poll();
+private:
+    void invalidate(bool clearSelection = false);
 };
 
 #endif // GETSTATEBYJOY_H

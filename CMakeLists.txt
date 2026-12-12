@@ -69,11 +69,18 @@ endif()
 
 find_library(libСonfig_LIB config++)
 
-# Copy config from source to build
-configure_file(
-        AmurCore.cfg.in
-        AmurCore.cfg
-        )
+# Copy config from source to build. AMURCORE_LOCAL_CFG (cache, optional) points at a
+# machine-local config kept outside the build dir, so reconfiguring does not wipe local
+# settings such as TLS paths.
+set(AMURCORE_LOCAL_CFG "" CACHE FILEPATH "Optional local AmurCore.cfg used instead of AmurCore.cfg.in")
+if(AMURCORE_LOCAL_CFG AND EXISTS "${AMURCORE_LOCAL_CFG}")
+    configure_file("${AMURCORE_LOCAL_CFG}" AmurCore.cfg COPYONLY)
+else()
+    configure_file(
+            AmurCore.cfg.in
+            AmurCore.cfg
+            )
+endif()
 
 #set(GRPC_FETCHCONTENT true CACHE BOOL "Use FetchContent for download gRPC, or use system gRPC? YES/no.")
 #include(cmake/grpc.cmake)
@@ -165,6 +172,75 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
                         ${SDL2_LIBRARIES}
                         Qt${QT_VERSION_MAJOR}::Widgets
 )
+
+# Opt-in headless gRPC acceptance checks; no Qt event loop or robot required.
+option(RC_API_V2_TESTING "Build loopback protocol integration tests" OFF)
+if(RC_API_V2_TESTING)
+    enable_testing()
+    add_executable(rc_api_v2_transport_test
+        tests/grpc_server_smoke.cpp
+        network/server.cpp
+    )
+    target_include_directories(rc_api_v2_transport_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_BINARY_DIR}
+    )
+    target_link_libraries(rc_api_v2_transport_test PRIVATE AMURProtos)
+    add_test(NAME rc_api_v2_transport COMMAND rc_api_v2_transport_test)
+    set_tests_properties(rc_api_v2_transport PROPERTIES TIMEOUT 12)
+
+    # UI behavior is tested headlessly; only Qt widgets and generated protobufs.
+    add_executable(rc_api_v2_ui_test
+        tests/robot_info_dialog_smoke.cpp
+        logic/robotinfodialog.cpp
+        logic/robotinfodialog.h
+        logic/robotinfodialog.ui
+    )
+    target_include_directories(rc_api_v2_ui_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_BINARY_DIR}
+    )
+    target_link_libraries(rc_api_v2_ui_test PRIVATE AMURProtos Qt5::Widgets)
+    add_executable(rc_api_v2_battery_ui_test tests/battery_status_smoke.cpp)
+    target_include_directories(rc_api_v2_battery_ui_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(rc_api_v2_battery_ui_test PRIVATE AMURProtos Qt5::Widgets)
+    add_test(NAME rc_api_v2_battery_ui COMMAND rc_api_v2_battery_ui_test)
+    set_tests_properties(rc_api_v2_battery_ui PROPERTIES TIMEOUT 12 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+    add_executable(rc_api_v2_battery_indicator_test tests/battery_indicator_smoke.cpp)
+    target_include_directories(rc_api_v2_battery_indicator_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(rc_api_v2_battery_indicator_test PRIVATE AMURProtos Qt5::Widgets)
+    add_test(NAME rc_api_v2_battery_indicator COMMAND rc_api_v2_battery_indicator_test)
+    set_tests_properties(rc_api_v2_battery_indicator PROPERTIES TIMEOUT 12 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    add_executable(rc_api_v2_base_status_test tests/base_status_smoke.cpp)
+    target_include_directories(rc_api_v2_base_status_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(rc_api_v2_base_status_test PRIVATE AMURProtos Qt5::Core)
+    add_test(NAME rc_api_v2_base_status COMMAND rc_api_v2_base_status_test)
+    set_tests_properties(rc_api_v2_base_status PROPERTIES TIMEOUT 12)
+
+    add_executable(rc_api_v2_nav_ui_test tests/nav_dialog_smoke.cpp)
+    target_include_directories(rc_api_v2_nav_ui_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(rc_api_v2_nav_ui_test PRIVATE LogicCore NetworkController AMURProtos Qt5::Widgets)
+    add_test(NAME rc_api_v2_nav_ui COMMAND rc_api_v2_nav_ui_test)
+    set_tests_properties(rc_api_v2_nav_ui PROPERTIES TIMEOUT 12 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    add_executable(rc_api_v2_joystick_profile_test tests/joystick_profile_smoke.cpp joystick/joystickprofile.cpp)
+    target_include_directories(rc_api_v2_joystick_profile_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(rc_api_v2_joystick_profile_test PRIVATE Qt5::Core)
+    add_test(NAME rc_api_v2_joystick_profile COMMAND rc_api_v2_joystick_profile_test)
+    add_executable(rc_api_v2_axis_response_test tests/axis_response_smoke.cpp)
+    target_include_directories(rc_api_v2_axis_response_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    add_test(NAME rc_api_v2_axis_response COMMAND rc_api_v2_axis_response_test)
+    add_executable(rc_api_v2_joystick_hotplug_test tests/joystick_hotplug_smoke.cpp)
+    target_include_directories(rc_api_v2_joystick_hotplug_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(rc_api_v2_joystick_hotplug_test PRIVATE JoystickHandler AMURProtos Qt5::Widgets ${SDL2_LIBRARIES})
+    add_test(NAME rc_api_v2_joystick_hotplug COMMAND rc_api_v2_joystick_hotplug_test)
+    set_tests_properties(rc_api_v2_joystick_hotplug PROPERTIES TIMEOUT 12 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    add_test(NAME rc_api_v2_ui COMMAND rc_api_v2_ui_test)
+    set_tests_properties(rc_api_v2_ui PROPERTIES
+        TIMEOUT 12
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    )
+endif()
 
 set_target_properties(${PROJECT_NAME} PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER AmurClient.online
