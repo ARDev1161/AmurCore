@@ -2,7 +2,7 @@
 
 > **Source of truth for all AI contributors.** Read this plan and `AGENTS.md` before making changes. Update status and handoff notes in the *same commit* as functional work. Do not claim a phase complete without passing its acceptance checks.
 >
-> Coordinated branches: [AmurCore](https://github.com/ARDev1161/AmurCore/tree/feat/rc-api-v2) · [rc_agent](https://github.com/ARDev1161/rc_agent/tree/feat/rc-api-v2) · [robot_orchestrator](https://github.com/ARDev1161/robot_orchestrator/tree/feat/rc-api-v2) · [ros2_rknn_llm](https://github.com/ARDev1161/ros2_rknn_llm/tree/feat/rc-api-v2). The canonical architectural decisions are in [AmurCore/PLAN.md](https://github.com/ARDev1161/AmurCore/blob/feat/rc-api-v2/PLAN.md); each repository keeps a locally actionable copy of the plan.
+> Coordinated branches: [AmurCore](https://github.com/ARDev1161/AmurCore/tree/dev) · [rc_agent](https://github.com/ARDev1161/rc_agent/tree/dev) · [robot_orchestrator](https://github.com/ARDev1161/robot_orchestrator/tree/feat/rc-api-v2) · [ros2_rknn_llm](https://github.com/ARDev1161/ros2_rknn_llm/tree/feat/rc-api-v2). The canonical architectural decisions are in [AmurCore/PLAN.md](https://github.com/ARDev1161/AmurCore/blob/dev/PLAN.md); each repository keeps a locally actionable copy of the plan.
 
 ## Active owner-approved base prototype — 2026-11-27
 
@@ -1760,3 +1760,6 @@ New headless integration tests complement the earlier protobuf-only and full-bui
 - ASan builds define `GRPC_ASAN_SUPPRESSED`: with ASan, grpc 1.30 headers add a `leak_checker` member to `gpr_mu` (sync_posix.h), so ASan-built code and the distro libgrpc++ disagree on the `ClientContext` layout (garbage reads, "API misuse" asserts in any streaming call; rc_api_v2_transport aborted). Not an AmurCore bug.
 - LSan suppressions are third-party one-off allocations only: fontconfig/expat configuration, Qt5 offscreen screen and cursor.
 - Local container run of the exact job (Ubuntu 22.04 packages): build OK, GUI alive after 5 s, 9/9 rc_api_v2 tests pass.
+
+## Handoff — 2026-12-13, development moves to dev
+- feat/rc-api-v2 was fast-forward merged into dev in both AmurCore and rc_agent (AmurCore af5c425, rc_agent ce0c4aa, CI green including the ASan jobs) and is removed. Work on dev; CI runs on pushes to dev and on PRs; the peer checkouts in CI use the other repository's dev. The old API stays on master. Older handoffs above that say "feat/rc-api-v2" refer to what is now dev.
