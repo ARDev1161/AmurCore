@@ -777,7 +777,21 @@ void AmurCore::setupDashboard()
             ? navigationDialog->draftEditRevision() : QString{};
         const auto appendRevision = grid.valid() && navigationDialog
             ? navigationDialog->draftAppendRevision() : QString{};
-        widget->setMapPreview(grid,pose,std::move(zones),draft,revision,appendRevision);
+        MapPreview::DraftHistoryChoice undo,redo;
+        if (grid.valid() && navigationDialog) {
+            undo.revision = navigationDialog->draftHistoryTarget(false,undo.target);
+            redo.revision = navigationDialog->draftHistoryTarget(true,redo.target);
+        }
+        widget->setMapPreview(grid,pose,std::move(zones),draft,revision,appendRevision,undo,redo);
+    });
+    connect(widget, &DashboardWidget::draftHistoryRequested, this,
+            [this,widget](bool redo, const QString &revision) {
+        // Validate the action against the currently projected destination,
+        // not the state at the time the buttons were enabled.
+        emit widget->mapPreviewRefreshRequested();
+        const auto source = widget->draftHistorySource(redo,revision);
+        if (navigationDialog && !source.isEmpty() && navigationDialog->applyDraftHistory(redo,source))
+            emit widget->mapPreviewRefreshRequested();
     });
     connect(widget, &DashboardWidget::draftWaypointReorderRequested, this,
             [this,widget](int ordinal, int direction, const QString &revision) {

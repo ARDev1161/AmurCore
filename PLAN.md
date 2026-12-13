@@ -1853,3 +1853,11 @@ separate QML branch is not merged. Automated coverage checks local append,
 stale maps, input bounds, context locks, shared Undo and unchanged
 Controls. Hardware and live navigation acceptance remain not run.
 See [the QML migration guide](docs/QML_MIGRATION.md).
+
+### QML migration branch: local history (2026-12-13)
+
+The opt-in **Route draft** panel now uses the existing NavDialog Undo/Redo
+history, including transitions into or out of an empty draft. The UI
+rechecks the map and destination snapshot before each step. Controls,
+network protocol, active-task behavior, and the default Widgets startup
+are unchanged. See [the QML migration guide](docs/QML_MIGRATION.md).

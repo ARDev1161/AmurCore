@@ -153,7 +153,9 @@ void DashboardWidget::requestDiscoveryInvite(const QString &endpoint)
 
 void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPreview::Pose &pose,
                                     MapPreview::Zones zones,const QVector<QPointF> &draft,
-                                    const QString &draftRevision,const QString &appendRevision)
+                                    const QString &draftRevision,const QString &appendRevision,
+                                    const MapPreview::DraftHistoryChoice &undo,
+                                    const MapPreview::DraftHistoryChoice &redo)
 {
     const auto grid = incoming.valid() ? incoming : MapPreview::Grid{};
     const auto point = MapPreview::project(grid,pose);
@@ -198,7 +200,41 @@ void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPr
         draftAppendRevision_ = appendToken;
         emit draftAppendRevisionChanged();
     }
+    const auto validHistory = [&](const MapPreview::DraftHistoryChoice &choice) {
+        if (!grid.valid() || displayedCount != draft.size() || displayedCount > MapPreview::WaypointPreviewLimit ||
+            choice.revision.isEmpty() || choice.target.size() > MapPreview::WaypointPreviewLimit)
+            return QString{};
+        for (const auto &p : choice.target)
+            if (!MapPreview::project(grid,{true,p.x(),p.y()}).value(QStringLiteral("valid")).toBool())
+                return QString{};
+        return choice.revision;
+    };
+    draftUndoSource_ = validHistory(undo);
+    draftRedoSource_ = validHistory(redo);
+    const auto mapBound = [this](const QString &source) {
+        return source.isEmpty() ? QString{} : source + QLatin1Char(':') + QString::number(appendMapEpoch_);
+    };
+    const auto undoToken = mapBound(draftUndoSource_);
+    const auto redoToken = mapBound(draftRedoSource_);
+    if (draftUndoRevision_ != undoToken || draftRedoRevision_ != redoToken) {
+        draftUndoRevision_ = undoToken;
+        draftRedoRevision_ = redoToken;
+        emit draftHistoryChanged();
+    }
     if (rasterChanged || poseChanged) emit mapPreviewChanged();
+}
+
+QString DashboardWidget::draftHistorySource(bool redo, const QString &revision) const
+{
+    if (revision.isEmpty() || revision != (redo ? draftRedoRevision_ : draftUndoRevision_))
+        return {};
+    return redo ? draftRedoSource_ : draftUndoSource_;
+}
+
+void DashboardWidget::requestDraftHistory(bool redo, const QString &revision)
+{
+    if (!draftHistorySource(redo,revision).isEmpty())
+        emit draftHistoryRequested(redo,revision);
 }
 
 void DashboardWidget::requestDraftWaypointReorder(int ordinal, int direction, const QString &revision)

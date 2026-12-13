@@ -36,6 +36,8 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QVariantMap mapWaypoints READ mapWaypoints NOTIFY mapWaypointsChanged)
     Q_PROPERTY(QString draftEditRevision READ draftEditRevision NOTIFY draftEditRevisionChanged)
     Q_PROPERTY(QString draftAppendRevision READ draftAppendRevision NOTIFY draftAppendRevisionChanged)
+    Q_PROPERTY(QString draftUndoRevision READ draftUndoRevision NOTIFY draftHistoryChanged)
+    Q_PROPERTY(QString draftRedoRevision READ draftRedoRevision NOTIFY draftHistoryChanged)
     Q_PROPERTY(QString navigationStatus READ navigationStatus NOTIFY navigationStatusChanged)
 
 public:
@@ -67,11 +69,15 @@ public:
     QString draftEditRevision() const { return draftEditRevision_; }
     QString draftAppendRevision() const { return draftAppendRevision_; }
     QString draftAppendSourceRevision() const { return draftAppendSourceRevision_; }
+    QString draftUndoRevision() const { return draftUndoRevision_; }
+    QString draftRedoRevision() const { return draftRedoRevision_; }
+    QString draftHistorySource(bool redo, const QString &revision) const;
     QString navigationStatus() const { return navigationStatus_; }
     void setNavigationStatus(const QString &status);
     void setMapPreview(const MapPreview::Grid &grid,const MapPreview::Pose &pose,
                        MapPreview::Zones zones={},const QVector<QPointF> &draft={},
-                       const QString &draftRevision={}, const QString &appendRevision={});
+                       const QString &draftRevision={}, const QString &appendRevision={},
+                       const MapPreview::DraftHistoryChoice &undo={}, const MapPreview::DraftHistoryChoice &redo={});
 
     void setTelemetry(const QString &robot, const QString &base, const QString &baseDetails,
                       const QString &battery, double fraction, bool charging, const QString &format);
@@ -80,6 +86,7 @@ public:
     void setVideoSources(const QStringList &sources, int index);
     void setFrame(const QImage &frame);
 
+    Q_INVOKABLE void requestDraftHistory(bool redo, const QString &revision);
     Q_INVOKABLE bool requestDraftWaypointAppend(double x, double y, const QString &revision);
     bool allowsDraftWaypointAppend(double x, double y, const QString &revision) const;
     Q_INVOKABLE void requestDraftWaypointRemove(int ordinal, const QString &revision);
@@ -105,6 +112,8 @@ signals:
     void navigationStatusChanged();
     void draftEditRevisionChanged();
     void draftAppendRevisionChanged();
+    void draftHistoryChanged();
+    void draftHistoryRequested(bool redo, const QString &revision);
     void draftWaypointAppendRequested(double x, double y, const QString &revision);
     void draftWaypointRemoveRequested(int ordinal, const QString &revision);
     void draftWaypointEditRequested(int ordinal, double x, double y, const QString &revision);
@@ -145,6 +154,8 @@ private:
     QString draftEditRevision_;
     QString draftAppendRevision_;
     QString draftAppendSourceRevision_;
+    QString draftUndoRevision_, draftRedoRevision_;
+    QString draftUndoSource_, draftRedoSource_;
     quint64 appendMapEpoch_{0};
     MapPreview::Grid grid_;
     MapPreview::Zones zones_;
