@@ -75,6 +75,9 @@ class AmurCore : public QMainWindow
     QLabel *baseStatusLabel = nullptr;
     QLabel *videoFormatLabel = nullptr;
     bool authenticatedNetwork_ = false;
+    // Plaintext server: robots without certificates may be controlled, and
+    // the session is shown as insecure.
+    bool insecureControl_ = false;
     QComboBox *videoSourceCombo = nullptr;
     bool updatingVideoSources = false;
     int videoBitrateKbps = 800;

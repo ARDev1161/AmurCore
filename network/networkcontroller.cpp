@@ -49,8 +49,15 @@ int NetworkController::runClient(std::string &server_address) // TODO - send con
 int NetworkController::runServer(std::string &address_mask,
                                  std::shared_ptr<grpc::ServerCredentials> credentials)
 {
-    if (!credentials) return -1;
-    std::thread thr([this, address_mask, credentials = std::move(credentials)]()
+    return runServer(std::vector<Listener>{{address_mask, std::move(credentials)}});
+}
+
+int NetworkController::runServer(const std::vector<Listener> &listeners)
+{
+    if (listeners.empty()) return -1;
+    for (const auto &l : listeners)
+        if (!l.second) return -1;
+    std::thread thr([this, listeners]()
      {
       grpc::EnableDefaultHealthCheckService(true);
       grpc::reflection::InitProtoReflectionServerBuilderPlugin();
@@ -59,7 +66,8 @@ int NetworkController::runServer(std::string &address_mask,
       serverPtr->setProtosPointers(controls, sensors, map);
       serverPtr->setSensorsUpdatedCallback([this]() { emit sensorsUpdated(); });
 
-      builder.AddListeningPort(address_mask, credentials);
+      for (const auto &l : listeners)
+          builder.AddListeningPort(l.first, l.second);
 
       // Register "service" as the instance through which we'll communicate with
       // clients. In this case it corresponds to an *synchronous* service.
@@ -71,7 +79,8 @@ int NetworkController::runServer(std::string &address_mask,
           std::cerr << "Cannot start configured gRPC server" << std::endl;
           return;
       }
-      std::cout << "Server listening on " << address_mask << std::endl;
+      for (const auto &l : listeners)
+          std::cout << "Server listening on " << l.first << std::endl;
 
       // Wait for the server to shutdown. Note that some other thread must be
       // responsible for shutting down the server for this call to ever return.
@@ -118,6 +127,9 @@ int NetworkController::runArpingService(int arpPort, int gRPCPort, QString &arpH
                 if(parsed.size() > 2)
                     arpingPort = parsed.at(2).toInt();
 
+                // "AMUR:<id>:<port>:insecure": robot without TLS certificates
+                const bool insecure = parsed.size() > 3 && parsed.at(3) == QLatin1String("insecure");
+
                 // Check if the client is already in the list
                 std::shared_ptr<RobotEntry> robot;
                 for (int i = 0; i < robots.size(); ++i) {
@@ -139,8 +151,12 @@ int NetworkController::runArpingService(int arpPort, int gRPCPort, QString &arpH
                     robots.append(robot);
                     qDebug() << "Added new client " << senderAddress.toString() << ":" << arpingPort;
                 }
-
-                QByteArray response = "OK:" + QByteArray::number(gRPCPort);
+                // Only plaintext agents announce themselves (mTLS robots dial the configured
+                // operator address directly), so an announcing robot — with or without the
+                // ":insecure" tag of newer agents — gets the plaintext listener when there is one.
+                robot->setInsecure(insecure || insecurePort_ > 0);
+                const int port = insecurePort_ > 0 ? insecurePort_ : gRPCPort;
+                QByteArray response = "OK:" + QByteArray::number(port);
                 robot->sendData(response);
             }
 
@@ -192,7 +208,9 @@ bool NetworkController::inviteRobot(const QString &host, quint16 robotPort, QStr
         robot->setPort(robotPort);
     }
 
-    const QByteArray response = "OK:" + QByteArray::number(grpcPort_);
+    // Invited robots use discovery, i.e. plaintext: answer with the plaintext listener if any.
+    if (insecurePort_ > 0) robot->setInsecure(true);
+    QByteArray response = "OK:" + QByteArray::number(insecurePort_ > 0 ? insecurePort_ : grpcPort_);
     if (udpSocket->writeDatagram(response, address, robotPort) != response.size())
         return fail(udpSocket->errorString());
     qDebug() << "Invited robot" << address.toString() << ":" << robotPort;

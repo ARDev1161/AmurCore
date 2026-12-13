@@ -481,6 +481,8 @@ void NavDialog::sendGoals()
         statusTaskLabel->setText(tr("Waiting for navigation result"));
     }
     pendingNavId = controls->navcontrol().command_id();
+    navReplySeen = false;
+    navCommandSent.start();
     setTaskState(NavTaskState::Busy);
 }
 
@@ -545,16 +547,32 @@ void NavDialog::updateStateFromStatus()
 
     Navigation::NavCommandResponse reply;
     bool sessionLost = false;
+    bool noReply = false;
     {
         std::scoped_lock lock(grpcMutex_);
         if (!sensors->has_robot_info() || controls->navcontrol().command_id() != pendingNavId) {
             sessionLost = true;
         } else {
             const auto &status = sensors->navcontrolstatus();
-            if (status.command_id() != pendingNavId) return;
-            reply = status;
-            if (reply.status() != Navigation::IN_PROGRESS) controls->clear_navcontrol();
+            if (status.command_id() != pendingNavId) {
+                if (navReplySeen || navCommandSent.elapsed() < kNavReplyTimeoutMs) return;
+                noReply = true;
+                controls->clear_navcontrol();
+            } else {
+                navReplySeen = true;
+                reply = status;
+                if (reply.status() != Navigation::IN_PROGRESS) controls->clear_navcontrol();
+            }
         }
+    }
+
+    if (noReply) {
+        pendingNavId.clear();
+        awaitingNavCancel = false;
+        setTaskState(navigationGoalsList->empty() ? NavTaskState::Idle : NavTaskState::Ready);
+        statusTaskLabel->setText(tr("Navigation not accepted: the robot did not answer "
+                                    "(rc_agent without navigation support or not allowed without TLS)"));
+        return;
     }
 
     if (!sessionLost && reply.status() == Navigation::IN_PROGRESS) {
@@ -576,7 +594,11 @@ void NavDialog::updateStateFromStatus()
         switch (reply.status()) {
             case Navigation::SUCCESS: statusTaskLabel->setText(tr("Navigation completed")); break;
             case Navigation::CANCELED: statusTaskLabel->setText(tr("Navigation canceled")); break;
-            default: statusTaskLabel->setText(tr("Navigation failed")); break;
+            default:
+                statusTaskLabel->setText(reply.detail().empty()
+                    ? tr("Navigation failed")
+                    : tr("Navigation failed: %1").arg(QString::fromStdString(reply.detail())));
+                break;
         }
     }
     if (patrolAgain) sendGoals();

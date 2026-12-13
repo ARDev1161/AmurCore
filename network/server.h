@@ -4,6 +4,7 @@
 #include <iostream>
 #include <functional>
 #include <cstdint>
+#include <atomic>
 #include <chrono>
 #include <string>
 #include "telemetry_receipt.h"
@@ -34,6 +35,9 @@ private:
   TelemetryReceipt telemetry_receipt_; // Protected by muServer alongside Sensors.
   const grpc::ServerContext *telemetry_stream_ = nullptr; // Compared only; never dereferenced.
   std::mutex authenticated_stream_mutex_; // V1: one authenticated data stream at a time.
+  // Plaintext server whose robots have no certificates: their stream is
+  // trusted like a TLS one (navigation, velocity) but has no peer identity.
+  std::atomic<bool> insecure_control_{false};
   std::uint64_t state_generation_ = 0; // Rebinding invalidates in-flight streams.
   std::mutex muMap;
   std::uint64_t map_generation_ = 0; // Reject auxiliary streams from an old data session.
@@ -58,6 +62,10 @@ private:
                           grpc::ServerReaderWriter<map_service::ZoneRequest, map_service::ZoneState>* stream) override;
 
 public:
+    // Only for a plaintext server: robot streams may carry navigation and
+    // velocity without TLS. The operator UI must show the session as insecure.
+    void setInsecureControl(bool insecure) { insecure_control_ = insecure; }
+    bool insecureControl() const { return insecure_control_; }
     void setProtosPointers(std::shared_ptr<Controls> controlsPtr,
                            std::shared_ptr<Sensors> sensorsPtr,
                            std::shared_ptr<map_service::GetMapResponse> mapPtr);
