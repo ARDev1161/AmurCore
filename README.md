@@ -35,7 +35,7 @@ currently single-session inspection; multi-robot session isolation is P3 in
 [PLAN.md](PLAN.md). No dynamic UI factory or new motion command transport
 has been enabled.
 
-See [rc_agent/robot.cfg.in](https://github.com/ARDev1161/rc_agent/blob/feat/rc-api-v2/robot.cfg.in)
+See [rc_agent/robot.cfg.in](https://github.com/ARDev1161/rc_agent/blob/dev/robot.cfg.in)
 for capability declaration. Empty `Amur.API.robot_id` leaves v2 advertisement
 disabled to preserve existing deployments. For a robot with a configured ID,
 legacy controls, Nav2 map and video continue to use the old wire fields.
