@@ -194,7 +194,7 @@ if(RC_API_V2_TESTING)
         find_package(Qt5 REQUIRED COMPONENTS Test)
         add_executable(rc_api_v2_qml_dashboard_test tests/qml_dashboard_smoke.cpp)
         target_include_directories(rc_api_v2_qml_dashboard_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-        target_link_libraries(rc_api_v2_qml_dashboard_test PRIVATE amurcore_qml Qt5::Test)
+        target_link_libraries(rc_api_v2_qml_dashboard_test PRIVATE amurcore_qml NetworkController Qt5::Test)
         add_test(NAME rc_api_v2_qml_dashboard COMMAND rc_api_v2_qml_dashboard_test)
         set_tests_properties(rc_api_v2_qml_dashboard PROPERTIES TIMEOUT 15
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")

@@ -1,6 +1,8 @@
 #include "qml/dashboardwidget.h"
 #include "qml/mappreview.h"
 #include "network/discoveryinvite.h"
+#include "network/robotrepository.h"
+#include <QTemporaryDir>
 
 #include <QApplication>
 #include <QSignalSpy>
@@ -85,6 +87,93 @@ private slots:
         QVERIFY(!invite->property("enabled").toBool());
         dashboard.requestDiscoveryInvite(QStringLiteral("127.0.0.1:11112"));
         QCOMPARE(invites, 1); // Bound C++ method is also fail-closed in TLS mode.
+    }
+
+    void nativeSavedRobotsAreReadOnlyAndRefreshOnReopen()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(860, 540);
+        dashboard.show();
+        auto *root = dashboard.rootObject();
+        QVERIFY(root);
+        auto *button = root->findChild<QObject *>("connectionButton");
+        auto *dialog = root->findChild<QObject *>("connectionDialog");
+        QVERIFY(button && dialog);
+        int reads = 0;
+        int invites = 0;
+        int managers = 0;
+        connect(&dashboard, &DashboardWidget::discoveryInviteRequested,
+                [&] { ++invites; });
+        connect(&dashboard, &DashboardWidget::connectionRequested,
+                [&] { ++managers; });
+        std::optional<QStringList> snapshot;
+        connect(&dashboard, &DashboardWidget::savedRobotsRefreshRequested, [&] {
+            ++reads;
+            dashboard.setSavedRobots(snapshot);
+        });
+        auto *picker = dialog->findChild<QObject *>("savedRobotPicker");
+        auto *feedback = dialog->findChild<QObject *>("savedRobotsFeedback");
+        QVERIFY(picker && feedback);
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        QCOMPARE(reads, 1);
+        QCOMPARE(picker->property("count").toInt(), 0);
+        QVERIFY(feedback->property("text").toString().contains("unavailable"));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        dashboard.setAuthenticatedMode(true);
+        snapshot = QStringList{QStringLiteral("<b>My saved robot</b>  ·  192.0.2.21")};
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        QCOMPARE(reads, 2);
+        QTRY_COMPARE(picker->property("count").toInt(), 1);
+        QTRY_VERIFY(!feedback->property("visible").toBool());
+        const auto property = dashboard.metaObject()->indexOfProperty("savedRobots");
+        QVERIFY(property >= 0 && !dashboard.metaObject()->property(property).isWritable());
+        QCOMPARE(dashboard.savedRobots().value("rows").toStringList(), *snapshot);
+        const auto *endpoint = dialog->findChild<QObject *>("discoveryEndpoint");
+        QVERIFY(endpoint && endpoint->property("text").toString().isEmpty());
+        dashboard.setSavedRobots(QStringList{});
+        QTRY_COMPARE(picker->property("count").toInt(), 0);
+        QCOMPARE(feedback->property("text").toString(), QStringLiteral("No saved robots."));
+        QStringList oversized;
+        for (int i = 0; i < 105; ++i)
+            oversized << QString::number(i);
+        dashboard.setSavedRobots(oversized);
+        QTRY_COMPARE(picker->property("count").toInt(), 100);
+        QCOMPARE(feedback->property("text").toString(),
+                 QStringLiteral("Only the first 100 robots are shown here."));
+        dashboard.setSavedRobots(std::nullopt);
+        QTRY_COMPARE(picker->property("count").toInt(), 0); // Failed refresh clears stale entries.
+        QCOMPARE(invites, 0);
+        QCOMPARE(managers, 0);
+    }
+
+    void savedRobotSnapshotReadsOnlyBoundedLabels()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        {
+            RobotRepository repo(dir.filePath("temporary-robots.db"));
+            QVERIFY(!repo.savedRobotLabels(101));
+            QVERIFY(repo.openDatabase());
+            const auto empty = repo.savedRobotLabels(101);
+            QVERIFY(empty && empty->isEmpty());
+            QSqlQuery fixture(QSqlDatabase::database("RobotConnection"));
+            QVERIFY(fixture.exec("INSERT INTO robots(machineID,name,address,port,macAddress) "
+                                 "VALUES ('private-id-a','Zebra','192.0.2.8',11112,'private-mac'), "
+                                 "('private-id-b','alpha','192.0.2.7',11112,'private-mac')"));
+            QVERIFY(fixture.exec("PRAGMA query_only = ON"));
+            const auto labels = repo.savedRobotLabels(1);
+            QVERIFY(labels && labels->size() == 1);
+            QCOMPARE(labels->front(), QStringLiteral("alpha  ·  192.0.2.7"));
+            const auto all = repo.savedRobotLabels(101);
+            QVERIFY(all && all->size() == 2);
+            QCOMPARE(all->back(), QStringLiteral("Zebra  ·  192.0.2.8"));
+            QVERIFY(fixture.exec("SELECT COUNT(*) FROM robots") && fixture.next());
+            QCOMPARE(fixture.value(0).toInt(), 2);
+        }
+        QSqlDatabase::removeDatabase("RobotConnection");
     }
 
     void navigationStatusIsReadOnlyAndIndependentOfTheMap()

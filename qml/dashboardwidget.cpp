@@ -78,6 +78,17 @@ void DashboardWidget::setBatteryDetails(const QString &details)
     emit batteryDetailsChanged();
 }
 
+void DashboardWidget::setSavedRobots(const std::optional<QStringList> &labels)
+{
+    const QVariantMap next{{QStringLiteral("available"), labels.has_value()},
+                           {QStringLiteral("more"), labels && labels->size() > SavedRobotPreviewLimit},
+                           {QStringLiteral("rows"), labels ? QStringList(labels->mid(0, SavedRobotPreviewLimit)) : QStringList{}}};
+    if (next == savedRobots_)
+        return;
+    savedRobots_ = next;
+    emit savedRobotsChanged();
+}
+
 void DashboardWidget::setRobotDetails(const QString &details)
 {
     if (robotDetails_ == details) return;

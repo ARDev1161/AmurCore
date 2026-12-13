@@ -254,6 +254,33 @@ bool RobotRepository::addRobots(const RobotList &robots)
     return true;
 }
 
+std::optional<QStringList> RobotRepository::savedRobotLabels(int limit) const
+{
+    if (!m_db.isOpen())
+        return std::nullopt;
+
+    QSqlQuery query(m_db);
+    query.setForwardOnly(true);
+    if (!query.prepare(QStringLiteral(
+            "SELECT substr(name, 1, 192), substr(address, 1, 128) "
+            "FROM robots ORDER BY name COLLATE NOCASE, id LIMIT ?")))
+        return std::nullopt;
+    query.addBindValue(qBound(1, limit, 101));
+    if (!query.exec())
+        return std::nullopt;
+
+    QStringList labels;
+    while (query.next()) {
+        const auto name = query.value(0).toString().simplified().left(96);
+        const auto address = QHostAddress(query.value(1).toString()).toString();
+        labels << (name.isEmpty() ? address : address.isEmpty() ? name
+                       : QStringLiteral("%1  ·  %2").arg(name, address));
+    }
+    if (query.lastError().isValid())
+        return std::nullopt;
+    return labels;
+}
+
 RobotList RobotRepository::loadRobots(QUdpSocket *socket)
 {
     RobotList result;
