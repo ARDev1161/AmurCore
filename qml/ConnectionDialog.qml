@@ -12,7 +12,10 @@ Dialog {
     height: parent ? Math.min(parent.height, 370) : 370
     x: parent ? Math.max(0, (parent.width - width) / 2) : 0
     y: parent ? Math.max(0, (parent.height - height) / 2) : 0
-    onOpened: dashboard.discoveryRefreshRequested()
+    onOpened: {
+        dashboard.discoveryRefreshRequested()
+        dashboard.savedRobotsRefreshRequested()
+    }
 
     Timer {
         interval: 1000
@@ -67,6 +70,40 @@ Dialog {
                 wrapMode: Text.WordWrap
                 textFormat: Text.PlainText
                 text: dashboard.discoveryFeedback
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Saved robots (local list)")
+                font.bold: true
+            }
+            Label {
+                objectName: "savedRobotsFeedback"
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
+                text: !dashboard.savedRobots.available ? qsTr("Saved robot list unavailable.")
+                    : savedRobotPicker.count === 0 ? qsTr("No saved robots.")
+                    : dashboard.savedRobots.more ? qsTr("Only the first 100 robots are shown here.") : ""
+                visible: text.length > 0
+            }
+            ListView {
+                id: savedRobotPicker
+                objectName: "savedRobotPicker"
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(count, 4) * 29
+                clip: true
+                visible: count > 0
+                currentIndex: -1
+                model: dashboard.savedRobots.rows
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Label {
+                    width: savedRobotPicker.width - 16
+                    height: 29
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    text: modelData
+                }
             }
             Button {
                 text: qsTr("Manage saved robots…")

@@ -7,6 +7,7 @@
 #include <QQuickWidget>
 #include <QStringList>
 #include <QUrl>
+#include <optional>
 
 class DashboardFrameProvider;
 
@@ -27,6 +28,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(bool authenticatedMode READ authenticatedMode NOTIFY discoveryChanged)
     Q_PROPERTY(QStringList discoveryEndpoints READ discoveryEndpoints NOTIFY discoveryChanged)
     Q_PROPERTY(QString discoveryFeedback READ discoveryFeedback NOTIFY discoveryChanged)
+    Q_PROPERTY(QVariantMap savedRobots READ savedRobots NOTIFY savedRobotsChanged)
     Q_PROPERTY(QUrl frameUrl READ frameUrl NOTIFY frameChanged)
     Q_PROPERTY(QUrl mapUrl READ mapUrl NOTIFY mapPreviewChanged)
     Q_PROPERTY(QVariantMap mapPose READ mapPose NOTIFY mapPreviewChanged)
@@ -51,6 +53,9 @@ public:
     bool authenticatedMode() const { return authenticatedMode_; }
     QStringList discoveryEndpoints() const { return discoveryEndpoints_; }
     QString discoveryFeedback() const { return discoveryFeedback_; }
+    static constexpr int SavedRobotPreviewLimit = 100;
+    QVariantMap savedRobots() const { return savedRobots_; }
+    void setSavedRobots(const std::optional<QStringList> &labels);
     QUrl frameUrl() const { return frameUrl_; }
     QSize videoSize() const;
     QUrl mapUrl() const { return mapUrl_; }
@@ -101,6 +106,8 @@ signals:
     void connectionRequested();
     void discoveryChanged();
     void discoveryRefreshRequested();
+    void savedRobotsChanged();
+    void savedRobotsRefreshRequested();
     void discoveryInviteRequested(const QString &endpoint);
     void joystickRequested();
     void robotInfoRequested();
@@ -115,6 +122,9 @@ private:
     bool authenticatedMode_ = false;
     QStringList discoveryEndpoints_;
     QString discoveryFeedback_;
+    QVariantMap savedRobots_{{QStringLiteral("available"), false},
+                             {QStringLiteral("more"), false},
+                             {QStringLiteral("rows"), QStringList{}}};
     QString batteryDetails_, robotDetails_, videoFormat_, navigationStatus_;
     QStringList videoSources_;
     int activeVideoSource_ = -1;

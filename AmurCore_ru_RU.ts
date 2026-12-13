@@ -595,4 +595,23 @@
         <translation>Правки меняют только локальный черновик. Чтобы добавить точку или отправить маршрут, откройте «Точки и задачи».</translation>
     </message>
 </context>
+<context>
+    <name>ConnectionDialog</name>
+    <message>
+        <source>Saved robots (local list)</source>
+        <translation>Сохранённые роботы (локальный список)</translation>
+    </message>
+    <message>
+        <source>Saved robot list unavailable.</source>
+        <translation>Список сохранённых роботов недоступен.</translation>
+    </message>
+    <message>
+        <source>No saved robots.</source>
+        <translation>Нет сохранённых роботов.</translation>
+    </message>
+    <message>
+        <source>Only the first 100 robots are shown here.</source>
+        <translation>Здесь показаны только первые 100 роботов.</translation>
+    </message>
+</context>
 </TS>

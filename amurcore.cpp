@@ -797,6 +797,10 @@ void AmurCore::setupDashboard()
     });
     connect(widget, &DashboardWidget::connectionRequested, this, &AmurCore::connectDialogOpen);
     widget->setAuthenticatedMode(authenticatedNetwork_);
+    connect(widget, &DashboardWidget::savedRobotsRefreshRequested, this, [this, widget]() {
+        widget->setSavedRobots(repo ? repo->savedRobotLabels(DashboardWidget::SavedRobotPreviewLimit + 1)
+                                    : std::nullopt);
+    });
     connect(widget, &DashboardWidget::discoveryRefreshRequested, this, [this]() {
         QStringList endpoints;
         if (network && !authenticatedNetwork_) {

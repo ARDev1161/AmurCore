@@ -28,7 +28,8 @@ safety checks.
 | Occupancy map, robot pose and zone layers | Native QML with pan, zoom and fit; bounded snapshots from the existing map state |
 | Draft waypoint list and numbered markers | Native QML, shared local Widgets draft, selection, guarded reorder, removal, and coordinate editing |
 | Navigation execution status | Native QML, reads the same matched route/cancel acknowledgements as Widgets |
-| Saved robot database, other waypoint edits, task commands and calibration | Existing dialogs opened from QML |
+| Saved robots | QML connection dialog shows up to 100 local name/address records, read-only. Opening the list never selects an endpoint or sends an invitation. Editing remains in Widgets. |
+| Other waypoint edits, task commands and calibration | Existing dialogs opened from QML |
 | SDL joystick, deadman, lease, TTL, watchdog and robot safety gates | Existing backend; profile/calibration dialog stays Widgets |
 | Old menu/system controls | Existing menu retained; no new direct navigation, video-pipeline or drive APIs |
 

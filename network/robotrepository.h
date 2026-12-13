@@ -3,6 +3,8 @@
 
 #include <QSqlDatabase>
 #include <QString>
+#include <QStringList>
+#include <optional>
 #include <QList>
 #include <QVariant>
 #include <QSqlQuery>
@@ -38,6 +40,8 @@ public:
     // Загрузить всех роботов из таблицы (SELECT *).
     // При желании можно передать socket, если нужно.
     RobotList loadRobots(QUdpSocket *socket = nullptr);
+    // Plain local labels only; no RobotEntry objects, sockets, IDs or MAC addresses.
+    std::optional<QStringList> savedRobotLabels(int limit) const;
 
     // Найти роботов по указанным критериям (SELECT с WHERE).
     // Неуказанные поля (пустые строки) игнорируются.
