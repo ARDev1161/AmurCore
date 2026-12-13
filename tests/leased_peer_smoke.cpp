@@ -109,7 +109,8 @@ void run(const std::string &directory) {
             if (!cmd.deadman() || v.linear().x() != 0.12 || v.angular().z() != 0 ||
                 v.frame_id() != "base_link" || v.sequence() != accepted.load() + 1 ||
                 stopped.load() ||
-                v.valid_for_ms() == 0 || v.valid_for_ms() >= 250 ||
+                v.valid_for_ms() == 0 ||
+                v.valid_for_ms() >= static_cast<std::uint32_t>(TeleopIntent::max_age.count()) ||
                 !gate.admit(v, cmd.session_id(), cmd.lease_id(), cmd.deadman(),
                             v2::VelocityGate::Clock::now())) {
                 invalid = true;
