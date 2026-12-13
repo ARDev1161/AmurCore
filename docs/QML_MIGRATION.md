@@ -29,6 +29,7 @@ safety checks.
 | Draft waypoint list and numbered markers | Native QML, shared local Widgets draft, selection, guarded reorder, removal, and coordinate editing |
 | Navigation execution status | Native QML, reads the same matched route/cancel acknowledgements as Widgets |
 | Saved robots | QML connection dialog shows up to 100 local name/address records, read-only. Opening the list never selects an endpoint or sends an invitation. Editing remains in Widgets. |
+| Joystick status | Local applied device/profile and fresh input only; not a motion/lease indicator. The Joystick button still opens the existing Widgets settings. |
 | Other waypoint edits, task commands and calibration | Existing dialogs opened from QML |
 | SDL joystick, deadman, lease, TTL, watchdog and robot safety gates | Existing backend; profile/calibration dialog stays Widgets |
 | Old menu/system controls | Existing menu retained; no new direct navigation, video-pipeline or drive APIs |

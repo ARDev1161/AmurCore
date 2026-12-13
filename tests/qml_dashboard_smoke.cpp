@@ -1,5 +1,6 @@
 #include "qml/dashboardwidget.h"
 #include "qml/mappreview.h"
+#include "qml/joystickstatus.h"
 #include "network/discoveryinvite.h"
 #include "network/robotrepository.h"
 #include <QTemporaryDir>
@@ -21,6 +22,47 @@ class DashboardSmoke : public QObject
 {
     Q_OBJECT
 private slots:
+    void joystickTelemetryIsLocalBoundedAndReadOnly()
+    {
+        using namespace std::chrono_literals;
+        const TeleopIntent::Clock::time_point now{10s};
+        QCOMPARE(JoystickStatus::text(false, true, now, now,
+                                     "Old device", "Old name", true),
+                 QStringLiteral("Joystick: no device selected"));
+        const auto device = QStringLiteral("<b>Test</b>\nUSB");
+        const auto profile = QString(300, QLatin1Char('P'));
+        for (auto sample : {now - 250ms, now + 1ms, TeleopIntent::Clock::time_point{}}) {
+            const auto status = JoystickStatus::text(true, true, sample, now, device, profile, true);
+            QVERIFY(status.contains(QStringLiteral("input unavailable")));
+            QVERIFY(status.contains(QStringLiteral("<b>Test</b> USB")));
+            QVERIFY(!status.contains(QLatin1Char('\n')));
+            QVERIFY(status.size() < 160);
+        }
+        const auto receipt = JoystickStatus::text(true, true, now - 249ms, now, device, {}, false);
+        QVERIFY(receipt.contains(QStringLiteral("input detected")));
+        QVERIFY(receipt.contains(QStringLiteral("no named profile")));
+        QVERIFY(JoystickStatus::text(true, false, now, now, device, {}, true)
+                    .contains(QStringLiteral("applied profile name unavailable")));
+        DashboardWidget dashboard;
+        QVERIFY(dashboard.status() == QQuickWidget::Ready);
+        auto *label = dashboard.rootObject()->findChild<QObject *>("joystickStatusText");
+        QVERIFY(label);
+        auto *button = dashboard.rootObject()->findChild<QObject *>("joystickSettingsButton");
+        QVERIFY(button);
+        QCOMPARE(label->property("textFormat").toInt(), int(Qt::PlainText));
+        QVERIFY(!dashboard.metaObject()->property(
+                    dashboard.metaObject()->indexOfProperty("joystickStatus")).isWritable());
+        QSignalSpy updates(&dashboard, &DashboardWidget::joystickStatusChanged);
+        QSignalSpy settings(&dashboard, &DashboardWidget::joystickRequested);
+        dashboard.setJoystickStatus(receipt);
+        dashboard.setJoystickStatus(receipt);
+        QCOMPARE(updates.count(), 1);
+        QCOMPARE(settings.count(), 0);
+        QCOMPARE(label->property("text").toString(), receipt);
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QCOMPARE(settings.count(), 1);
+    }
+
     void validatedDiscoveryPreservesTransportPolicy()
     {
         int invites = 0;

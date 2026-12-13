@@ -39,6 +39,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QString draftUndoRevision READ draftUndoRevision NOTIFY draftHistoryChanged)
     Q_PROPERTY(QString draftRedoRevision READ draftRedoRevision NOTIFY draftHistoryChanged)
     Q_PROPERTY(QString navigationStatus READ navigationStatus NOTIFY navigationStatusChanged)
+    Q_PROPERTY(QString joystickStatus READ joystickStatus NOTIFY joystickStatusChanged)
 
 public:
     explicit DashboardWidget(QWidget *parent = nullptr);
@@ -74,6 +75,8 @@ public:
     QString draftHistorySource(bool redo, const QString &revision) const;
     QString navigationStatus() const { return navigationStatus_; }
     void setNavigationStatus(const QString &status);
+    QString joystickStatus() const { return joystickStatus_; }
+    void setJoystickStatus(const QString &status);
     void setMapPreview(const MapPreview::Grid &grid,const MapPreview::Pose &pose,
                        MapPreview::Zones zones={},const QVector<QPointF> &draft={},
                        const QString &draftRevision={}, const QString &appendRevision={},
@@ -125,6 +128,7 @@ signals:
     void savedRobotsChanged();
     void savedRobotsRefreshRequested();
     void discoveryInviteRequested(const QString &endpoint);
+    void joystickStatusChanged();
     void joystickRequested();
     void robotInfoRequested();
     void calibrationRequested();
@@ -142,6 +146,7 @@ private:
                              {QStringLiteral("more"), false},
                              {QStringLiteral("rows"), QStringList{}}};
     QString batteryDetails_, robotDetails_, videoFormat_, navigationStatus_;
+    QString joystickStatus_;
     QStringList videoSources_;
     int activeVideoSource_ = -1;
     DashboardFrameProvider *frames_ = nullptr; // Owned by the QML engine.

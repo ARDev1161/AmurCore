@@ -84,6 +84,7 @@ Rectangle {
             }
             Button {
                 Layout.fillWidth: true
+                objectName: "joystickSettingsButton"
                 text: qsTr("Joystick")
                 onClicked: dashboard.joystickRequested()
             }
@@ -121,6 +122,16 @@ Rectangle {
                 color: "#ced7e3"
                 elide: Text.ElideRight
             }
+        }
+
+        Label {
+            objectName: "joystickStatusText"
+            Layout.fillWidth: true
+            text: dashboard.joystickStatus
+            textFormat: Text.PlainText
+            color: "#ced7e3"
+            elide: Text.ElideRight
+            Accessible.name: text
         }
 
         Rectangle {
