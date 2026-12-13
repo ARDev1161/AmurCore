@@ -73,6 +73,8 @@ public:
     void setFrame(const QImage &frame);
 
     Q_INVOKABLE void requestDraftWaypointRemove(int ordinal, const QString &revision);
+    Q_INVOKABLE bool requestDraftWaypointEdit(int ordinal, double x, double y, const QString &revision);
+    bool allowsDraftWaypointEdit(int ordinal, double x, double y, const QString &revision) const;
     Q_INVOKABLE void requestDraftWaypointReorder(int ordinal, int direction, const QString &revision);
     Q_INVOKABLE void requestVideoSource(int index);
     Q_INVOKABLE void requestDiscoveryInvite(const QString &endpoint);
@@ -93,6 +95,7 @@ signals:
     void navigationStatusChanged();
     void draftEditRevisionChanged();
     void draftWaypointRemoveRequested(int ordinal, const QString &revision);
+    void draftWaypointEditRequested(int ordinal, double x, double y, const QString &revision);
     void draftWaypointReorderRequested(int ordinal, int direction, const QString &revision);
     void mapPreviewRefreshRequested();
     void connectionRequested();

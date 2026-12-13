@@ -570,5 +570,29 @@
         <source>Navigation status: %1</source>
         <translation>Состояние навигации: %1</translation>
     </message>
+    <message>
+        <source>Edit coordinates</source>
+        <translation>Изменить координаты</translation>
+    </message>
+    <message>
+        <source>Apply to draft</source>
+        <translation>Применить к черновику</translation>
+    </message>
+    <message>
+        <source>Map X coordinate</source>
+        <translation>Координата X на карте</translation>
+    </message>
+    <message>
+        <source>Map Y coordinate</source>
+        <translation>Координата Y на карте</translation>
+    </message>
+    <message>
+        <source>Enter coordinates within the visible map.</source>
+        <translation>Введите координаты в пределах карты.</translation>
+    </message>
+    <message>
+        <source>Edits only change the local draft. Use Waypoints and tasks to add a waypoint or send the route.</source>
+        <translation>Правки меняют только локальный черновик. Чтобы добавить точку или отправить маршрут, откройте «Точки и задачи».</translation>
+    </message>
 </context>
 </TS>

@@ -566,6 +566,21 @@ bool NavDialog::removeDraftWaypoint(int ordinal, const QString &revision)
     return removeGoalAt(ordinal - 1);
 }
 
+bool NavDialog::editDraftWaypoint(int ordinal, const QPointF &point, const QString &revision)
+{
+    if (ordinal < 1 || revision.isEmpty() || revision != draftEditRevision() ||
+        !std::isfinite(point.x()) || !std::isfinite(point.y())) return false;
+    const auto index = std::size_t(ordinal - 1);
+    if (index >= navigationGoalsList->size()) return false;
+    auto &old = (*navigationGoalsList)[index];
+    if (old.x() == point.x() && old.y() == point.y()) return false;
+    old = point;
+    recordGoalsSnapshot();
+    refreshGoalList();
+    mapWidget->update();
+    return true;
+}
+
 void NavDialog::refreshGoalList()
 {
     if(!goalListWidget)

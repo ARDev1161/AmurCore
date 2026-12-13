@@ -13,7 +13,7 @@ safety checks.
 2. Replace dialogs feature-by-feature, migrating presentation separately
    from C++ controls: battery details and robot information now use native
    Qt Quick; discovery is native, saved addresses retain their manager. The occupancy
-   map, robot pose and zone layers are native and read-only. The draft preview also supports local reordering and removal.
+   map, robot pose and zone layers are native and read-only. The draft preview also supports local reordering, removal, and numeric map-coordinate edits.
    The map's navigation status observes the existing navigation dialog's
    command/result. Other waypoint edits, sending and cancelling commands, and
    joystick profiles/calibration still use Widgets.
@@ -26,7 +26,7 @@ safety checks.
 | Battery details and advertised robot capabilities | Native QML; same summary and descriptor formatter as Widgets |
 | Discovery list, explicit endpoint invitation and TLS-mode guidance | Native QML; existing endpoint validator and network service, no invites in TLS |
 | Occupancy map, robot pose and zone layers | Native QML with pan, zoom and fit; bounded snapshots from the existing map state |
-| Draft waypoint list and numbered markers | Native QML, shared local Widgets draft, selection, guarded adjacent reorder and removal |
+| Draft waypoint list and numbered markers | Native QML, shared local Widgets draft, selection, guarded reorder, removal, and coordinate editing |
 | Navigation execution status | Native QML, reads the same matched route/cancel acknowledgements as Widgets |
 | Saved robot database, other waypoint edits, task commands and calibration | Existing dialogs opened from QML |
 | SDL joystick, deadman, lease, TTL, watchdog and robot safety gates | Existing backend; profile/calibration dialog stays Widgets |
@@ -69,8 +69,12 @@ This only swaps two positions in the existing local draft and records
 the change in Widgets undo/redo. Reordering is locked while the Widgets
 editor is open, patrol is armed or a navigation/cancel result is
 pending. The C++ editor rejects stale clicks and sends nothing. A
-cleared grid clears the preview. Other edits, undo/redo, submitting, patrol
-and cancelling remain in the Widgets navigation dialog.
+cleared grid clears the preview. **Edit coordinates** opens numeric map-frame
+X/Y fields (metres, decimal point). **Apply to draft** checks that the selected
+point still belongs to the same local revision and that the new coordinates
+are inside the current map. This does not validate the route for navigation.
+Adding, undo/redo, submitting, patrol and cancelling remain in the Widgets
+navigation dialog.
 
 
 **Navigation status** in **Map and navigation** is separate from the local
