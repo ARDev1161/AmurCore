@@ -97,6 +97,12 @@ private:
     QLabel *statusTaskLabel {nullptr};
     std::string pendingNavId;
     bool awaitingNavCancel {false};
+    // The robot answers every command with its id. Without any answer within
+    // kNavReplyTimeoutMs the command was not accepted (e.g. older agent
+    // without TLS): report it instead of waiting forever.
+    static constexpr qint64 kNavReplyTimeoutMs = 5000;
+    QElapsedTimer navCommandSent;
+    bool navReplySeen {false};
 
     // Предыдущие данные карты для проверки изменений
     std::vector<int8_t> previousData;

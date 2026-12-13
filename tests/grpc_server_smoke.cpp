@@ -525,6 +525,51 @@ int main() {
                     map->zone_seq() == 12,
                     "Map presence transition erased independent pose or zones");
         }
+        // Plaintext server with insecure control: a robot stream without TLS
+        // carries navigation goals and returns the agent's failure reason.
+        {
+            service.setInsecureControl(true);
+            grpc::ClientContext context;
+            auto stream = stub->DataStreamExchange(&context);
+            Robot::Sensors robot;
+            robot.mutable_robot_info()->set_robot_id("plain-robot");
+            robot.mutable_robot_info()->set_api_major(2);
+            Robot::Controls reply;
+            require(stream && stream->Write(robot) && stream->Read(&reply),
+                    "Insecure-control stream did not exchange snapshots");
+            // A trusted session starts without commands; the operator sends one now.
+            {
+                std::lock_guard<std::mutex> lock(service.getMutex());
+                auto *nav = controls->mutable_navcontrol();
+                nav->set_command_id("insecure-goal-1");
+                nav->mutable_go_to_pose()->mutable_pose()->set_x(1.5);
+            }
+            require(stream->Write(robot) && stream->Read(&reply),
+                    "Insecure-control stream did not exchange the goal");
+            require(reply.navcontrol().command_id() == "insecure-goal-1" &&
+                    reply.navcontrol().has_go_to_pose(),
+                    "Insecure control dropped the navigation goal");
+            auto *status = robot.mutable_navcontrolstatus();
+            status->set_command_id("insecure-goal-1");
+            status->set_status(Navigation::FAILURE);
+            status->set_detail("Nav2 is not running: no navigate_to_pose action server");
+            require(stream->Write(robot) && stream->Read(&reply),
+                    "Insecure-control status was not exchanged");
+            {
+                std::lock_guard<std::mutex> lock(service.getMutex());
+                require(sensors->navcontrolstatus().detail() ==
+                            "Nav2 is not running: no navigate_to_pose action server",
+                        "Navigation failure reason was not delivered to the operator");
+            }
+            stream->WritesDone();
+            require(stream->Finish().ok(), "Insecure-control stream failed");
+            {
+                std::lock_guard<std::mutex> lock(service.getMutex());
+                require(!sensors->has_robot_info() && !controls->has_navcontrol(),
+                        "Insecure-control session state survived disconnect");
+            }
+            service.setInsecureControl(false);
+        }
     } catch (const std::exception &e) {
         server->Shutdown();
         std::cerr << "gRPC transport smoke failed: " << e.what() << std::endl;

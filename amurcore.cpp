@@ -56,9 +56,32 @@ void AmurCore::initialize()
     try {
         const auto tls = rc::transport::loadTlsMaterial(*config);
         authenticatedNetwork_ = tls.has_value();
-        auto credentials = tls ? rc::transport::makeTlsServerCredentials(*tls)
-                               : grpc::InsecureServerCredentials();
-        if (network->runServer(address_mask, std::move(credentials)) == 0)
+        insecureControl_ = !authenticatedNetwork_;
+        if (auto &server = network->getServerInstance())
+            server->setInsecureControl(insecureControl_);
+        if (insecureControl_)
+            qWarning() << "INSECURE: no TLS configured; plaintext robots may be driven and navigated";
+        // Mixed fleet: with TLS configured, plaintext robots are served on a second port
+        // (Amur.Network.insecure_port, default grpcPort+1, 0 = disabled). Discovery tells each
+        // robot which port to use, so robots need no configuration.
+        int insecurePort = grpcPort + 1;
+        config->searchInt("Amur.Network.insecure_port", insecurePort);
+        std::vector<NetworkController::Listener> listeners;
+        if (tls) {
+            listeners.emplace_back(address_mask, rc::transport::makeTlsServerCredentials(*tls));
+            if (insecurePort > 0) {
+                listeners.emplace_back("0.0.0.0:" + std::to_string(insecurePort),
+                                       grpc::InsecureServerCredentials());
+                network->setInsecurePort(insecurePort);
+                insecureControl_ = true;
+                if (auto &server = network->getServerInstance())
+                    server->setInsecureControl(true);
+                qWarning() << "Plaintext robots accepted on port" << insecurePort;
+            }
+        } else {
+            listeners.emplace_back(address_mask, grpc::InsecureServerCredentials());
+        }
+        if (network->runServer(listeners) == 0)
             network->runArpingService(arpPort, grpcPort, arpHeader);
     } catch (const std::exception &error) {
         qCritical() << "Network configuration rejected:" << error.what();
@@ -392,19 +415,34 @@ void AmurCore::updateBaseStatus()
 
 void AmurCore::updateStatusMessage()
 {
-    if (authenticatedNetwork_) {
+    if (authenticatedNetwork_ || insecureControl_) {
         rc::api::v2::RobotInfo info;
         if (grpcMutex && sensors) {
             std::lock_guard<std::mutex> lock(*grpcMutex);
             if (sensors->has_robot_info()) info = sensors->robot_info();
         }
         currentRobotId = QString::fromStdString(info.robot_id());
-        const auto message = currentRobotId.isEmpty() ? tr("No authenticated robot connected") :
-            tr("Connected to %1 (%2) via TLS")
+        QString message;
+        // Mixed fleet: the transport is per robot (it announced plaintext or not)
+        bool robotInsecure = !authenticatedNetwork_;
+        if (authenticatedNetwork_ && insecureControl_ && network)
+            for (const auto &r : network->getRobots())
+                if (r && r->machineID() == currentRobotId) robotInsecure = r->insecure();
+        if (currentRobotId.isEmpty())
+            message = (authenticatedNetwork_ && !insecureControl_) ? tr("No authenticated robot connected")
+                                                                   : tr("No robot connected");
+        else if (!robotInsecure)
+            message = tr("Connected to %1 (%2) via TLS")
+                .arg(QString::fromStdString(info.display_name()), currentRobotId);
+        else
+            message = tr("Connected to %1 (%2) — INSECURE: no TLS, commands are not protected")
                 .arg(QString::fromStdString(info.display_name()), currentRobotId);
         if (message != statusMessage) {
             statusMessage = message;
             statusLabel->setText(message);
+            statusLabel->setStyleSheet(robotInsecure && !currentRobotId.isEmpty()
+                                           ? QStringLiteral("color: #c62828; font-weight: bold;")
+                                           : QString());
         }
         return;
     }

@@ -1,6 +1,7 @@
 #ifndef NETWORKCONTROLLER_H
 #define NETWORKCONTROLLER_H
 
+#include <vector>
 #include <iostream>
 #include <thread>
 
@@ -39,6 +40,7 @@ class NetworkController : public QObject
     QList< std::shared_ptr<RobotEntry> > robots;
     /// gRPC port announced to robots in discovery replies ("OK:<port>")
     int grpcPort_ = 0;
+    int insecurePort_ = 0;
     QMap<quint16, QUdpSocket*> clientSockets;
 public:
     NetworkController(std::shared_ptr<Controls> controlsPtr,
@@ -50,6 +52,13 @@ public:
     int runClient(std::string &server_address); // Server address & port for client
     int runServer(std::string &address_mask,
                   std::shared_ptr<grpc::ServerCredentials> credentials = grpc::InsecureServerCredentials()); // Address mask & port for server
+    /// One server on several ports (e.g. mutual TLS on 7777 and plaintext on 7778): robots with
+    /// and without certificates in one fleet.
+    using Listener = std::pair<std::string, std::shared_ptr<grpc::ServerCredentials>>;
+    int runServer(const std::vector<Listener> &listeners);
+    /// Port of the plaintext listener while a TLS one is the main port (0 = none): robots that
+    /// announce "insecure" are answered with it.
+    void setInsecurePort(int port) { insecurePort_ = port; }
 
     int runArpingService(int arpPort, int gRPCPort, QString &arpHeader);
 

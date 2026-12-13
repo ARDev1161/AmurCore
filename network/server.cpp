@@ -64,6 +64,8 @@ bool grpcServer::mapPeerAllowed(grpc::ServerContext *context) const
 {
     if (authenticatedTls(context))
         return !map_robot_id_.empty() && peerMatchesRobot(context, map_robot_id_);
+    // Insecure control: no peer identity to match; the data stream owns the session.
+    if (insecure_control_) return true;
     // Keep old insecure fixture coverage, but never let it write a v2 map.
     return map_robot_id_.empty();
 }
@@ -105,7 +107,11 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
     // Network I/O must never hold the mutex also used by the operator UI.
     // Read into a local message; publish a consistent sensor/control snapshot
     // under the lock, then write the response without blocking UI access.
-    const bool authenticated = authenticatedTls(context);
+    // Trusted stream: mutual TLS, or plaintext with insecure control enabled
+    // (robot without certificates, shown as insecure). Untrusted plaintext
+    // streams stay telemetry only.
+    const bool tls = authenticatedTls(context);
+    const bool authenticated = tls || insecure_control_;
     std::unique_lock<std::mutex> exclusive(authenticated_stream_mutex_, std::defer_lock);
     if (authenticated && !exclusive.try_lock())
         return grpc::Status(grpc::StatusCode::RESOURCE_EXHAUSTED, "authenticated robot stream already active");
@@ -192,7 +198,8 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
         const bool first_authenticated_snapshot = authenticated && bound_robot_id.empty();
         if (!authenticated) incoming.clear_navcontrolstatus();
         if (authenticated) {
-            if (!incoming.has_robot_info() || !peerMatchesRobot(context, incoming.robot_info().robot_id()) ||
+            if (!incoming.has_robot_info() ||
+                (tls && !peerMatchesRobot(context, incoming.robot_info().robot_id())) ||
                 (!bound_robot_id.empty() && bound_robot_id != incoming.robot_info().robot_id()))
                 return grpc::Status(grpc::StatusCode::PERMISSION_DENIED, "robot certificate identity mismatch");
             bound_robot_id = incoming.robot_info().robot_id();

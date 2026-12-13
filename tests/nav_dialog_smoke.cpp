@@ -255,6 +255,17 @@ void exercise() {
             controls->navcontrol().go_through_poses().poses_size() == 3 &&
             controls->navcontrol().command_id() != request.command_id(),
             "Go Through Poses did not serialize the ordered list with a new ID");
+    status->Clear();
+    status->set_command_id(controls->navcontrol().command_id());
+    status->set_status(Navigation::FAILURE);
+    status->set_detail("Nav2 is not running: no navigate_through_poses action server");
+    runEvents();
+    bool reason_visible = false;
+    for (auto *label : dialog.findChildren<QLabel *>())
+        reason_visible |= label->text() ==
+            "Navigation failed: Nav2 is not running: no navigate_through_poses action server";
+    require(reason_visible && !controls->has_navcontrol() && button(dialog, "Send goals")->isEnabled(),
+            "Navigation failure reason was not shown or the UI stayed busy");
     controls->Clear();
     sensors->Clear();
     state->Clear();

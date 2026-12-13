@@ -224,9 +224,9 @@ bool ConnectDialog::categorizeRobots(
 
 void ConnectDialog::setupTableHeaders(QTableWidget *tableWidget)
 {
-    tableWidget->setColumnCount(4);
+    tableWidget->setColumnCount(5);
     QStringList headers;
-    headers << "Name" << "Machine ID" << "Address" << "Port" << "MAC";
+    headers << "Name" << "Machine ID" << "Address" << "Port" << "Security";
     tableWidget->setHorizontalHeaderLabels(headers);
 }
 
@@ -245,7 +245,8 @@ int ConnectDialog::fillTableWithRobots(QTableWidget *tableWidget, const RobotLis
             robot->machineID(),
             robot->address().toString(),
             QString::number(robot->port()),
-            robot->macAddress()
+            // Only active robots announce their security; known offline ones are blank.
+            robot->insecure() ? tr("INSECURE (no TLS)") : QString()
         };
 
         // Заполняем ячейки строки
@@ -255,6 +256,11 @@ int ConnectDialog::fillTableWithRobots(QTableWidget *tableWidget, const RobotLis
             // Устанавливаем цвет фона и текста
             item->setBackground(backgroundColor);
             item->setForeground(textColor);
+            if (col == 4 && robot->insecure()) {
+                item->setForeground(QColor(0xc6, 0x28, 0x28));
+                item->setToolTip(tr("This robot has no TLS certificates: it can be driven and "
+                                    "navigated, but the connection is not authenticated or encrypted."));
+            }
 
             // Флаги по умолчанию (не редактируется)
             Qt::ItemFlags flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable;

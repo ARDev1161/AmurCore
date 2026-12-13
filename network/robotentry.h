@@ -13,6 +13,9 @@ class RobotEntry
     quint16 m_port;
     quint16 m_portForAnswer = 0;
     QString m_macAddress; ///< MAC address
+    /// Security announced in discovery: Unknown (known only from the DB or
+    /// an older agent), Insecure ("AMUR:<id>:<port>:insecure", no TLS).
+    bool m_insecure = false;
 
     QUdpSocket *m_socket = nullptr;
 public:
@@ -52,6 +55,10 @@ public:
     void setPort(quint16 val) { m_port = val; }
     quint16 getPortForAnswer() const { return m_portForAnswer; }
     void setPortForAnswer(quint16 val) { m_portForAnswer = val; }
+
+    /// Robot announced plaintext control without TLS.
+    bool insecure() const { return m_insecure; }
+    void setInsecure(bool val) { m_insecure = val; }
 
     // Новое поле: MAC-адрес
     QString macAddress() const { return m_macAddress; }
