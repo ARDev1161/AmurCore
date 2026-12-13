@@ -153,14 +153,16 @@ void DashboardWidget::requestDiscoveryInvite(const QString &endpoint)
 
 void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPreview::Pose &pose,
                                     MapPreview::Zones zones,const QVector<QPointF> &draft,
-                                    const QString &draftRevision)
+                                    const QString &draftRevision,const QString &appendRevision)
 {
     const auto grid = incoming.valid() ? incoming : MapPreview::Grid{};
     const auto point = MapPreview::project(grid,pose);
     const bool rasterChanged = !grid_.sameRaster(grid);
     const bool poseChanged = mapPose_ != point;
     if (!grid.valid()) zones.clear();
-    const bool refreshLayers = !MapPreview::sameTransform(grid_,grid) || zones_ != zones;
+    const bool transformChanged = !MapPreview::sameTransform(grid_,grid);
+    const bool refreshLayers = transformChanged || zones_ != zones;
+    if (rasterChanged || transformChanged) ++appendMapEpoch_;
     zones_=std::move(zones);
     grid_=grid;
     if (rasterChanged) {
@@ -187,6 +189,15 @@ void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPr
         draftEditRevision_ = revision;
         emit draftEditRevisionChanged();
     }
+    // Keep a typed map-frame snapshot for append, even when the draft is empty.
+    draftAppendSourceRevision_ = grid.valid() && displayedCount == draft.size() &&
+                                 displayedCount < MapPreview::WaypointPreviewLimit ? appendRevision : QString{};
+    const auto appendToken = draftAppendSourceRevision_.isEmpty() ? QString{} :
+        draftAppendSourceRevision_ + QLatin1Char(':') + QString::number(appendMapEpoch_);
+    if (draftAppendRevision_ != appendToken) {
+        draftAppendRevision_ = appendToken;
+        emit draftAppendRevisionChanged();
+    }
     if (rasterChanged || poseChanged) emit mapPreviewChanged();
 }
 
@@ -197,6 +208,20 @@ void DashboardWidget::requestDraftWaypointReorder(int ordinal, int direction, co
         ordinal < 1 || ordinal > count || (direction != -1 && direction != 1) ||
         ordinal + direction < 1 || ordinal + direction > count) return;
     emit draftWaypointReorderRequested(ordinal, direction, revision);
+}
+
+bool DashboardWidget::allowsDraftWaypointAppend(double x, double y, const QString &revision) const
+{
+    return !revision.isEmpty() && revision == draftAppendRevision_ &&
+        MapPreview::project(grid_, {true,x,y}).value(QStringLiteral("valid")).toBool();
+}
+
+bool DashboardWidget::requestDraftWaypointAppend(double x, double y, const QString &revision)
+{
+    if (!allowsDraftWaypointAppend(x,y,revision)) return false;
+    // The direct GUI-thread handler refreshes the snapshot and validates again.
+    emit draftWaypointAppendRequested(x,y,revision);
+    return true;
 }
 
 void DashboardWidget::requestDraftWaypointRemove(int ordinal, const QString &revision)

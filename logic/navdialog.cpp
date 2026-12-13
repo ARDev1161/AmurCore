@@ -542,6 +542,27 @@ QString NavDialog::draftEditRevision() const
     return QString::number(draftRevision_);
 }
 
+QString NavDialog::draftAppendRevision() const
+{
+    if (!navigationGoalsList || navigationGoalsList->size() >= 128) return {};
+    if (!navigationGoalsList->empty()) return draftEditRevision();
+    if (isVisible() || navTaskState != NavTaskState::Idle || !pendingNavId.empty() ||
+        awaitingNavCancel || isPatrolMode) return {};
+    return QString::number(draftRevision_);
+}
+
+bool NavDialog::appendDraftWaypoint(const QPointF &point, const QString &revision)
+{
+    if (revision.isEmpty() || revision != draftAppendRevision() ||
+        !std::isfinite(point.x()) || !std::isfinite(point.y())) return false;
+    navigationGoalsList->push_back(point);
+    recordGoalsSnapshot();
+    refreshGoalList();
+    mapWidget->update();
+    updateStateFromGoals();
+    return true;
+}
+
 bool NavDialog::reorderDraftWaypoint(int ordinal, int direction, const QString &revision)
 {
     if (revision.isEmpty() || revision != draftEditRevision() ||

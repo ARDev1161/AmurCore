@@ -559,12 +559,16 @@
         <translation>Ниже</translation>
     </message>
     <message>
+        <source>Add point to draft</source>
+        <translation>Добавить точку в черновик</translation>
+    </message>
+    <message>
         <source>Remove from draft</source>
         <translation>Удалить из черновика</translation>
     </message>
     <message>
-        <source>Moving or removing changes only the local draft. Use Waypoints and tasks to make other edits or send.</source>
-        <translation>Перемещение и удаление меняют только локальный черновик. Для других правок или отправки откройте «Точки и задачи».</translation>
+        <source>Changes here only affect the local draft. Use Waypoints and tasks to send.</source>
+        <translation>Изменения затрагивают только локальный черновик. Для отправки откройте «Точки и задачи».</translation>
     </message>
     <message>
         <source>Navigation status: %1</source>

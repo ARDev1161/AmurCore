@@ -58,6 +58,9 @@ public:
     QVector<QPointF> waypointsForPreview(int limit) const;
     /** Opaque GUI-thread revision for editing the local draft, or empty when locked. */
     QString draftEditRevision() const;
+    /** Local append is allowed when the existing draft is empty and idle. */
+    QString draftAppendRevision() const;
+    bool appendDraftWaypoint(const QPointF &point, const QString &revision);
     /** Swap a one-based draft ordinal with its neighbour, never touching the active command. */
     bool reorderDraftWaypoint(int ordinal, int direction, const QString &revision);
     /** Remove a one-based local draft ordinal, never touching the active command. */

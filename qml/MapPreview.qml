@@ -32,7 +32,14 @@ Dialog {
             preview.cancelCoordinateEdit()
         }
         function onDraftEditRevisionChanged() {
-            if (preview.coordinateRevision !== dashboard.draftEditRevision)
+            if (preview.coordinateOrdinal > 0 && preview.coordinateRevision !== dashboard.draftEditRevision)
+                preview.cancelCoordinateEdit()
+        }
+    }
+    Connections {
+        target: dashboard
+        function onDraftAppendRevisionChanged() {
+            if (preview.coordinateOrdinal < 0 && preview.coordinateRevision !== dashboard.draftAppendRevision)
                 preview.cancelCoordinateEdit()
         }
     }
@@ -274,6 +281,21 @@ Dialog {
                         }
                     }
                     Button {
+                        objectName: "appendDraftWaypoint"
+                        text: qsTr("Add point to draft")
+                        enabled: dashboard.draftAppendRevision !== ""
+                        onClicked: {
+                            if (!preview.visible || !enabled)
+                                return
+                            preview.coordinateOrdinal = -1
+                            preview.coordinateRevision = dashboard.draftAppendRevision
+                            preview.coordinateError = false
+                            coordinateX.text = ""
+                            coordinateY.text = ""
+                            coordinateX.forceActiveFocus()
+                        }
+                    }
+                    Button {
                         objectName: "editDraftCoordinate"
                         text: qsTr("Edit coordinates")
                         enabled: preview.selectedDraftWaypoint >= 0 &&
@@ -322,9 +344,12 @@ Dialog {
                                     if (!preview.visible || !preview.coordinateOrdinal || !enabled)
                                         return
                                     // Keep the fields active if map bounds reject these coordinates.
-                                    if (dashboard.requestDraftWaypointEdit(preview.coordinateOrdinal,
-                                            Number(coordinateX.text), Number(coordinateY.text),
-                                            preview.coordinateRevision))
+                                    const x = Number(coordinateX.text)
+                                    const y = Number(coordinateY.text)
+                                    const accepted = preview.coordinateOrdinal < 0
+                                        ? dashboard.requestDraftWaypointAppend(x,y,preview.coordinateRevision)
+                                        : dashboard.requestDraftWaypointEdit(preview.coordinateOrdinal,x,y,preview.coordinateRevision)
+                                    if (accepted)
                                         preview.cancelCoordinateEdit()
                                     else
                                         preview.coordinateError = true
@@ -373,7 +398,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Edits only change the local draft. Use Waypoints and tasks to add a waypoint or send the route.")
+            text: qsTr("Changes here only affect the local draft. Use Waypoints and tasks to send.")
         }
     }
 }
