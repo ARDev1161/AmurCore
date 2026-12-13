@@ -101,6 +101,64 @@ jobs:
       - name: Run real loopback gRPC transport regression
         run: ctest --test-dir build-ci --output-on-failure -R rc_api_v2_
 
+  qt-app-asan:
+    name: Qt app and tests under AddressSanitizer
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Qt5, OpenCV, SDL2, libconfig++, protobuf and gRPC
+        run: |
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y ninja-build cmake pkg-config qtbase5-dev qttools5-dev qttools5-dev-tools \
+            libopencv-dev libsdl2-dev libconfig++-dev libgrpc++-dev protobuf-compiler \
+            protobuf-compiler-grpc libprotobuf-dev
+      # GRPC_ASAN_SUPPRESSED: with ASan, grpc 1.30 headers add a leak_checker
+      # member to gpr_mu (sync_posix.h), so ASan-built code disagrees with the
+      # distro libgrpc++ (built without ASan) on the layout of ClientContext:
+      # garbage reads and "API misuse" asserts in any streaming call.
+      - name: Configure with system gRPC and AddressSanitizer
+        run: >-
+          cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGRPC_FETCHCONTENT=OFF
+          -DBUILD_APPIMAGE=OFF -DRC_API_V2_TESTING=ON
+          "-DCMAKE_CXX_FLAGS=-fsanitize=address -fno-omit-frame-pointer -DGRPC_ASAN_SUPPRESSED"
+          "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address"
+      - name: Compile AmurCore and tests
+        run: cmake --build build-asan --parallel 2
+      - name: Start the GUI without a robot under ASan
+        working-directory: build-asan
+        env:
+          QT_QPA_PLATFORM: offscreen
+          # Killed after 5 s, so no leak report; memory errors abort at once.
+          ASAN_OPTIONS: detect_leaks=0
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          import time
+          process = subprocess.Popen(["./AmurCore"])
+          try:
+              time.sleep(5)
+              status = process.poll()
+              if status is not None:
+                  raise SystemExit(f"GUI exited unexpectedly: {status}")
+          finally:
+              if process.poll() is None:
+                  process.kill()
+                  process.wait()
+          PY
+      - name: Run rc_api_v2 tests under AddressSanitizer and LeakSanitizer
+        env:
+          QT_QPA_PLATFORM: offscreen
+          ASAN_OPTIONS: detect_leaks=1:fast_unwind_on_malloc=0
+        shell: bash
+        run: |
+          # Third-party one-off allocations kept for the process lifetime:
+          # fontconfig/expat configuration, Qt5 offscreen screen and cursor.
+          printf 'leak:libfontconfig\nleak:libexpat\nleak:libqoffscreen\n' > "$RUNNER_TEMP/lsan.supp"
+          export LSAN_OPTIONS="suppressions=$RUNNER_TEMP/lsan.supp"
+          ctest --test-dir build-asan --output-on-failure -R rc_api_v2_
+
 
 
   real-peer-grpc-loopback:
