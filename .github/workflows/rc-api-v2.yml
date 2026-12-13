@@ -2,7 +2,7 @@ name: RC API v2 contracts
 
 on:
   push:
-    branches: [feat/rc-api-v2]
+    branches: [feat/rc-api-v2, feat/rc-v2-qml]
     paths:
       - "**/*.cpp"
       - "**/*.py"
