@@ -222,6 +222,30 @@ Dialog {
                     width: parent.width
                     spacing: 4
                     Label { text: qsTr("Local route draft") }
+                    RowLayout {
+                        Button {
+                            objectName: "undoDraftEdit"
+                            text: qsTr("Undo")
+                            enabled: dashboard.draftUndoRevision !== ""
+                            onClicked: {
+                                if (preview.visible && draftToggle.checked && enabled) {
+                                    dashboard.requestDraftHistory(false,dashboard.draftUndoRevision)
+                                    preview.cancelCoordinateEdit()
+                                }
+                            }
+                        }
+                        Button {
+                            objectName: "redoDraftEdit"
+                            text: qsTr("Redo")
+                            enabled: dashboard.draftRedoRevision !== ""
+                            onClicked: {
+                                if (preview.visible && draftToggle.checked && enabled) {
+                                    dashboard.requestDraftHistory(true,dashboard.draftRedoRevision)
+                                    preview.cancelCoordinateEdit()
+                                }
+                            }
+                        }
+                    }
                     Label {
                         visible: dashboard.mapWaypoints.points.length === 0
                         text: qsTr("No waypoints in the draft")

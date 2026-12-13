@@ -531,6 +531,14 @@
 <context>
     <name>MapPreview</name>
     <message>
+        <source>Undo</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
         <source>Route draft</source>
         <translation>Черновик маршрута</translation>
     </message>

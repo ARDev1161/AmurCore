@@ -61,6 +61,9 @@ public:
     /** Local append is allowed when the existing draft is empty and idle. */
     QString draftAppendRevision() const;
     bool appendDraftWaypoint(const QPointF &point, const QString &revision);
+    /** Snapshot the adjacent entry (possibly empty) and return a local, direction-bound revision. */
+    QString draftHistoryTarget(bool redo, QVector<QPointF> &points) const;
+    bool applyDraftHistory(bool redo, const QString &revision);
     /** Swap a one-based draft ordinal with its neighbour, never touching the active command. */
     bool reorderDraftWaypoint(int ordinal, int direction, const QString &revision);
     /** Remove a one-based local draft ordinal, never touching the active command. */

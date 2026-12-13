@@ -116,6 +116,12 @@ public:
     bool canUndo() const { return currentIndex_ > 0; }
     bool canRedo() const { return currentIndex_ + 1 < history_.size(); }
 
+    const std::vector<QPointF> *target(bool redo) const
+    {
+        if (redo) return canRedo() ? &history_[currentIndex_+1] : nullptr;
+        return canUndo() ? &history_[currentIndex_-1] : nullptr;
+    }
+
     bool undo()
     {
         if(!canUndo())
@@ -560,6 +566,32 @@ bool NavDialog::appendDraftWaypoint(const QPointF &point, const QString &revisio
     refreshGoalList();
     mapWidget->update();
     updateStateFromGoals();
+    return true;
+}
+
+QString NavDialog::draftHistoryTarget(bool redo, QVector<QPointF> &points) const
+{
+    points.clear();
+    if (isVisible() || !navigationGoalsList || navigationGoalsList->size()>128 || !navGoalsHistory ||
+        navTaskState != (navigationGoalsList->empty() ? NavTaskState::Idle : NavTaskState::Ready) ||
+        !pendingNavId.empty() || awaitingNavCancel || isPatrolMode)
+        return {};
+    const auto *target = navGoalsHistory->target(redo);
+    if (!target || target->size()>128 || !std::all_of(target->begin(),target->end(),[](const QPointF &p) {
+            return std::isfinite(p.x()) && std::isfinite(p.y());
+        }))
+        return {};
+    points = QVector<QPointF>(target->begin(),target->end());
+    return (redo ? QStringLiteral("r") : QStringLiteral("u")) + QString::number(draftRevision_);
+}
+
+bool NavDialog::applyDraftHistory(bool redo, const QString &revision)
+{
+    if (revision.isEmpty()) return false;
+    QVector<QPointF> target;
+    if (revision != draftHistoryTarget(redo,target)) return false;
+    if (redo) redoGoals();
+    else undoGoals();
     return true;
 }
 

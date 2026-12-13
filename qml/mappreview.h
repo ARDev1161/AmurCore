@@ -32,6 +32,11 @@ struct Grid {
     }
 };
 
+struct DraftHistoryChoice {
+    QString revision;
+    QVector<QPointF> target;
+};
+
 struct Pose {
     bool present = false;
     double x = 0, y = 0;

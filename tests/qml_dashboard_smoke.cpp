@@ -490,6 +490,48 @@ private slots:
         QCOMPARE(added.size(),1);
     }
 
+    void nativeDraftHistoryBindsDirectionAndLatestMap()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(900,600);
+        dashboard.show();
+        auto *scene=dashboard.rootObject();
+        QVERIFY(scene);
+        auto *dialog=scene->findChild<QObject *>("mapPreviewDialog");
+        auto *open=scene->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && open && QMetaObject::invokeMethod(open,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *toggle=dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *undo=dialog->findChild<QQuickItem *>("undoDraftEdit");
+        auto *redo=dialog->findChild<QQuickItem *>("redoDraftEdit");
+        QVERIFY(toggle && undo && redo);
+        MapPreview::Grid grid{10,10,1.,0.,0.,0.,QByteArray(100,char(0))};
+        dashboard.setMapPreview(grid, {}, {}, {}, {}, {}, {}, {QStringLiteral("r9"),{{1.,2.}}});
+        QVERIFY(toggle->setProperty("checked",true));
+        QTRY_VERIFY(redo->isVisible() && redo->isEnabled() && !undo->isEnabled());
+        QSignalSpy actions(&dashboard,&DashboardWidget::draftHistoryRequested);
+        const auto stale=dashboard.draftRedoRevision();
+        grid.cells[17]=char(1);
+        dashboard.setMapPreview(grid, {}, {}, {}, {}, {}, {}, {QStringLiteral("r9"),{{1.,2.}}});
+        QVERIFY(dashboard.draftRedoRevision()!=stale);
+        dashboard.requestDraftHistory(true,stale);
+        dashboard.requestDraftHistory(false,dashboard.draftRedoRevision());
+        QCOMPARE(actions.size(),0);
+        const auto hit=redo->mapToScene(QPointF(redo->width()/2.,redo->height()/2.));
+        QTest::mouseClick(&dashboard,Qt::LeftButton,Qt::NoModifier,hit.toPoint());
+        QTRY_COMPARE(actions.size(),1);
+        QCOMPARE(actions.front(),(QList<QVariant>{true,dashboard.draftRedoRevision()}));
+        dashboard.setMapPreview(grid,{},{},{{1.,2.}},QStringLiteral("10"),{},{QStringLiteral("u10"),{}},{});
+        QTRY_VERIFY(undo->isEnabled() && !redo->isEnabled());
+        const auto current=dashboard.draftUndoRevision();
+        dashboard.setMapPreview(grid,{},{},{{1.,2.}},QStringLiteral("10"),{},
+                                {QStringLiteral("u10"),{{11.,2.}}},{});
+        QVERIFY(!undo->isEnabled());
+        dashboard.setMapPreview({},{},{},{},{},{},{QStringLiteral("u10"),{}},{});
+        dashboard.requestDraftHistory(false,current);
+        QCOMPARE(actions.size(),1);
+    }
+
     void draftWaypointsAreBoundedAndKeepLegacyOrdinal()
     {
         const MapPreview::Grid grid{2,2,1.,0.,0.,0.,QByteArray(4,char(0))};

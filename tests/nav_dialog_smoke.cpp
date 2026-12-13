@@ -186,6 +186,26 @@ void exercise() {
     dialog.show();
     button(dialog, "Undo")->click();
     require(map->getGoals()->empty(), "Widgets Undo did not remove first QML point");
+    QVector<QPointF> historyTarget;
+    require(dialog.draftHistoryTarget(true, historyTarget).isEmpty(),
+            "QML history escaped a visible Widgets editor");
+    dialog.hide();
+    const auto emptyRedo = dialog.draftHistoryTarget(true, historyTarget);
+    require(!emptyRedo.isEmpty() && historyTarget == QVector<QPointF>{localFirst} &&
+            !dialog.applyDraftHistory(false, emptyRedo) &&
+            dialog.applyDraftHistory(true, emptyRedo) &&
+            !dialog.applyDraftHistory(true, emptyRedo) &&
+            map->getGoals()->size()==1 && map->getGoals()->front()==localFirst,
+            "Native Redo did not restore first point through shared history");
+    const auto firstUndo=dialog.draftHistoryTarget(false, historyTarget);
+    require(!firstUndo.isEmpty() && historyTarget.empty() &&
+            dialog.applyDraftHistory(false, firstUndo) &&
+            map->getGoals()->empty() &&
+            !dialog.applyDraftHistory(false, firstUndo) &&
+            controls->SerializeAsString()==beforeAppend,
+            "Native Undo did not restore the empty draft or modified transport");
+    dialog.show();
+
 
     // A click at the centered pose must use the ROS map origin, not widget origin.
     const QPointF center(map->width() / 2., map->height() / 2.);
@@ -300,7 +320,9 @@ void exercise() {
     require(patrol, "Missing patrol checkbox");
     patrol->click();
     dialog.hide();
-    require(dialog.draftEditRevision().isEmpty() && dialog.draftAppendRevision().isEmpty() &&
+    require(dialog.draftHistoryTarget(false,historyTarget).isEmpty() &&
+            dialog.draftHistoryTarget(true,historyTarget).isEmpty() &&
+            dialog.draftEditRevision().isEmpty() && dialog.draftAppendRevision().isEmpty() &&
             !dialog.appendDraftWaypoint(third, appendRevision) && !dialog.removeDraftWaypoint(1, draftRevision),
             "An armed patrol allowed QML draft edits");
     dialog.show();
@@ -328,7 +350,9 @@ void exercise() {
     require(dialog.navigationStatusForPreview() == "Waiting for navigation result",
             "Unrelated terminal reply changed the QML preview");
     dialog.hide(); // QML can observe while the Widgets command poll is stopped.
-    require(dialog.draftEditRevision().isEmpty() && dialog.draftAppendRevision().isEmpty() &&
+    require(dialog.draftHistoryTarget(false,historyTarget).isEmpty() &&
+            dialog.draftHistoryTarget(true,historyTarget).isEmpty() &&
+            dialog.draftEditRevision().isEmpty() && dialog.draftAppendRevision().isEmpty() &&
             !dialog.appendDraftWaypoint(third, beforeSendAppend) &&
             !dialog.reorderDraftWaypoint(1, 1, beforeSendRevision) &&
             !dialog.removeDraftWaypoint(1, beforeSendRevision),
@@ -351,7 +375,9 @@ void exercise() {
     button(dialog, "Stop")->click();
     const auto cancel = controls->navcontrol();
     dialog.hide();
-    require(dialog.draftEditRevision().isEmpty() && dialog.draftAppendRevision().isEmpty() &&
+    require(dialog.draftHistoryTarget(false,historyTarget).isEmpty() &&
+            dialog.draftHistoryTarget(true,historyTarget).isEmpty() &&
+            dialog.draftEditRevision().isEmpty() && dialog.draftAppendRevision().isEmpty() &&
             !dialog.appendDraftWaypoint(third, beforeSendAppend) &&
             !dialog.reorderDraftWaypoint(1, 1, beforeSendRevision) &&
             !dialog.removeDraftWaypoint(1, beforeSendRevision) &&

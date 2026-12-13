@@ -101,3 +101,12 @@ does not check reachability or send a command. Changing the map or draft
 cancels a pending addition; the form is unavailable while a task, cancel
 or patrol is active, while the Widgets editor is visible, or at 128 points.
 Sending, canceling and patrol stay in Widgets.
+
+### Undo and redo local draft edits
+
+The **Route draft** panel shares the same history as the Widgets editor.
+It can undo adding the last point or restore the first point to an empty
+draft. The adjacent history entry must fit the current map, and the action
+is checked again on click. A visible Widgets editor, active task, pending
+cancel or patrol locks these actions, just like other local draft edits.
+Undo and redo do not submit, cancel, or check reachability of a route.
