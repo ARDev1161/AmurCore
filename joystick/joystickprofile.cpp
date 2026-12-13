@@ -2,6 +2,7 @@
 
 #include <QCryptographicHash>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -12,6 +13,7 @@
 #include <QUuid>
 #include <QRegularExpression>
 #include <algorithm>
+#include <tuple>
 
 namespace joystick {
 namespace {
@@ -248,6 +250,43 @@ QVector<Profile> ProfileStore::profiles() const
         return n == 0 ? a.id < b.id : n < 0;
     });
     return list;
+}
+
+ProfilePreview ProfileStore::previewProfiles() const
+{
+    ProfilePreview result;
+    const auto path = QDir(root_).filePath("profiles");
+    const auto root = QFileInfo(path);
+    if (!root.exists()) return result;
+    if (!root.isDir() || !root.isReadable()) {
+        result.available = false;
+        return result;
+    }
+    // Avoid listing/decoding the entire directory on a single preview.
+    // Profile::decode validation and its existing one-file size limit stay shared.
+    QDirIterator it(path, {QStringLiteral("*.json")},
+                    QDir::Files | QDir::NoSymLinks, QDirIterator::NoIteratorFlags);
+    for (int examined = 0; it.hasNext(); ++examined) {
+        if (examined == PreviewFileLimit) {
+            result.more = true;
+            break;
+        }
+        it.next();
+        const QString file = it.fileName();
+        const auto p = profile(file.left(file.size() - 5));
+        if (!p.id.isEmpty()) {
+            const auto line = [](const QString &str) { return str.simplified().left(100); };
+            result.rows.append({line(p.name), line(p.device.name),
+                                p.device.axes, p.device.buttons, p.device.hats});
+        }
+    }
+    std::sort(result.rows.begin(), result.rows.end(), [](const auto &a, const auto &b) {
+        const int name = QString::compare(a.name, b.name, Qt::CaseInsensitive);
+        if (name != 0) return name < 0;
+        return std::tie(a.name, a.deviceName, a.axes, a.buttons, a.hats) <
+               std::tie(b.name, b.deviceName, b.axes, b.buttons, b.hats);
+    });
+    return result;
 }
 
 Profile ProfileStore::profile(const QString &id) const

@@ -21,6 +21,14 @@ Rectangle {
         details: dashboard.robotDetails
     }
 
+    StatusDetails {
+        id: savedJoystickProfiles
+        objectName: "savedJoystickProfilesDialog"
+        title: qsTr("Saved joystick profiles")
+        details: dashboard.savedJoystickProfiles
+        onAboutToShow: dashboard.savedJoystickProfilesRequested()
+    }
+
     ConnectionDialog {
         id: discovery
         objectName: "connectionDialog"
@@ -124,14 +132,23 @@ Rectangle {
             }
         }
 
-        Label {
-            objectName: "joystickStatusText"
+        RowLayout {
             Layout.fillWidth: true
-            text: dashboard.joystickStatus
-            textFormat: Text.PlainText
-            color: "#ced7e3"
-            elide: Text.ElideRight
-            Accessible.name: text
+            Label {
+                objectName: "joystickStatusText"
+                Layout.fillWidth: true
+                text: dashboard.joystickStatus
+                textFormat: Text.PlainText
+                color: "#ced7e3"
+                elide: Text.ElideRight
+                Accessible.name: text
+            }
+            Button {
+                objectName: "savedJoystickProfilesButton"
+                text: qsTr("Saved profiles")
+                Accessible.name: qsTr("View saved joystick profiles")
+                onClicked: savedJoystickProfiles.open()
+            }
         }
 
         Rectangle {
