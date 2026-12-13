@@ -2,13 +2,14 @@
 #define CALIBRATORWORKER_H
 
 #include <QObject>
+#include <memory>
 #include "camsettingsholder.h"
 
 class CalibratorWorker : public QObject
 {
     Q_OBJECT
 
-    CamSettingsHolder *camHolder;
+    std::shared_ptr<CamSettingsHolder> camHolder; // shared: may outlive the UI
 
     Mat distCoeffs;
     Mat cameraMatrix;
@@ -17,7 +18,7 @@ class CalibratorWorker : public QObject
     vector<Mat> tvecs;
 
 public:
-    CalibratorWorker(CamSettingsHolder *holder);
+    explicit CalibratorWorker(std::shared_ptr<CamSettingsHolder> holder);
     ~CalibratorWorker();
 
 public slots:

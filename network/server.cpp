@@ -21,6 +21,13 @@ bool peerMatchesRobot(grpc::ServerContext *context, const std::string &robot_id)
         return std::string(identity.data(), identity.size()) == robot_id;
     });
 }
+/// "ipv4:10.0.0.5:51234" -> "ipv4:10.0.0.5": a robot's streams share the host,
+/// not necessarily the source port.
+std::string peerHost(const std::string &peer)
+{
+    const auto colon = peer.rfind(':');
+    return colon == std::string::npos ? peer : peer.substr(0, colon);
+}
 } // namespace
 
 void grpcServer::notifySensorsUpdated()
@@ -58,14 +65,21 @@ void grpcServer::setProtosPointers( std::shared_ptr<Controls> controlsPtr,
     ++state_generation_;
     ++map_generation_;
     map_robot_id_.clear();
+    map_session_host_.clear();
 }
 
 bool grpcServer::mapPeerAllowed(grpc::ServerContext *context) const
 {
     if (authenticatedTls(context))
         return !map_robot_id_.empty() && peerMatchesRobot(context, map_robot_id_);
-    // Insecure control: no peer identity to match; the data stream owns the session.
-    if (insecure_control_) return true;
+    // Insecure control: no certificate identity to match. Never during a TLS
+    // robot's session (mixed fleet: the plaintext port is open to all); during a
+    // plaintext session only from its host; with no session bound (map stream
+    // opened first, or unary DataExchange telemetry) as before.
+    if (insecure_control_) {
+        if (map_robot_id_.empty()) return true;
+        return !map_session_tls_ && peerHost(context->peer()) == map_session_host_;
+    }
     // Keep old insecure fixture coverage, but never let it write a v2 map.
     return map_robot_id_.empty();
 }
@@ -142,6 +156,7 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
             sensors->clear_batterystate();
             ++map_generation_;
             map_robot_id_.clear();
+            map_session_host_.clear();
             if (map) map->Clear();
             controls->clear_velocity_command();
             controls->clear_request_velocity_lease();
@@ -181,6 +196,7 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
                 sensors->clear_batterystate();
                 ++map_generation_;
                 map_robot_id_.clear();
+                map_session_host_.clear();
                 if (map) map->Clear();
                 controls->clear_velocity_command();
                 controls->clear_request_velocity_lease();
@@ -227,10 +243,12 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
                 std::lock_guard<std::mutex> map_lock(muMap);
                 ++map_generation_;
                 map_robot_id_ = bound_robot_id;
+                map_session_tls_ = tls;
+                map_session_host_ = peerHost(context->peer());
                 if (map) map->Clear();
             }
             *sensors = incoming;
-            telemetry_receipt_ = {std::chrono::steady_clock::now(), context->peer(), authenticated};
+            telemetry_receipt_ = {std::chrono::steady_clock::now(), context->peer(), authenticated, tls};
             telemetry_stream_ = context;
             if (!authenticated) legacy_batteries_.record(telemetry_receipt_, *sensors, context);
             outgoing = *controls;

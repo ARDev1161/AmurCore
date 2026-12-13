@@ -1,17 +1,11 @@
 #include "calibratorworker.h"
 
-CalibratorWorker::CalibratorWorker(CamSettingsHolder *holder)
+CalibratorWorker::CalibratorWorker(std::shared_ptr<CamSettingsHolder> holder)
+    : camHolder(std::move(holder))
 {
-    camHolder = holder;
 }
 
-CalibratorWorker::~CalibratorWorker()
-{
-
-    if (camHolder != nullptr)
-        delete this->camHolder;
-
-}
+CalibratorWorker::~CalibratorWorker() = default;
 
 void CalibratorWorker::process()
 {
@@ -33,6 +27,8 @@ void CalibratorWorker::process()
         if (!camHolder->getCameraMatrix().empty())
             camHolder->setReady(true);
     }
+    // Ends the thread and deletes this worker and the thread (deleteLater).
+    emit finished();
 }
 
 void CalibratorWorker::stop()

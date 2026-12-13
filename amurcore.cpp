@@ -12,7 +12,7 @@ AmurCore::AmurCore(QWidget *parent) :
 {
     ui->setupUi(this);
 
-    config = new ConfigProcessor(configName); // Load config file
+    config = std::make_unique<ConfigProcessor>(configName); // Load config file
     fillFieldsByConfig(); // Fill fields by config file
 
     this->initialize();
@@ -20,6 +20,7 @@ AmurCore::AmurCore(QWidget *parent) :
 
 AmurCore::~AmurCore()
 {
+    delete amurLogic;          // uses controls/sensors and the server mutex
     delete joystickController;
     if (captureState) {
         captureState->stop.store(true);
@@ -43,7 +44,7 @@ void AmurCore::initialize()
     sensors = std::make_shared<Sensors>();
     map = std::make_shared<map_service::GetMapResponse>();
 
-    camHolder = new CamSettingsHolder();
+    camHolder = std::make_shared<CamSettingsHolder>();
     joyState = std::make_shared<JoyState>();
     joystickDialog = new JoystickDialog(joyState, this);
 
@@ -109,8 +110,8 @@ void AmurCore::initialize()
         deadmanButton = -1;
     amurLogic = new Logic(joyState, controls, sensors, *grpcMutex,
                         network->getServerInstance()->getTeleopIntent(), deadmanButton);
-    navigationDialog = new NavDialog(controls, sensors, map, mapMutex, *grpcMutex, this);
-    robotInfoDialog = new RobotInfoDialog();
+    navigationDialog = new NavDialog(controls, sensors, map, *grpcMutex, mapMutex, this);
+    robotInfoDialog = new RobotInfoDialog(this);  // child: closing the main window quits
 
     connMenu();
     setupVideoControls();
@@ -189,10 +190,15 @@ void AmurCore::calibDialogOpen()
     connect(this, &AmurCore::timeout, calibDialog, &CamCalibrate::frameUpdate);
     connect(calibDialog, &CamCalibrate::finished, calibDialog, &CamCalibrate::deleteLater);
 
-    if(camHolder->getReady())
+    // Collect calibration images without the current undistortion, but keep
+    // the previous calibration if the dialog is closed without a new run.
+    const bool wasReady = camHolder->getReady();
+    if (wasReady)
         camHolder->setReady(false);
 
     calibDialog->exec();
+    if (wasReady && !calibDialog->calibrationStarted())
+        camHolder->setReady(true);
 }
 
 void AmurCore::mapDialogOpen()
@@ -290,11 +296,30 @@ void AmurCore::startCap()
         return;
     }
 
+    // cv::VideoCapture::open cannot be interrupted, and some GStreamer sources
+    // (udpsrc without data) ignore CAP_PROP_OPEN_TIMEOUT_MSEC. Each hung open
+    // keeps one thread and its pipeline; cap them instead of adding one per
+    // pipeline change.
+    static std::atomic<int> liveCaptureThreads{0};
+    constexpr int kMaxCaptureThreads = 3;
+    if (liveCaptureThreads.load() >= kMaxCaptureThreads) {
+        static bool warned = false;
+        if (!warned) {
+            qWarning() << "Video: previous capture pipelines are still opening; will retry";
+            warned = true;
+        }
+        // Not applied: the sensors timer sees a changed pipeline again and retries.
+        videoStreamPipeline.clear();
+        return;
+    }
+
     const std::string pipeline = videoStreamPipeline;
     auto state = std::make_shared<CaptureState>();
     captureState = state;
 
+    ++liveCaptureThreads;
     std::thread([state, pipeline]() {
+        struct Live { ~Live() { --liveCaptureThreads; } } live;
         cv::VideoCapture localCapture;
         localCapture.set(cv::CAP_PROP_OPEN_TIMEOUT_MSEC, 2000);
         localCapture.set(cv::CAP_PROP_READ_TIMEOUT_MSEC, 200);
@@ -377,7 +402,9 @@ void AmurCore::updateBatteryStatus()
         std::lock_guard<std::mutex> lock(*grpcMutex);
         const auto &server = network->getServerInstance();
         const auto now = Telemetry::Clock::now();
-        if (authenticatedNetwork_) {
+        // A trusted session (TLS, or plaintext with insecure control) carries
+        // the robot's battery in its own Sensors snapshot.
+        if (authenticatedNetwork_ || insecureControl_) {
             const auto &receipt = server->telemetryReceiptLocked();
             const bool connected = receipt.received() && receipt.authenticated &&
                                    sensors->has_robot_info() && !sensors->robot_info().robot_id().empty();
@@ -405,7 +432,8 @@ void AmurCore::updateBaseStatus()
     {
         std::lock_guard<std::mutex> lock(*grpcMutex);
         const auto &receipt = network->getServerInstance()->telemetryReceiptLocked();
-        availability = BaseStatus::classify(authenticatedNetwork_, receipt, *sensors, Telemetry::Clock::now());
+        availability = BaseStatus::classify(authenticatedNetwork_ || insecureControl_, receipt,
+                                            *sensors, Telemetry::Clock::now());
         if (availability == Availability::Live) state.CopyFrom(sensors->base_state());
     }
     const auto view = BaseStatus::present(availability, state);
@@ -417,17 +445,18 @@ void AmurCore::updateStatusMessage()
 {
     if (authenticatedNetwork_ || insecureControl_) {
         rc::api::v2::RobotInfo info;
+        bool sessionTls = false;
         if (grpcMutex && sensors) {
             std::lock_guard<std::mutex> lock(*grpcMutex);
             if (sensors->has_robot_info()) info = sensors->robot_info();
+            if (network && network->getServerInstance())
+                sessionTls = network->getServerInstance()->telemetryReceiptLocked().tls;
         }
         currentRobotId = QString::fromStdString(info.robot_id());
         QString message;
-        // Mixed fleet: the transport is per robot (it announced plaintext or not)
-        bool robotInsecure = !authenticatedNetwork_;
-        if (authenticatedNetwork_ && insecureControl_ && network)
-            for (const auto &r : network->getRobots())
-                if (r && r->machineID() == currentRobotId) robotInsecure = r->insecure();
+        // Mixed fleet: what the connected session actually uses, not what
+        // discovery guessed (invited or re-flashed robots have no machine id).
+        const bool robotInsecure = !sessionTls;
         if (currentRobotId.isEmpty())
             message = (authenticatedNetwork_ && !insecureControl_) ? tr("No authenticated robot connected")
                                                                    : tr("No robot connected");

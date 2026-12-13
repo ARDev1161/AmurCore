@@ -56,7 +56,7 @@ class AmurCore : public QMainWindow
     QString currentRobotAddress;
 
     const char *configName = "AmurCore.cfg";
-    ConfigProcessor *config;
+    std::unique_ptr<ConfigProcessor> config;
 
     int arpPort = 11111;
     int grpcPort = 7777;
@@ -69,7 +69,7 @@ class AmurCore : public QMainWindow
     ConnectDialog *connectDialog;
     JoystickDialog *joystickDialog;
     NavDialog *navigationDialog;
-    RobotInfoDialog *robotInfoDialog;
+    RobotInfoDialog *robotInfoDialog = nullptr;
     QLabel *statusLabel;
     BatteryIndicator *batteryIndicator = nullptr;
     QLabel *baseStatusLabel = nullptr;
@@ -98,9 +98,9 @@ class AmurCore : public QMainWindow
 
     Joystick *joystickController = nullptr;
     std::shared_ptr<JoyState> joyState;
-    Logic *amurLogic;
+    Logic *amurLogic = nullptr;
 
-    CamSettingsHolder *camHolder;
+    std::shared_ptr<CamSettingsHolder> camHolder;
     VideoCapture capture;
     std::string videoStreamPipeline;
     struct CaptureState {

@@ -3,17 +3,20 @@
 
 #include "opencv2/opencv.hpp"
 #include "movements.h"
+#include <memory>
 
 using namespace Robot;
 
 using namespace cv;
 class Logic
 {
-    Mat *srcMat;
-    Mat *outMat;
+    Mat srcStorage_;          // used until setSrcMat() points elsewhere
+    Mat outStorage_;
+    Mat *srcMat = &srcStorage_; // not owned
+    Mat *outMat = &outStorage_; // not owned
 
     std::shared_ptr<JoyState> joyState;
-    ManualControl *move;
+    std::unique_ptr<ManualControl> move;
 
     std::shared_ptr<Controls> controls;
     std::shared_ptr<Sensors> sensors;

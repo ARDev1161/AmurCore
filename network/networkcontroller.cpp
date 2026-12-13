@@ -16,6 +16,12 @@ NetworkController::~NetworkController()
     if (serverPtr) {
         serverPtr->setSensorsUpdatedCallback({});
     }
+    // Handler threads use serverPtr and emit on this object: stop them before
+    // either goes away. Streams still open after the deadline are cancelled.
+    if (server_) {
+        server_->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(1));
+        server_.reset();
+    }
 
     // Clear list of robots
     robots.clear();
@@ -34,11 +40,12 @@ int NetworkController::runClient(std::string &server_address) // TODO - send con
     QObject::connect(clientPtr.get(), &grpcClient::sensorsUpdated, this, &NetworkController::sensorsUpdated);
     QObject::connect(clientPtr.get(), &grpcClient::mapUpdated, this, &NetworkController::mapUpdated);
 
-    std::thread thr([&, this]()
+    // The detached thread owns its own reference: it must not touch this
+    // controller, which may be destroyed first.
+    std::thread thr([client = clientPtr]()
      {
-
-        clientStatus = this->clientPtr->DataStreamExchange();
-        std::cout << "State is OK?: " << clientStatus.ok() << std::endl;
+        const grpc::Status status = client->DataStreamExchange();
+        std::cout << "State is OK?: " << status.ok() << std::endl;
      }
     );
     thr.detach();
@@ -57,39 +64,41 @@ int NetworkController::runServer(const std::vector<Listener> &listeners)
     if (listeners.empty()) return -1;
     for (const auto &l : listeners)
         if (!l.second) return -1;
-    std::thread thr([this, listeners]()
-     {
-      grpc::EnableDefaultHealthCheckService(true);
-      grpc::reflection::InitProtoReflectionServerBuilderPlugin();
+    if (server_) return -1;  // one server per controller
 
-      // Send protos pointers to server
-      serverPtr->setProtosPointers(controls, sensors, map);
-      serverPtr->setSensorsUpdatedCallback([this]() { emit sensorsUpdated(); });
+    grpc::EnableDefaultHealthCheckService(true);
+    grpc::reflection::InitProtoReflectionServerBuilderPlugin();
 
-      for (const auto &l : listeners)
-          builder.AddListeningPort(l.first, l.second);
+    // Send protos pointers to server
+    serverPtr->setProtosPointers(controls, sensors, map);
+    serverPtr->setSensorsUpdatedCallback([this]() { emit sensorsUpdated(); });
 
-      // Register "service" as the instance through which we'll communicate with
-      // clients. In this case it corresponds to an *synchronous* service.
-      builder.RegisterService(serverPtr.get());
+    grpc::ServerBuilder builder;
+    for (const auto &l : listeners)
+        builder.AddListeningPort(l.first, l.second);
+    // Detect a robot that vanished without closing TCP (Wi-Fi loss, power
+    // cut): without pings its stream blocks in Read for hours and keeps the
+    // exclusive authenticated slot, so the reconnecting robot is refused.
+    builder.AddChannelArgument(GRPC_ARG_KEEPALIVE_TIME_MS, 10000);
+    builder.AddChannelArgument(GRPC_ARG_KEEPALIVE_TIMEOUT_MS, 5000);
+    builder.AddChannelArgument(GRPC_ARG_KEEPALIVE_PERMIT_WITHOUT_CALLS, 1);
+    // Accept the robots' own keepalive pings (rc_agent pings every 10 s).
+    builder.AddChannelArgument(GRPC_ARG_HTTP2_MIN_RECV_PING_INTERVAL_WITHOUT_DATA_MS, 5000);
+    builder.AddChannelArgument(GRPC_ARG_HTTP2_MAX_PING_STRIKES, 0);
 
-      // Finally assemble the server.
-      std::unique_ptr<grpc::Server> server(builder.BuildAndStart());
-      if (!server) {
-          std::cerr << "Cannot start configured gRPC server" << std::endl;
-          return;
-      }
-      for (const auto &l : listeners)
-          std::cout << "Server listening on " << l.first << std::endl;
+    // Register "service" as the instance through which we'll communicate with
+    // clients. In this case it corresponds to an *synchronous* service.
+    builder.RegisterService(serverPtr.get());
 
-      // Wait for the server to shutdown. Note that some other thread must be
-      // responsible for shutting down the server for this call to ever return.
-      server->Wait();
-
-      std::cout << "Server stopped " << std::endl;
-     }
-    );
-    thr.detach();
+    // BuildAndStart does not block: the synchronous server runs its own
+    // threads until Shutdown() in the destructor.
+    server_ = builder.BuildAndStart();
+    if (!server_) {
+        std::cerr << "Cannot start configured gRPC server" << std::endl;
+        return -1;
+    }
+    for (const auto &l : listeners)
+        std::cout << "Server listening on " << l.first << std::endl;
 
     return 0;
 }

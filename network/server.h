@@ -46,6 +46,8 @@ private:
   std::mutex muMap;
   std::uint64_t map_generation_ = 0; // Reject auxiliary streams from an old data session.
   std::string map_robot_id_; // Protected by muMap; identity established by the data stream.
+  bool map_session_tls_ = false; // Protected by muMap; how the data session authenticated.
+  std::string map_session_host_; // Protected by muMap; peer host of the data session.
   bool mapPeerAllowed(grpc::ServerContext *context) const; // Caller holds muMap.
   std::mutex muSensorsUpdatedCb;
   std::function<void()> sensors_updated_cb_;

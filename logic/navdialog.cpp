@@ -159,7 +159,6 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
     mapPtr(mapPtr),
     mapMutex_(mapMutex),
     grpcMutex_(grpcMutex),
-    networkController(std::make_shared<NetworkController>(controlsPtr, sensorsPtr, mapPtr)),
     navCmdBuilder(std::make_unique<NavCommandBuilder>(controlsPtr)),
     timer(new QTimer(this)),
     previousWidth(0),
@@ -364,10 +363,6 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
 
     // Подключаем сигнал таймера к слоту обновления карты
     connect(timer, &QTimer::timeout, this, &NavDialog::onMapUpdated);
-
-    // Реагируем на обновления от сети
-    connect(networkController.get(), &NetworkController::mapUpdated,
-            this, &NavDialog::onMapUpdated);
 
     // Запускаем таймер для проверки обновлений буферов
     startUpdates();

@@ -1,6 +1,7 @@
 #ifndef CAMSETTINGSHOLDER_H
 #define CAMSETTINGSHOLDER_H
 
+#include <mutex>
 #include <opencv2/opencv.hpp>
 
 using namespace cv;
@@ -8,11 +9,14 @@ using namespace std;
 
 class CamSettingsHolder
 {
+    // Written by the calibration worker thread, read by the UI every frame.
+    mutable std::mutex mu_;
+
     bool ready = false;
 
-    bool mustInitUndistort;
+    bool mustInitUndistort = true; // rebuild map1/map2 on the next remap
 
-    int flag;
+    int flag = 0;
 
     Size imageSize;
     Mat map1, map2;    

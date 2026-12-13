@@ -32,8 +32,8 @@ class CamCalibrate : public QDialog
 
     int successes = 0;
 
-    CamSettingsHolder *camHolder;
-    Calibrator *camCalib;
+    std::shared_ptr<CamSettingsHolder> camHolder;
+    Calibrator *camCalib = nullptr; // child of this dialog
 
     //input points:
     vector<Point3f> objectCorners;
@@ -54,8 +54,10 @@ class CamCalibrate : public QDialog
 
 
 public:
-    explicit CamCalibrate(Mat *source, CamSettingsHolder *holder, QWidget *parent = 0);
+    explicit CamCalibrate(Mat *source, std::shared_ptr<CamSettingsHolder> holder, QWidget *parent = 0);
     ~CamCalibrate();
+    /// A calibration run was started (the worker will publish its result).
+    bool calibrationStarted() const { return camCalib != nullptr; }
 
 public slots:
     void frameUpdate();
