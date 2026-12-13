@@ -1842,3 +1842,14 @@ New headless integration tests complement the earlier protobuf-only and full-bui
   and QML startup without fallback. Nav fixture verifies removal/empty draft,
   shared undo, guards and unchanged serialized RC controls. Exact PR CI
   pending at publication; no merge.
+
+### QML migration branch: local draft append (2026-12-13)
+
+Opt-in QML can add its first or a later waypoint by explicit map-frame
+coordinate entry. It uses the existing NavDialog draft and Undo only;
+there is no command transport change. The current map and draft versions
+are checked again before mutation. Widgets remains the default and the
+separate QML branch is not merged. Automated coverage checks local append,
+stale maps, input bounds, context locks, shared Undo and unchanged
+Controls. Hardware and live navigation acceptance remain not run.
+See [the QML migration guide](docs/QML_MIGRATION.md).

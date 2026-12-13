@@ -35,6 +35,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QVariantMap mapLayers READ mapLayers NOTIFY mapLayersChanged)
     Q_PROPERTY(QVariantMap mapWaypoints READ mapWaypoints NOTIFY mapWaypointsChanged)
     Q_PROPERTY(QString draftEditRevision READ draftEditRevision NOTIFY draftEditRevisionChanged)
+    Q_PROPERTY(QString draftAppendRevision READ draftAppendRevision NOTIFY draftAppendRevisionChanged)
     Q_PROPERTY(QString navigationStatus READ navigationStatus NOTIFY navigationStatusChanged)
 
 public:
@@ -64,11 +65,13 @@ public:
     QVariantMap mapLayers() const { return mapLayers_; }
     QVariantMap mapWaypoints() const { return mapWaypoints_; }
     QString draftEditRevision() const { return draftEditRevision_; }
+    QString draftAppendRevision() const { return draftAppendRevision_; }
+    QString draftAppendSourceRevision() const { return draftAppendSourceRevision_; }
     QString navigationStatus() const { return navigationStatus_; }
     void setNavigationStatus(const QString &status);
     void setMapPreview(const MapPreview::Grid &grid,const MapPreview::Pose &pose,
                        MapPreview::Zones zones={},const QVector<QPointF> &draft={},
-                       const QString &draftRevision={});
+                       const QString &draftRevision={}, const QString &appendRevision={});
 
     void setTelemetry(const QString &robot, const QString &base, const QString &baseDetails,
                       const QString &battery, double fraction, bool charging, const QString &format);
@@ -77,6 +80,8 @@ public:
     void setVideoSources(const QStringList &sources, int index);
     void setFrame(const QImage &frame);
 
+    Q_INVOKABLE bool requestDraftWaypointAppend(double x, double y, const QString &revision);
+    bool allowsDraftWaypointAppend(double x, double y, const QString &revision) const;
     Q_INVOKABLE void requestDraftWaypointRemove(int ordinal, const QString &revision);
     Q_INVOKABLE bool requestDraftWaypointEdit(int ordinal, double x, double y, const QString &revision);
     bool allowsDraftWaypointEdit(int ordinal, double x, double y, const QString &revision) const;
@@ -99,6 +104,8 @@ signals:
     void mapWaypointsChanged();
     void navigationStatusChanged();
     void draftEditRevisionChanged();
+    void draftAppendRevisionChanged();
+    void draftWaypointAppendRequested(double x, double y, const QString &revision);
     void draftWaypointRemoveRequested(int ordinal, const QString &revision);
     void draftWaypointEditRequested(int ordinal, double x, double y, const QString &revision);
     void draftWaypointReorderRequested(int ordinal, int direction, const QString &revision);
@@ -136,6 +143,9 @@ private:
     QVariantMap mapPose_{{QStringLiteral("valid"),false}};
     QVariantMap mapWaypoints_{{QStringLiteral("points"),QVariantList{}},{QStringLiteral("more"),false}};
     QString draftEditRevision_;
+    QString draftAppendRevision_;
+    QString draftAppendSourceRevision_;
+    quint64 appendMapEpoch_{0};
     MapPreview::Grid grid_;
     MapPreview::Zones zones_;
     QVariantMap mapLayers_;

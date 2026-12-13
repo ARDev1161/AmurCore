@@ -170,6 +170,23 @@ void exercise() {
 
     button(dialog, "Go to robot")->click();
 
+    // A native local append is allowed even before the first point exists.
+    const auto beforeAppend = controls->SerializeAsString();
+    require(dialog.draftAppendRevision().isEmpty(), "Visible Widgets editor allowed append");
+    dialog.hide();
+    const auto emptyRevision = dialog.draftAppendRevision();
+    const QPointF localFirst(-1., 7.);
+    require(!emptyRevision.isEmpty() &&
+            !dialog.appendDraftWaypoint(QPointF(qQNaN(), 7.), emptyRevision) &&
+            !dialog.appendDraftWaypoint(localFirst, QStringLiteral("old")) &&
+            dialog.appendDraftWaypoint(localFirst, emptyRevision) &&
+            map->getGoals()->size()==1 && map->getGoals()->front()==localFirst &&
+            !dialog.appendDraftWaypoint(localFirst, emptyRevision) &&
+            controls->SerializeAsString()==beforeAppend, "Unsafe or missing local append");
+    dialog.show();
+    button(dialog, "Undo")->click();
+    require(map->getGoals()->empty(), "Widgets Undo did not remove first QML point");
+
     // A click at the centered pose must use the ROS map origin, not widget origin.
     const QPointF center(map->width() / 2., map->height() / 2.);
     rightClick(*map, center);
@@ -230,6 +247,16 @@ void exercise() {
     button(dialog, "Undo")->click();
     require(map->getGoals()->front() == first, "Widgets undo failed for local coordinate edit");
     dialog.hide();
+    const auto appendRevision = dialog.draftAppendRevision();
+    const QPointF third(first.x()+.7, first.y());
+    require(dialog.appendDraftWaypoint(third,appendRevision) &&
+            map->getGoals()->size()==3 && map->getGoals()->back()==third &&
+            controls->SerializeAsString()==idleControls, "Append did not extend the shared draft");
+    dialog.show();
+    button(dialog, "Undo")->click();
+    require(map->getGoals()->size()==2, "Undo did not restore the two-point draft");
+
+    dialog.hide();
     const auto removalRevision = dialog.draftEditRevision();
     require(!dialog.removeDraftWaypoint(0, removalRevision) &&
             !dialog.removeDraftWaypoint(3, removalRevision), "Invalid removal index accepted");
@@ -273,12 +300,14 @@ void exercise() {
     require(patrol, "Missing patrol checkbox");
     patrol->click();
     dialog.hide();
-    require(dialog.draftEditRevision().isEmpty() && !dialog.removeDraftWaypoint(1, draftRevision),
+    require(dialog.draftEditRevision().isEmpty() && dialog.draftAppendRevision().isEmpty() &&
+            !dialog.appendDraftWaypoint(third, appendRevision) && !dialog.removeDraftWaypoint(1, draftRevision),
             "An armed patrol allowed QML draft edits");
     dialog.show();
     patrol->click();
     dialog.hide();
     const auto beforeSendRevision = dialog.draftEditRevision();
+    const auto beforeSendAppend = dialog.draftAppendRevision();
     dialog.show();
 
     button(dialog, "Send goals")->click();
@@ -299,7 +328,8 @@ void exercise() {
     require(dialog.navigationStatusForPreview() == "Waiting for navigation result",
             "Unrelated terminal reply changed the QML preview");
     dialog.hide(); // QML can observe while the Widgets command poll is stopped.
-    require(dialog.draftEditRevision().isEmpty() &&
+    require(dialog.draftEditRevision().isEmpty() && dialog.draftAppendRevision().isEmpty() &&
+            !dialog.appendDraftWaypoint(third, beforeSendAppend) &&
             !dialog.reorderDraftWaypoint(1, 1, beforeSendRevision) &&
             !dialog.removeDraftWaypoint(1, beforeSendRevision),
             "Local reorder was allowed while awaiting route acceptance");
@@ -321,7 +351,8 @@ void exercise() {
     button(dialog, "Stop")->click();
     const auto cancel = controls->navcontrol();
     dialog.hide();
-    require(dialog.draftEditRevision().isEmpty() &&
+    require(dialog.draftEditRevision().isEmpty() && dialog.draftAppendRevision().isEmpty() &&
+            !dialog.appendDraftWaypoint(third, beforeSendAppend) &&
             !dialog.reorderDraftWaypoint(1, 1, beforeSendRevision) &&
             !dialog.removeDraftWaypoint(1, beforeSendRevision) &&
             controls->navcontrol().SerializeAsString() == cancel.SerializeAsString(),

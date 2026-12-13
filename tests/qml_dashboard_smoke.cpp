@@ -442,6 +442,54 @@ private slots:
         QCOMPARE(edits.size(),1);
     }
 
+    void nativeAppendUsesEmptyDraftAndRejectsChangedMap()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(900,600);
+        dashboard.show();
+        auto *scene=dashboard.rootObject();
+        QVERIFY(scene);
+        auto *dialog=scene->findChild<QObject *>("mapPreviewDialog");
+        auto *open=scene->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && open && QMetaObject::invokeMethod(open,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *toggle=dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *add=dialog->findChild<QQuickItem *>("appendDraftWaypoint");
+        auto *apply=dialog->findChild<QQuickItem *>("applyDraftCoordinate");
+        auto *x=dialog->findChild<QObject *>("draftCoordinateX");
+        auto *y=dialog->findChild<QObject *>("draftCoordinateY");
+        QVERIFY(toggle && add && apply && x && y);
+        MapPreview::Grid grid{10,10,1.,0.,0.,0.,QByteArray(100,char(0))};
+        dashboard.setMapPreview(grid, {}, {}, {}, {}, QStringLiteral("22"));
+        QVERIFY(toggle->setProperty("checked",true));
+        QTRY_VERIFY(add->isVisible() && add->isEnabled());
+        QSignalSpy added(&dashboard,&DashboardWidget::draftWaypointAppendRequested);
+        const auto stale=dashboard.draftAppendRevision();
+        QVERIFY(QMetaObject::invokeMethod(add,"clicked"));
+        QTRY_VERIFY(apply->isVisible());
+        grid.x=1.;
+        dashboard.setMapPreview(grid, {}, {}, {}, {}, QStringLiteral("22"));
+        QTRY_VERIFY(!apply->isVisible());
+        QVERIFY(!dashboard.requestDraftWaypointAppend(2.,4.,stale));
+        const auto current=dashboard.draftAppendRevision();
+        QVERIFY(!dashboard.requestDraftWaypointAppend(11.,4.,current));
+        QVERIFY(!dashboard.requestDraftWaypointAppend(qQNaN(),4.,current));
+        QCOMPARE(added.size(),0);
+        const auto hit=add->mapToScene(QPointF(add->width()/2.,add->height()/2.));
+        QTest::mouseClick(&dashboard,Qt::LeftButton,Qt::NoModifier,hit.toPoint());
+        QTRY_VERIFY(apply->isVisible());
+        QVERIFY(x->setProperty("text",QStringLiteral("2.5")));
+        QVERIFY(y->setProperty("text",QStringLiteral("4.25")));
+        QVERIFY(QMetaObject::invokeMethod(apply,"clicked"));
+        QTRY_COMPARE(added.size(),1);
+        QCOMPARE(added.front(),(QList<QVariant>{2.5,4.25,current}));
+        QVector<QPointF> full(MapPreview::WaypointPreviewLimit,QPointF(2.,2.));
+        dashboard.setMapPreview(grid, {}, {}, full, QStringLiteral("23"), QStringLiteral("23"));
+        QVERIFY(dashboard.draftAppendRevision().isEmpty());
+        QVERIFY(!dashboard.requestDraftWaypointAppend(2.,4.,current));
+        QCOMPARE(added.size(),1);
+    }
+
     void draftWaypointsAreBoundedAndKeepLegacyOrdinal()
     {
         const MapPreview::Grid grid{2,2,1.,0.,0.,0.,QByteArray(4,char(0))};
