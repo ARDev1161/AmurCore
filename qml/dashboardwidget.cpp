@@ -195,6 +195,21 @@ void DashboardWidget::requestDraftWaypointRemove(int ordinal, const QString &rev
     emit draftWaypointRemoveRequested(ordinal, revision);
 }
 
+bool DashboardWidget::allowsDraftWaypointEdit(int ordinal, double x, double y, const QString &revision) const
+{
+    const auto count = mapWaypoints_.value(QStringLiteral("points")).toList().size();
+    if (revision.isEmpty() || revision != draftEditRevision_ || ordinal < 1 || ordinal > count)
+        return false;
+    return MapPreview::project(grid_, {true,x,y}).value(QStringLiteral("valid")).toBool();
+}
+
+bool DashboardWidget::requestDraftWaypointEdit(int ordinal, double x, double y, const QString &revision)
+{
+    if (!allowsDraftWaypointEdit(ordinal,x,y,revision)) return false;
+    emit draftWaypointEditRequested(ordinal,x,y,revision);
+    return true;
+}
+
 void DashboardWidget::setNavigationStatus(const QString &status)
 {
     if (navigationStatus_ == status) return;

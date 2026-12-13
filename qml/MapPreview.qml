@@ -15,12 +15,35 @@ Dialog {
     y: parent ? Math.max(0, (parent.height - height)/2) : 0
     property real zoom: 1
     property int selectedDraftWaypoint: -1
+    property int coordinateOrdinal: 0
+    property string coordinateRevision: ""
+    property bool coordinateError: false
+
+    function cancelCoordinateEdit() {
+        coordinateOrdinal = 0
+        coordinateRevision = ""
+        coordinateError = false
+    }
 
     Connections {
         target: dashboard
-        function onMapWaypointsChanged() { preview.selectedDraftWaypoint = -1 }
+        function onMapWaypointsChanged() {
+            preview.selectedDraftWaypoint = -1
+            preview.cancelCoordinateEdit()
+        }
+        function onDraftEditRevisionChanged() {
+            if (preview.coordinateRevision !== dashboard.draftEditRevision)
+                preview.cancelCoordinateEdit()
+        }
     }
-    onClosed: preview.selectedDraftWaypoint = -1
+    onClosed: {
+        preview.selectedDraftWaypoint = -1
+        preview.cancelCoordinateEdit()
+    }
+    onSelectedDraftWaypointChanged: {
+        if (coordinateOrdinal && coordinateOrdinal !== selectedDraftWaypoint + 1)
+            cancelCoordinateEdit()
+    }
 
     onOpened: dashboard.mapPreviewRefreshRequested()
     Timer {
@@ -250,6 +273,75 @@ Dialog {
                                     preview.selectedDraftWaypoint + 1, dashboard.draftEditRevision)
                         }
                     }
+                    Button {
+                        objectName: "editDraftCoordinate"
+                        text: qsTr("Edit coordinates")
+                        enabled: preview.selectedDraftWaypoint >= 0 &&
+                                 preview.selectedDraftWaypoint < dashboard.mapWaypoints.points.length &&
+                                 dashboard.draftEditRevision !== ""
+                        onClicked: {
+                            if (!preview.visible || !enabled)
+                                return
+                            const row = dashboard.mapWaypoints.points[preview.selectedDraftWaypoint]
+                            preview.coordinateRevision = dashboard.draftEditRevision
+                            preview.coordinateOrdinal = row.ordinal
+                            preview.coordinateError = false
+                            coordinateX.text = String(row.x)
+                            coordinateY.text = String(row.y)
+                        }
+                    }
+                    ColumnLayout {
+                        visible: preview.coordinateOrdinal !== 0
+                        spacing: 2
+                        RowLayout {
+                            Layout.fillWidth: true
+                            TextField {
+                                id: coordinateX
+                                objectName: "draftCoordinateX"
+                                Layout.fillWidth: true
+                                Accessible.name: qsTr("Map X coordinate")
+                                placeholderText: "X, m"
+                                validator: DoubleValidator { locale: "C" }
+                            }
+                            TextField {
+                                id: coordinateY
+                                objectName: "draftCoordinateY"
+                                Layout.fillWidth: true
+                                Accessible.name: qsTr("Map Y coordinate")
+                                placeholderText: "Y, m"
+                                validator: DoubleValidator { locale: "C" }
+                            }
+                        }
+                        RowLayout {
+                            Button {
+                                objectName: "applyDraftCoordinate"
+                                text: qsTr("Apply to draft")
+                                enabled: coordinateX.acceptableInput && coordinateY.acceptableInput &&
+                                         preview.coordinateRevision !== ""
+                                onClicked: {
+                                    if (!preview.visible || !preview.coordinateOrdinal || !enabled)
+                                        return
+                                    // Keep the fields active if map bounds reject these coordinates.
+                                    if (dashboard.requestDraftWaypointEdit(preview.coordinateOrdinal,
+                                            Number(coordinateX.text), Number(coordinateY.text),
+                                            preview.coordinateRevision))
+                                        preview.cancelCoordinateEdit()
+                                    else
+                                        preview.coordinateError = true
+                                }
+                            }
+                            Button {
+                                text: qsTr("Cancel")
+                                onClicked: preview.cancelCoordinateEdit()
+                            }
+                        }
+                        Label {
+                            visible: preview.coordinateError
+                            text: qsTr("Enter coordinates within the visible map.")
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                        }
+                    }
                     Label {
                         visible: dashboard.mapWaypoints.more
                         text: qsTr("Showing the first 128 waypoints")
@@ -281,7 +373,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Moving or removing changes only the local draft. Use Waypoints and tasks to make other edits or send.")
+            text: qsTr("Edits only change the local draft. Use Waypoints and tasks to add a waypoint or send the route.")
         }
     }
 }

@@ -309,6 +309,50 @@ private slots:
         QCOMPARE(edits.size(), 1);
     }
 
+    void coordinateEditRequiresExplicitCurrentDraftAndMap()
+    {
+        DashboardWidget dashboard;
+        QCOMPARE(dashboard.status(), QQuickWidget::Ready);
+        dashboard.resize(900, 600);
+        dashboard.show();
+        auto *scene = dashboard.rootObject();
+        auto *dialog = scene->findChild<QObject *>("mapPreviewDialog");
+        auto *openMap = scene->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && openMap);
+        QVERIFY(QMetaObject::invokeMethod(openMap, "clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *toggle = dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *edit = dialog->findChild<QQuickItem *>("editDraftCoordinate");
+        auto *apply = dialog->findChild<QQuickItem *>("applyDraftCoordinate");
+        auto *x = dialog->findChild<QObject *>("draftCoordinateX");
+        auto *y = dialog->findChild<QObject *>("draftCoordinateY");
+        QVERIFY(toggle && edit && apply && x && y);
+        const MapPreview::Grid grid{10,10,1.,0.,0.,0.,QByteArray(100,char(0))};
+        dashboard.setMapPreview(grid, {}, {}, QVector<QPointF>{{1.,2.}}, QStringLiteral("15"));
+        QVERIFY(toggle->setProperty("checked", true));
+        QVERIFY(dialog->setProperty("selectedDraftWaypoint", 0));
+        QSignalSpy edits(&dashboard, &DashboardWidget::draftWaypointEditRequested);
+        QVERIFY(QMetaObject::invokeMethod(edit,"clicked"));
+        QTRY_VERIFY(apply->isVisible());
+        QCOMPARE(edits.size(),0);
+        QVERIFY(x->setProperty("text",QStringLiteral("77")));
+        QVERIFY(y->setProperty("text",QStringLiteral("3.5")));
+        QVERIFY(QMetaObject::invokeMethod(apply,"clicked"));
+        QCOMPARE(edits.size(),0);
+        QVERIFY(x->setProperty("text",QStringLiteral("4.5")));
+        const auto hit=apply->mapToScene(QPointF(apply->width()/2.,apply->height()/2.));
+        QTest::mouseClick(&dashboard, Qt::LeftButton, Qt::NoModifier,hit.toPoint());
+        QTRY_COMPARE(edits.size(),1);
+        QCOMPARE(edits.front(),(QList<QVariant>{1,4.5,3.5,QStringLiteral("15")}));
+        dashboard.requestDraftWaypointEdit(1,5.,5.,QStringLiteral("14"));
+        dashboard.requestDraftWaypointEdit(1,qQNaN(),5.,QStringLiteral("15"));
+        dashboard.requestDraftWaypointEdit(2,5.,5.,QStringLiteral("15"));
+        QCOMPARE(edits.size(),1);
+        dashboard.setMapPreview({}, {}, {}, {}, {});
+        dashboard.requestDraftWaypointEdit(1,5.,5.,QStringLiteral("15"));
+        QCOMPARE(edits.size(),1);
+    }
+
     void draftWaypointsAreBoundedAndKeepLegacyOrdinal()
     {
         const MapPreview::Grid grid{2,2,1.,0.,0.,0.,QByteArray(4,char(0))};

@@ -215,6 +215,21 @@ void exercise() {
     dialog.show();
     require(!dialog.removeDraftWaypoint(1, visibleRevision), "Visible Widgets editor allowed QML removal");
     dialog.hide();
+    const auto editRevision = dialog.draftEditRevision();
+    const QPointF revised(first.x()+0.16, first.y()-0.08);
+    require(!dialog.editDraftWaypoint(2, revised, QStringLiteral("stale")) &&
+            !dialog.editDraftWaypoint(0, revised, editRevision) &&
+            !dialog.editDraftWaypoint(1, QPointF(qQNaN(), 0.), editRevision),
+            "Local edit accepted an invalid row, revision or coordinate");
+    require(dialog.editDraftWaypoint(1, revised, editRevision) &&
+            map->getGoals()->front() == revised && map->getGoals()->back() == second &&
+            controls->SerializeAsString() == idleControls,
+            "Coordinate edit did not preserve shared draft and transport");
+    require(!dialog.editDraftWaypoint(1, first, editRevision), "Edit accepted stale revision");
+    dialog.show();
+    button(dialog, "Undo")->click();
+    require(map->getGoals()->front() == first, "Widgets undo failed for local coordinate edit");
+    dialog.hide();
     const auto removalRevision = dialog.draftEditRevision();
     require(!dialog.removeDraftWaypoint(0, removalRevision) &&
             !dialog.removeDraftWaypoint(3, removalRevision), "Invalid removal index accepted");

@@ -782,6 +782,14 @@ void AmurCore::setupDashboard()
         if (navigationDialog && navigationDialog->reorderDraftWaypoint(ordinal, direction, revision))
             emit widget->mapPreviewRefreshRequested();
     });
+    connect(widget, &DashboardWidget::draftWaypointEditRequested, this,
+            [this,widget](int ordinal, double x, double y, const QString &revision) {
+        // Recheck the current map and draft, not just the snapshot visible at edit start.
+        emit widget->mapPreviewRefreshRequested();
+        if (navigationDialog && widget->allowsDraftWaypointEdit(ordinal,x,y,revision) &&
+            navigationDialog->editDraftWaypoint(ordinal,QPointF(x,y),revision))
+            emit widget->mapPreviewRefreshRequested();
+    });
     connect(widget, &DashboardWidget::draftWaypointRemoveRequested, this,
             [this,widget](int ordinal, const QString &revision) {
         if (navigationDialog && navigationDialog->removeDraftWaypoint(ordinal, revision))
