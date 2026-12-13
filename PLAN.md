@@ -1754,3 +1754,9 @@ New headless integration tests complement the earlier protobuf-only and full-bui
 - Calibration: thread-safe shared holder, worker emits finished(), no double delete, mustInitUndistort initialised/reset, frame size instead of label size, boardSize for drawChessboardCorners, identity initial matrix, no second run before close, previous calibration kept when no run was started.
 - Leaks/lifetime: Logic internals, config, RobotInfoDialog (now a child); hung GStreamer opens capped at 3 with retry.
 - Tests: build/Desktop_Debug 9/9 rc_api_v2 tests, rc_api_v2_transport 20/20; CI P1 real_peer_smoke and leased_peer_smoke 5/5 (container, with the rc_agent working tree). NOT RUN: ASan build of AmurCore, GUI calibration, exit with a connected robot, mixed-fleet status by hand.
+
+## Handoff — 2026-12-13, AddressSanitizer CI job
+- New job `qt-app-asan`: system gRPC, ASan build, GUI start without a robot (detect_leaks=0, killed after 5 s) and all rc_api_v2_ tests with LeakSanitizer.
+- ASan builds define `GRPC_ASAN_SUPPRESSED`: with ASan, grpc 1.30 headers add a `leak_checker` member to `gpr_mu` (sync_posix.h), so ASan-built code and the distro libgrpc++ disagree on the `ClientContext` layout (garbage reads, "API misuse" asserts in any streaming call; rc_api_v2_transport aborted). Not an AmurCore bug.
+- LSan suppressions are third-party one-off allocations only: fontconfig/expat configuration, Qt5 offscreen screen and cursor.
+- Local container run of the exact job (Ubuntu 22.04 packages): build OK, GUI alive after 5 s, 9/9 rc_api_v2 tests pass.
