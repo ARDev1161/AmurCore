@@ -11,6 +11,9 @@
 #include "qml/dashboardwidget.h"
 #include "qml/joystickstatus.h"
 #include <QQmlError>
+#include <QFutureWatcher>
+#include <QtConcurrentRun>
+#include "joystick/joystickprofile.h"
 #include "network/discoveryinvite.h"
 #endif
 
@@ -846,6 +849,39 @@ void AmurCore::setupDashboard()
         dashboard_->setDiscoveryFeedback(result.message);
     });
     connect(widget, &DashboardWidget::joystickRequested, this, &AmurCore::joystickDialogOpen);
+    // File I/O stays off the GUI/teleop thread. The task owns no UI, input device or transport.
+    auto *profilesReader = new QFutureWatcher<joystick::ProfilePreview>(widget);
+    auto profilesBusy = std::make_shared<bool>(false);
+    connect(widget, &DashboardWidget::savedJoystickProfilesRequested, widget,
+            [widget, profilesReader, profilesBusy]() {
+        if (*profilesBusy) return;
+        *profilesBusy = true;
+        widget->setSavedJoystickProfiles(tr("Loading saved profiles…"));
+        const joystick::ProfileStore store;
+        profilesReader->setFuture(QtConcurrent::run([store]() { return store.previewProfiles(); }));
+    });
+    connect(profilesReader, &QFutureWatcher<joystick::ProfilePreview>::finished, widget,
+            [widget, profilesReader, profilesBusy]() {
+        *profilesBusy = false;
+        const auto preview = profilesReader->result();
+        if (!preview.available) {
+            widget->setSavedJoystickProfiles(tr("Saved joystick profiles are unavailable."));
+            return;
+        }
+        QStringList lines;
+        for (const auto &row : preview.rows)
+            lines << tr("%1 · %2  (%3 axes, %4 buttons, %5 hats)")
+                         .arg(row.name, row.deviceName, QString::number(row.axes),
+                              QString::number(row.buttons), QString::number(row.hats));
+        if (lines.isEmpty())
+            lines << (preview.more ? tr("No valid profiles in the scanned files.")
+                                   : tr("No saved joystick profiles."));
+        if (preview.more)
+            lines << tr("Preview limited to %1 files. Open Joystick settings to see the full list.")
+                         .arg(joystick::ProfileStore::PreviewFileLimit);
+        lines << tr("Preview only. To apply or edit a profile, use Joystick settings.");
+        widget->setSavedJoystickProfiles(lines.join(QLatin1Char('\n')));
+    });
     connect(widget, &DashboardWidget::robotInfoRequested, this, [this]() {
         dashboard_->setRobotDetails(RobotInfoDialog::describe(robotInfoSnapshot()));
     });

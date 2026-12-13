@@ -295,3 +295,10 @@ void DashboardWidget::setJoystickStatus(const QString &status)
     joystickStatus_ = status;
     emit joystickStatusChanged();
 }
+
+void DashboardWidget::setSavedJoystickProfiles(const QString &summary)
+{
+    if (savedJoystickProfiles_ == summary) return;
+    savedJoystickProfiles_ = summary;
+    emit savedJoystickProfilesChanged();
+}

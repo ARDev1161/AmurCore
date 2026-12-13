@@ -45,6 +45,53 @@ int main(int argc, char **argv)
     require(local.save(indoor, &error), qPrintable(error));
     require(local.setDefault(radio, indoor.id, &error), qPrintable(error));
     require(local.defaultProfile(radio).id == indoor.id, "Default not loaded");
+    // QML preview only: names/layout are read from validated saved profiles.
+    {
+        const auto saved = local.previewProfiles();
+        require(saved.available && !saved.more && saved.rows.size() == 1, "Valid saved profile not previewed");
+        require(saved.rows[0].name == indoor.name && saved.rows[0].deviceName == radio.name &&
+                    saved.rows[0].axes == radio.axes && saved.rows[0].buttons == radio.buttons &&
+                    saved.rows[0].hats == radio.hats, "Preview metadata does not match");
+        const QString otherRoot = QDir(home.path()).filePath("absent");
+        const auto empty = ProfileStore(otherRoot).previewProfiles();
+        require(empty.available && empty.rows.isEmpty() && !QFileInfo::exists(otherRoot), "Read created profile storage");
+
+        QTemporaryDir previewRoot;
+        require(previewRoot.isValid(), "Cannot isolate preview fixture");
+        ProfileStore preview(previewRoot.path());
+        auto good = indoor;
+        good.id.clear();
+        good.device.name = "<i>Radio</i>\n" + QString(200, QLatin1Char('R'));
+        require(preview.save(good, &error), qPrintable(error));
+        const QDir dir(QDir(preview.root()).filePath("profiles"));
+        const ProfileStore source(QDir(home.path()).filePath("symlink-source"));
+        auto outside = indoor;
+        outside.id.clear();
+        require(source.save(outside, &error), qPrintable(error));
+        const auto basename = outside.id + ".json";
+        const QString link = dir.filePath(basename);
+        require(QFile::link(QDir(source.root()).filePath("profiles/" + basename), link),
+                    "Cannot create preview symlink fixture");
+        QFile bad(dir.filePath("02000000-0000-0000-0000-000000000000.json"));
+        require(bad.open(QIODevice::WriteOnly) && bad.write("broken") == 6, "Cannot create broken profile fixture");
+        bad.close();
+        QFile tooBig(dir.filePath("03000000-0000-0000-0000-000000000000.json"));
+        require(tooBig.open(QIODevice::WriteOnly) && tooBig.resize(2 * 1024 * 1024), "Cannot create oversized profile");
+        tooBig.close();
+        const auto validOnly = preview.previewProfiles();
+        require(validOnly.available && !validOnly.more && validOnly.rows.size() == 1, "Invalid file entered preview");
+        require(validOnly.rows[0].deviceName.size() <= 100 &&
+                    !validOnly.rows[0].deviceName.contains(QLatin1Char('\n')), "Profile display is not bounded/single-line");
+        for (int i = 0; i < ProfileStore::PreviewFileLimit + 1; ++i) {
+            auto duplicate = good; duplicate.id.clear();
+            require(preview.save(duplicate, &error), qPrintable(error));
+        }
+        const auto bounded = preview.previewProfiles();
+        require(bounded.available && bounded.more && bounded.rows.size() <= ProfileStore::PreviewFileLimit,
+                    "Preview didn't enforce its file budget");
+        require(!QFileInfo::exists(QDir(preview.root()).filePath("bindings.json")), "Read wrote bindings");
+    }
+
     require(local.defaultProfile(other).id.isEmpty(), "Profile leaked to another serial");
     require(local.defaultProfile(xbox).id.isEmpty(), "Profile leaked to another layout");
     require(!local.setDefault(xbox, indoor.id, &error), "Incompatible layout was accepted");

@@ -38,11 +38,26 @@ struct Profile {
 bool sameResponses(const QVector<AxisResponse> &a, const QVector<AxisResponse> &b);
 QVector<AxisResponse> defaultResponses(int count);
 
+struct ProfileSummary {
+    QString name;
+    QString deviceName;
+    int axes, buttons, hats;
+};
+
+struct ProfilePreview {
+    QVector<ProfileSummary> rows;
+    bool available = true;
+    bool more = false;
+};
+
 class ProfileStore {
 public:
     explicit ProfileStore(const QString &root = {});
     QString root() const { return root_; }
     QVector<Profile> profiles() const;
+    // Bounded display-only scan; never makes or reads default bindings.
+    static constexpr int PreviewFileLimit = 48;
+    ProfilePreview previewProfiles() const;
     Profile profile(const QString &id) const;
     Profile defaultProfile(const DeviceIdentity &device) const;
     bool save(Profile &profile, QString *error = nullptr) const;

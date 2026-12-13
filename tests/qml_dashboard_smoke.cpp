@@ -63,6 +63,41 @@ private slots:
         QCOMPARE(settings.count(), 1);
     }
 
+    void savedJoystickProfilePreviewDoesNotApplyAnything()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(860, 540);
+        dashboard.show();
+        QVERIFY(dashboard.status() == QQuickWidget::Ready);
+        const auto *scene = dashboard.rootObject();
+        auto *button = scene->findChild<QObject *>("savedJoystickProfilesButton");
+        auto *dialog = scene->findChild<QObject *>("savedJoystickProfilesDialog");
+        QVERIFY(button && dialog);
+        auto *details = dialog->findChild<QObject *>("detailsText");
+        QVERIFY(details);
+        QCOMPARE(details->property("textFormat").toInt(), int(Qt::PlainText));
+        QVERIFY(details->property("readOnly").toBool());
+        QSignalSpy refresh(&dashboard, &DashboardWidget::savedJoystickProfilesRequested);
+        QSignalSpy legacy(&dashboard, &DashboardWidget::joystickRequested);
+        QSignalSpy changes(&dashboard, &DashboardWidget::savedJoystickProfilesChanged);
+        QCOMPARE(refresh.count(), 0);
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        QCOMPARE(refresh.count(), 1);
+        QCOMPARE(legacy.count(), 0);
+        const auto snapshot = QStringLiteral("<b>Outdoor</b> — Radio");
+        dashboard.setSavedJoystickProfiles(snapshot);
+        dashboard.setSavedJoystickProfiles(snapshot);
+        QCOMPARE(changes.count(), 1);
+        QCOMPARE(details->property("text").toString(), snapshot);
+        QVERIFY(!dashboard.metaObject()->property(
+                    dashboard.metaObject()->indexOfProperty("savedJoystickProfiles")).isWritable());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QCOMPARE(refresh.count(), 1);
+        QCOMPARE(legacy.count(), 0);
+    }
+
     void validatedDiscoveryPreservesTransportPolicy()
     {
         int invites = 0;
