@@ -73,10 +73,13 @@ bool grpcServer::mapPeerAllowed(grpc::ServerContext *context) const
 grpc::Status grpcServer::DataExchange (grpc::ServerContext* context,
                           const Sensors* request, Controls* reply)
 {
-  std::unique_lock<std::mutex> exclusive(authenticated_stream_mutex_, std::try_to_lock);
-  if (!exclusive.owns_lock() || authenticatedTls(context))
+  if (authenticatedTls(context))
       return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "use authenticated data stream");
   std::unique_lock<std::mutex> ul(muServer);
+  // Checked under muServer: an authenticated stream sets the flag before it
+  // resets the shared state under the same mutex.
+  if (authenticated_stream_active_)
+      return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "use authenticated data stream");
   if (context->IsCancelled())
       return grpc::Status(grpc::StatusCode::CANCELLED, "client disconnected");
   if (!sensors || !controls)
@@ -113,14 +116,19 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
     const bool tls = authenticatedTls(context);
     const bool authenticated = tls || insecure_control_;
     std::unique_lock<std::mutex> exclusive(authenticated_stream_mutex_, std::defer_lock);
-    if (authenticated && !exclusive.try_lock())
-        return grpc::Status(grpc::StatusCode::RESOURCE_EXHAUSTED, "authenticated robot stream already active");
-    // Insecure fixture/telemetry streams cannot overwrite authenticated state.
-    if (!authenticated) {
+    if (authenticated) {
         if (!exclusive.try_lock())
-            return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "authenticated robot stream active");
-        exclusive.unlock();
+            return grpc::Status(grpc::StatusCode::RESOURCE_EXHAUSTED, "authenticated robot stream already active");
+        authenticated_stream_active_ = true;
+    } else if (authenticated_stream_active_) {
+        // Insecure fixture/telemetry streams cannot overwrite authenticated state.
+        return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "authenticated robot stream active");
     }
+    // Declared after `exclusive`, so the flag drops before the mutex unlocks.
+    auto clear_active = [this, authenticated](void *) {
+        if (authenticated) authenticated_stream_active_ = false;
+    };
+    std::unique_ptr<void, decltype(clear_active)> active_guard(this, clear_active);
     std::uint64_t bound_generation;
     {
         std::scoped_lock lock(muServer, muMap);
@@ -204,13 +212,13 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
                 return grpc::Status(grpc::StatusCode::PERMISSION_DENIED, "robot certificate identity mismatch");
             bound_robot_id = incoming.robot_info().robot_id();
         }
-        // Recheck ownership before each insecure telemetry write.
-        std::unique_lock<std::mutex> telemetry_lock(authenticated_stream_mutex_, std::defer_lock);
-        if (!authenticated && !telemetry_lock.try_lock())
-            return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "authenticated robot stream active");
         Controls outgoing;
         {
             std::lock_guard<std::mutex> lock(muServer);
+            // Recheck ownership before each insecure telemetry write, under
+            // muServer (see DataExchange).
+            if (!authenticated && authenticated_stream_active_)
+                return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "authenticated robot stream active");
             if (context->IsCancelled())
                 return grpc::Status(grpc::StatusCode::CANCELLED, "client disconnected");
             if (!sensors || !controls || state_generation_ != bound_generation)
@@ -266,7 +274,6 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
             outgoing.mutable_handmotors()->set_leftpower(0);
             outgoing.mutable_handmotors()->set_rightpower(0);
         }
-        if (telemetry_lock.owns_lock()) telemetry_lock.unlock();
         notifySensorsUpdated();
         if (!stream->Write(outgoing)) {
             return context->IsCancelled()

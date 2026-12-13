@@ -35,6 +35,10 @@ private:
   TelemetryReceipt telemetry_receipt_; // Protected by muServer alongside Sensors.
   const grpc::ServerContext *telemetry_stream_ = nullptr; // Compared only; never dereferenced.
   std::mutex authenticated_stream_mutex_; // V1: one authenticated data stream at a time.
+  // True while an authenticated stream holds authenticated_stream_mutex_.
+  // Untrusted streams read this flag instead of probing the mutex with
+  // try_lock: two such probes could fail each other spuriously.
+  std::atomic<bool> authenticated_stream_active_{false};
   // Plaintext server whose robots have no certificates: their stream is
   // trusted like a TLS one (navigation, velocity) but has no peer identity.
   std::atomic<bool> insecure_control_{false};
