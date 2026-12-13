@@ -25,6 +25,7 @@ struct JoyState{
 
     QVector<bool> buttonVector; // Buttons state
     QString profileId; // Named profile selected when applying calibration
+    QString appliedDeviceName, appliedProfileName; // Display only; set with the applied selection.
     QVector<joystick::AxisResponse> axisResponses; // Applied profile, immutable during a generation
     joystick::DeadmanBinding deadman; // Applied profile's robot enable binding (same generation rule)
     joystick::MotionMapping motion;   // Applied profile's axis -> robot DoF mapping (same generation rule)

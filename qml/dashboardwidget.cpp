@@ -288,3 +288,10 @@ void DashboardWidget::setNavigationStatus(const QString &status)
     navigationStatus_ = status;
     emit navigationStatusChanged();
 }
+
+void DashboardWidget::setJoystickStatus(const QString &status)
+{
+    if (joystickStatus_ == status) return;
+    joystickStatus_ = status;
+    emit joystickStatusChanged();
+}

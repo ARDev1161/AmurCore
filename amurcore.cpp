@@ -9,6 +9,7 @@
 #include "ui_AmurCore.h"
 #ifdef AMURCORE_QML_UI
 #include "qml/dashboardwidget.h"
+#include "qml/joystickstatus.h"
 #include <QQmlError>
 #include "network/discoveryinvite.h"
 #endif
@@ -866,6 +867,20 @@ void AmurCore::syncDashboard()
                              batteryIndicator->text(), batteryIndicator->chargeFraction(),
                              batteryIndicator->charging(), videoFormatLabel->text());
     dashboard_->setBatteryDetails(batteryIndicator->summaryText());
+    bool selected, connected, namedProfile;
+    TeleopIntent::Clock::time_point sample;
+    QString device, profile;
+    {
+        std::lock_guard<std::mutex> lock(*joyState->mutex);
+        selected = joyState->joyId >= 0;
+        connected = joyState->connected;
+        sample = joyState->sample_time;
+        namedProfile = !joyState->profileId.isEmpty();
+        device = joyState->appliedDeviceName;
+        profile = joyState->appliedProfileName;
+    }
+    dashboard_->setJoystickStatus(JoystickStatus::text(selected, connected, sample,
+                                  TeleopIntent::Clock::now(), device, profile, namedProfile));
 }
 
 void AmurCore::syncDashboardVideoSources()
