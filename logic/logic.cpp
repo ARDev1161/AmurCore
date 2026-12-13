@@ -15,10 +15,8 @@ Logic::Logic(std::shared_ptr<JoyState> joyState,
 
 void Logic::initLogic()
 {
-    srcMat = new Mat();
-    outMat = new Mat();
-
-    move = new ManualControl(joyState, controls, sensors, grpcMutex_, intent_, deadmanButton_);
+    move = std::make_unique<ManualControl>(joyState, controls, sensors, grpcMutex_, intent_,
+                                           deadmanButton_);
 }
 
 void Logic::setSrcMat(Mat *const value)

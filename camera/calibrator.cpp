@@ -1,16 +1,15 @@
 #include "calibrator.h"
 
-Calibrator::Calibrator(CamSettingsHolder *holder)
+Calibrator::Calibrator(std::shared_ptr<CamSettingsHolder> holder, QObject *parent)
+    : QObject(parent), camHolder(std::move(holder))
 {
-    camHolder = holder;
 }
 
 Calibrator::~Calibrator()
 {
+    // A running worker keeps its own reference to the holder and deletes
+    // itself and its thread when calibrateCamera returns.
     stopThreads();
-
-    if (camHolder != nullptr)
-        delete this->camHolder;
 }
 
 void Calibrator::addThread()

@@ -1,6 +1,7 @@
 #ifndef GCLIENT_H
 #define GCLIENT_H
 
+#include <atomic>
 #include <iostream>
 #include <thread>
 #include <chrono>
@@ -22,7 +23,7 @@ class grpcClient : public QObject
     std::shared_ptr<Sensors> sensors;
     std::shared_ptr<map_service::GetMapResponse> map;
 
-    bool stoppedStream = true;
+    std::atomic<bool> stoppedStream{true};
 
     std::mutex muClient;
     std::mutex muMap;

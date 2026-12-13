@@ -85,7 +85,6 @@ private:
     std::mutex &mapMutex_;
     std::unique_ptr<NavCommandBuilder> navCmdBuilder;
     std::unique_ptr<NavGoalsHistory> navGoalsHistory;
-    std::shared_ptr<NetworkController> networkController;
 
     bool isFollowWaypoints {true};
     bool isPatrolMode {false};

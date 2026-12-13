@@ -27,10 +27,10 @@ class NetworkController : public QObject
     std::shared_ptr<Sensors> sensors;
     std::shared_ptr<map_service::GetMapResponse> map;
 
-    grpc::Status clientStatus;
-
-    grpc::ServerBuilder builder;
     std::shared_ptr<grpcServer> serverPtr;
+    /// Running gRPC server; shut down in the destructor before serverPtr (its
+    /// registered service) goes away, so no handler thread outlives it.
+    std::unique_ptr<grpc::Server> server_;
     std::shared_ptr<grpcClient> clientPtr;
 
     int messageNo = 1;

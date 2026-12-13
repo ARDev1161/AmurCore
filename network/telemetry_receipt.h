@@ -15,7 +15,8 @@ inline constexpr auto maxReceiptAge = std::chrono::seconds(3);
 struct Receipt {
     Clock::time_point updated{};
     std::string peer;
-    bool authenticated = false;
+    bool authenticated = false; // trusted session: mutual TLS, or plaintext with insecure control
+    bool tls = false;           // the session really is mutual TLS
 
     bool received() const { return updated != Clock::time_point{}; }
     bool stale(Clock::time_point now) const
