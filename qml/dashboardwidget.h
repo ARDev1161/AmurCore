@@ -34,6 +34,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QVariantMap mapPose READ mapPose NOTIFY mapPreviewChanged)
     Q_PROPERTY(QVariantMap mapLayers READ mapLayers NOTIFY mapLayersChanged)
     Q_PROPERTY(QVariantMap mapWaypoints READ mapWaypoints NOTIFY mapWaypointsChanged)
+    Q_PROPERTY(QString draftClearRevision READ draftClearRevision NOTIFY draftClearRevisionChanged)
     Q_PROPERTY(QString draftEditRevision READ draftEditRevision NOTIFY draftEditRevisionChanged)
     Q_PROPERTY(QString draftAppendRevision READ draftAppendRevision NOTIFY draftAppendRevisionChanged)
     Q_PROPERTY(QString draftUndoRevision READ draftUndoRevision NOTIFY draftHistoryChanged)
@@ -68,6 +69,8 @@ public:
     const QByteArray &mapCells() const { return grid_.cells; }
     QVariantMap mapLayers() const { return mapLayers_; }
     QVariantMap mapWaypoints() const { return mapWaypoints_; }
+    QString draftClearRevision() const { return draftClearRevision_; }
+    QString draftClearSource(const QString &revision) const;
     QString draftEditRevision() const { return draftEditRevision_; }
     QString draftAppendRevision() const { return draftAppendRevision_; }
     QString draftAppendSourceRevision() const { return draftAppendSourceRevision_; }
@@ -92,6 +95,7 @@ public:
     void setVideoSources(const QStringList &sources, int index);
     void setFrame(const QImage &frame);
 
+    Q_INVOKABLE void requestDraftClear(const QString &revision);
     Q_INVOKABLE void requestDraftHistory(bool redo, const QString &revision);
     Q_INVOKABLE bool requestDraftWaypointAppend(double x, double y, const QString &revision);
     bool allowsDraftWaypointAppend(double x, double y, const QString &revision) const;
@@ -117,6 +121,8 @@ signals:
     void mapWaypointsChanged();
     void navigationStatusChanged();
     void draftEditRevisionChanged();
+    void draftClearRevisionChanged();
+    void draftClearRequested(const QString &revision);
     void draftAppendRevisionChanged();
     void draftHistoryChanged();
     void draftHistoryRequested(bool redo, const QString &revision);
@@ -161,7 +167,7 @@ private:
     QUrl mapUrl_;
     QVariantMap mapPose_{{QStringLiteral("valid"),false}};
     QVariantMap mapWaypoints_{{QStringLiteral("points"),QVariantList{}},{QStringLiteral("more"),false}};
-    QString draftEditRevision_;
+    QString draftEditRevision_, draftClearRevision_;
     QString draftAppendRevision_;
     QString draftAppendSourceRevision_;
     QString draftUndoRevision_, draftRedoRevision_;

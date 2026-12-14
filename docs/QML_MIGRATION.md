@@ -112,3 +112,12 @@ draft. The adjacent history entry must fit the current map, and the action
 is checked again on click. A visible Widgets editor, active task, pending
 cancel or patrol locks these actions, just like other local draft edits.
 Undo and redo do not submit, cancel, or check reachability of a route.
+
+### Clear the local route draft
+
+Choose **Map and navigation → Route draft → Clear draft…** and confirm the
+number of points. **Undo** restores the entire draft as one step. This is
+available only while the full draft is visible, within the current grid
+and not locked by the Widgets editor, patrol, or an active command or
+cancellation. A changed map or draft dismisses the confirmation.
+Clearing the draft neither sends a route nor stops the robot.

@@ -609,6 +609,71 @@ private slots:
         QCOMPARE(actions.size(),1);
     }
 
+    void clearDraftRequiresConfirmationBoundToTheCurrentMap()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(900,640);
+        dashboard.show();
+        auto *root=dashboard.rootObject();
+        QVERIFY(root);
+        auto *dialog=root->findChild<QObject *>("mapPreviewDialog");
+        auto *open=root->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && open && QMetaObject::invokeMethod(open,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *toggle=dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *clear=dialog->findChild<QQuickItem *>("clearDraft");
+        auto *confirm=dialog->findChild<QQuickItem *>("confirmClearDraft");
+        auto *cancel=dialog->findChild<QQuickItem *>("cancelClearDraft");
+        QVERIFY(toggle && clear && confirm && cancel);
+        QSignalSpy requests(&dashboard, &DashboardWidget::draftClearRequested);
+        auto click=[&](QQuickItem *item) {
+            const auto at=item->mapToScene(QPointF(item->width()/2.,item->height()/2.));
+            QTest::mouseClick(&dashboard,Qt::LeftButton,Qt::NoModifier,at.toPoint());
+        };
+        MapPreview::Grid grid{10,10,1.,0.,0.,0.,QByteArray(100,char(0))};
+        const QVector<QPointF> points{{1.,2.},{3.,4.}};
+        dashboard.setMapPreview(grid,{},{},points,QStringLiteral("21"));
+        QVERIFY(toggle->setProperty("checked",true));
+        QTRY_VERIFY(clear->isVisible() && clear->isEnabled() && !confirm->isVisible());
+        click(clear);
+        QTRY_VERIFY(confirm->isVisible() && confirm->isEnabled());
+        QCOMPARE(requests.size(),0);
+        click(cancel);
+        QTRY_VERIFY(!confirm->isVisible() && clear->isVisible());
+        QCOMPARE(requests.size(),0);
+
+        click(clear);
+        QTRY_VERIFY(confirm->isVisible());
+        const auto stale=dashboard.draftClearRevision();
+        grid.cells[5]=char(1);
+        dashboard.setMapPreview(grid,{},{},points,QStringLiteral("21"));
+        QTRY_VERIFY(!confirm->isVisible());
+        dashboard.requestDraftClear(stale);
+        QCOMPARE(requests.size(),0);
+
+        click(clear);
+        QTRY_VERIFY(confirm->isVisible());
+        QVERIFY(toggle->setProperty("checked",false));
+        QTRY_VERIFY(!confirm->isVisible());
+        QVERIFY(toggle->setProperty("checked",true));
+        QTRY_VERIFY(clear->isVisible() && !confirm->isVisible());
+        click(clear);
+        QTRY_VERIFY(confirm->isVisible());
+        const auto latest=dashboard.draftClearRevision();
+        click(confirm);
+        QTRY_COMPARE(requests.size(),1);
+        QCOMPARE(requests.front(),QList<QVariant>{latest});
+        QCOMPARE(dashboard.draftClearSource(latest),QStringLiteral("21"));
+        dashboard.setMapPreview(grid,{},{},{{11.,2.}},QStringLiteral("22"));
+        QVERIFY(dashboard.draftClearRevision().isEmpty());
+        dashboard.setMapPreview(grid,{},{},QVector<QPointF>(129,QPointF(1.,2.)),QStringLiteral("23"));
+        QVERIFY(dashboard.draftClearRevision().isEmpty());
+        dashboard.setMapPreview(grid,{},{},points,{});
+        QVERIFY(dashboard.draftClearRevision().isEmpty());
+        dashboard.requestDraftClear(latest);
+        QCOMPARE(requests.size(),1);
+    }
+
     void draftWaypointsAreBoundedAndKeepLegacyOrdinal()
     {
         const MapPreview::Grid grid{2,2,1.,0.,0.,0.,QByteArray(4,char(0))};

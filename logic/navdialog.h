@@ -68,6 +68,8 @@ public:
     bool reorderDraftWaypoint(int ordinal, int direction, const QString &revision);
     /** Remove a one-based local draft ordinal, never touching the active command. */
     bool removeDraftWaypoint(int ordinal, const QString &revision);
+    /** Clear one visible local draft as one undoable edit without sending a command. */
+    bool clearDraftWaypoints(const QString &revision);
     /** Edit one local map-frame point through the existing Widgets undo history. */
     bool editDraftWaypoint(int ordinal, const QPointF &point, const QString &revision);
     /** Display status for this workstation's navigation command; does not consume the reply. */
