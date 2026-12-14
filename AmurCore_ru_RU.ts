@@ -642,4 +642,15 @@
         <translation>Здесь показаны только первые 100 роботов.</translation>
     </message>
 </context>
+<context>
+    <name>Dashboard</name>
+    <message>
+        <source>Base details</source>
+        <translation>Состояние базы</translation>
+    </message>
+    <message>
+        <source>No base data</source>
+        <translation>Нет данных о базе</translation>
+    </message>
+</context>
 </TS>

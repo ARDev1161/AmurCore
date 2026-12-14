@@ -15,6 +15,23 @@ Rectangle {
         details: dashboard.batteryDetails
     }
     StatusDetails {
+        id: baseDialog
+        objectName: "baseDetailsDialog"
+        title: qsTr("Base details")
+        details: {
+            var summary = dashboard.baseStatus
+            var diagnostic = dashboard.baseDetails
+            // The existing formatter begins the live diagnostic with a status
+            // line; the summary contains that status plus measured velocities.
+            var newline = diagnostic.indexOf("\n")
+            var first = newline < 0 ? diagnostic : diagnostic.slice(0, newline)
+            if (first !== "" && (summary === first || summary.indexOf(first + " | ") === 0))
+                diagnostic = newline < 0 ? "" : diagnostic.slice(newline + 1)
+            return summary && diagnostic ? summary + "\n" + diagnostic :
+                   summary || diagnostic || qsTr("No base data")
+        }
+    }
+    StatusDetails {
         id: robotDialog
         objectName: "robotDetailsDialog"
         title: qsTr("Robot info")
@@ -176,15 +193,24 @@ Rectangle {
             }
         }
 
-        Label {
+        RowLayout {
             Layout.fillWidth: true
-            color: "#ced7e3"
-            text: dashboard.baseStatus
-            elide: Text.ElideRight
-            Accessible.description: dashboard.baseDetails
-            ToolTip.visible: baseHover.containsMouse && dashboard.baseDetails !== ""
-            ToolTip.text: dashboard.baseDetails
-            MouseArea { id: baseHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+            Label {
+                Layout.fillWidth: true
+                color: "#ced7e3"
+                text: dashboard.baseStatus
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                Accessible.description: dashboard.baseDetails
+                ToolTip.visible: baseHover.containsMouse && dashboard.baseDetails !== ""
+                ToolTip.text: dashboard.baseDetails
+                MouseArea { id: baseHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+            }
+            Button {
+                objectName: "baseDetailsButton"
+                text: qsTr("Base details")
+                onClicked: baseDialog.open()
+            }
         }
     }
 }

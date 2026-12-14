@@ -144,3 +144,11 @@ It checks that QML Clear and history share the existing Widgets draft:
 a stale confirmation does nothing, Widgets Undo restores exact coordinates,
 and QML Redo/Undo uses the same entries without any change to serialized
 robot controls. This does not check live navigation or joystick input.
+
+### Inspect base telemetry
+
+Use **Base details** on the dashboard to read the full reported base
+status, measured velocity and odometry metadata when available. The
+dialog updates in place when telemetry goes stale, no odometry is
+reported, or a connection ends. Reported base state is not permission to
+drive; this dialog does not issue any requests.
