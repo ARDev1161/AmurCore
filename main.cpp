@@ -1,5 +1,6 @@
 #include "amurcore.h"
 #include <QApplication>
+#include <QDebug>
 #include <QSqlDatabase>
 #include <QTimer>
 #include <QWindow>
