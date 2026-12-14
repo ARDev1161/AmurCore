@@ -1861,3 +1861,15 @@ history, including transitions into or out of an empty draft. The UI
 rechecks the map and destination snapshot before each step. Controls,
 network protocol, active-task behavior, and the default Widgets startup
 are unchanged. See [the QML migration guide](docs/QML_MIGRATION.md).
+
+### QML migration branch: confirm clearing the local route (2026-12-14)
+
+Qt Quick exposes the existing Widgets Clear action only after explicit
+confirmation of the visible draft. The current map epoch and local
+revision are rechecked before calling NavDialog::clearGoals; the
+existing history records one operation, with Undo restoring all points.
+The action is unavailable with omitted/out-of-grid points, patrol,
+Widgets editing, or pending route/cancel. No transport or default entry
+change. Full local CMake/Ninja, 21 strict Quick passes, 10 v2 CTests
+and both application starts verified. Exact branch CI pending at this
+handoff; simulator and hardware NOT RUN.

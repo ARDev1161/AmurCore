@@ -7,6 +7,7 @@
 #include <QQmlEngine>
 #include <QQuickImageProvider>
 #include <QQuickItem>
+#include <algorithm>
 #include <cmath>
 
 class DashboardFrameProvider final : public QQuickImageProvider
@@ -185,7 +186,8 @@ void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPr
         emit mapWaypointsChanged();
     }
     // Only offer edits when the entire draft is shown, with no omitted rows.
-    const auto displayedCount=waypoints.value(QStringLiteral("points")).toList().size();
+    const auto displayedPoints=waypoints.value(QStringLiteral("points")).toList();
+    const auto displayedCount=displayedPoints.size();
     const auto revision=displayedCount > 0 && displayedCount == draft.size() ? draftRevision : QString{};
     if (draftEditRevision_ != revision) {
         draftEditRevision_ = revision;
@@ -214,6 +216,16 @@ void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPr
     const auto mapBound = [this](const QString &source) {
         return source.isEmpty() ? QString{} : source + QLatin1Char(':') + QString::number(appendMapEpoch_);
     };
+    // Clearing must be one reversible edit. Do not offer it if existing points
+    // cannot be restored by the map-bound Undo path.
+    const auto clearToken = grid.valid() && displayedCount <= MapPreview::WaypointPreviewLimit &&
+        std::all_of(displayedPoints.cbegin(),displayedPoints.cend(),[](const QVariant &point) {
+            return point.toMap().value(QStringLiteral("valid")).toBool();
+        }) ? mapBound(draftEditRevision_) : QString{};
+    if (draftClearRevision_ != clearToken) {
+        draftClearRevision_ = clearToken;
+        emit draftClearRevisionChanged();
+    }
     const auto undoToken = mapBound(draftUndoSource_);
     const auto redoToken = mapBound(draftRedoSource_);
     if (draftUndoRevision_ != undoToken || draftRedoRevision_ != redoToken) {
@@ -229,6 +241,17 @@ QString DashboardWidget::draftHistorySource(bool redo, const QString &revision) 
     if (revision.isEmpty() || revision != (redo ? draftRedoRevision_ : draftUndoRevision_))
         return {};
     return redo ? draftRedoSource_ : draftUndoSource_;
+}
+
+QString DashboardWidget::draftClearSource(const QString &revision) const
+{
+    return revision.isEmpty() || revision != draftClearRevision_ ? QString{} : draftEditRevision_;
+}
+
+void DashboardWidget::requestDraftClear(const QString &revision)
+{
+    if (!draftClearSource(revision).isEmpty())
+        emit draftClearRequested(revision);
 }
 
 void DashboardWidget::requestDraftHistory(bool redo, const QString &revision)

@@ -788,6 +788,13 @@ void AmurCore::setupDashboard()
         }
         widget->setMapPreview(grid,pose,std::move(zones),draft,revision,appendRevision,undo,redo);
     });
+    connect(widget, &DashboardWidget::draftClearRequested, this,
+            [this,widget](const QString &revision) {
+        emit widget->mapPreviewRefreshRequested();
+        const auto source = widget->draftClearSource(revision);
+        if (navigationDialog && !source.isEmpty() && navigationDialog->clearDraftWaypoints(source))
+            emit widget->mapPreviewRefreshRequested();
+    });
     connect(widget, &DashboardWidget::draftHistoryRequested, this,
             [this,widget](bool redo, const QString &revision) {
         // Validate the action against the currently projected destination,

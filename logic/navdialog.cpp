@@ -619,6 +619,14 @@ bool NavDialog::removeDraftWaypoint(int ordinal, const QString &revision)
     return removeGoalAt(ordinal - 1);
 }
 
+bool NavDialog::clearDraftWaypoints(const QString &revision)
+{
+    if (!navGoalsHistory || revision.isEmpty() || revision != draftEditRevision() ||
+        navigationGoalsList->size() > 128) return false;
+    clearGoals();
+    return true;
+}
+
 bool NavDialog::editDraftWaypoint(int ordinal, const QPointF &point, const QString &revision)
 {
     if (ordinal < 1 || revision.isEmpty() || revision != draftEditRevision() ||

@@ -18,6 +18,7 @@ Dialog {
     property int coordinateOrdinal: 0
     property string coordinateRevision: ""
     property bool coordinateError: false
+    property string pendingClearRevision: ""
 
     function cancelCoordinateEdit() {
         coordinateOrdinal = 0
@@ -30,6 +31,10 @@ Dialog {
         function onMapWaypointsChanged() {
             preview.selectedDraftWaypoint = -1
             preview.cancelCoordinateEdit()
+        }
+        function onDraftClearRevisionChanged() {
+            if (preview.pendingClearRevision !== dashboard.draftClearRevision)
+                preview.pendingClearRevision = ""
         }
         function onDraftEditRevisionChanged() {
             if (preview.coordinateOrdinal > 0 && preview.coordinateRevision !== dashboard.draftEditRevision)
@@ -44,6 +49,7 @@ Dialog {
         }
     }
     onClosed: {
+        preview.pendingClearRevision = ""
         preview.selectedDraftWaypoint = -1
         preview.cancelCoordinateEdit()
     }
@@ -96,6 +102,7 @@ Dialog {
                 text: qsTr("Route draft")
                 checkable: true
                 enabled: dashboard.mapUrl.toString() !== ""
+                onCheckedChanged: if (!checked) preview.pendingClearRevision = ""
             }
             Item { Layout.fillWidth: true }
             Button {
@@ -243,6 +250,44 @@ Dialog {
                                     dashboard.requestDraftHistory(true,dashboard.draftRedoRevision)
                                     preview.cancelCoordinateEdit()
                                 }
+                            }
+                        }
+                    }
+                    Button {
+                        objectName: "clearDraft"
+                        text: qsTr("Clear draft…")
+                        visible: preview.pendingClearRevision === ""
+                        enabled: dashboard.draftClearRevision !== "" && preview.coordinateOrdinal === 0
+                        onClicked: {
+                            if (preview.visible && draftToggle.checked && enabled)
+                                preview.pendingClearRevision = dashboard.draftClearRevision
+                        }
+                    }
+                    ColumnLayout {
+                        visible: preview.pendingClearRevision !== ""
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Remove all %1 draft points?").arg(dashboard.mapWaypoints.points.length)
+                            wrapMode: Text.WordWrap
+                        }
+                        RowLayout {
+                            Button {
+                                objectName: "confirmClearDraft"
+                                text: qsTr("Clear")
+                                enabled: preview.pendingClearRevision !== "" &&
+                                         preview.pendingClearRevision === dashboard.draftClearRevision
+                                onClicked: {
+                                    if (!preview.visible || !draftToggle.checked || !enabled)
+                                        return
+                                    const confirmed = preview.pendingClearRevision
+                                    preview.pendingClearRevision = ""
+                                    dashboard.requestDraftClear(confirmed)
+                                }
+                            }
+                            Button {
+                                objectName: "cancelClearDraft"
+                                text: qsTr("Cancel")
+                                onClicked: preview.pendingClearRevision = ""
                             }
                         }
                     }
