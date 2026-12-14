@@ -1,31 +1,117 @@
-name: Bump version
+name: Bump version to 2.0.0 and publish
 
 on:
   push:
-    branches:
-      - master
+    branches: ['release/2.0.0']
+    paths: ['.github/workflows/bumpversion.yml']
+
+permissions:
+  contents: read
 
 jobs:
-  bump-version:
-    if: "!startsWith(github.event.head_commit.message, 'bump:')"
-    runs-on: ubuntu-latest
-    name: "Bump version and create changelog with commitizen"
+  appimage:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: '1'
     steps:
-      - name: Check out
-        uses: actions/checkout@v2
+      - uses: actions/checkout@v5
         with:
-          token: "${{ secrets.PERSONAL_ACCESS_TOKEN }}"
+          ref: a088e56c8df180a1020c05d5ec138884384625fa
           fetch-depth: 0
-      - name: Create bump and changelog
-        uses: commitizen-tools/commitizen-action@master
+          persist-credentials: false
+      - name: Bump version with Commitizen
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --detach HEAD
+          python3 -m venv "$RUNNER_TEMP/commitizen"
+          "$RUNNER_TEMP/commitizen/bin/pip" install 'commitizen>=4,<5'
+          cz="$RUNNER_TEMP/commitizen/bin/cz"
+          test "$(git describe --tags --abbrev=0)" = "1.0.0"
+          "$cz" bump --increment MAJOR --changelog --yes
+          test "$(git describe --tags --exact-match)" = "2.0.0"
+          git bundle create "$RUNNER_TEMP/version-2.0.0.bundle" refs/tags/2.0.0 ^a088e56c8df180a1020c05d5ec138884384625fa
+      - name: Install build and runtime dependencies
+        run: |
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y \
+            ninja-build cmake pkg-config qtbase5-dev qttools5-dev qttools5-dev-tools \
+            libqt5sql5-sqlite qtwayland5 libqt5svg5 libopencv-dev libsdl2-dev \
+            libconfig++-dev libgrpc++-dev protobuf-compiler protobuf-compiler-grpc libprotobuf-dev \
+            patchelf libfuse2 file desktop-file-utils \
+            gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            gstreamer1.0-plugins-bad gstreamer1.0-libav xvfb xauth weston
+      - name: Configure Release
+        run: cmake -S . -B build-appimage -G Ninja -DCMAKE_BUILD_TYPE=Release -DGRPC_FETCHCONTENT=OFF -DBUILD_APPIMAGE=ON
+      - name: Build AppImage
+        run: cmake --build build-appimage --parallel 2 --target appimage
+      - name: Check extracted package and run GUI under X11 and Wayland
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          images=(build-appimage/AmurCore-*.AppImage)
+          test "${#images[@]}" -eq 1
+          image="$(realpath "${images[0]}")"
+          bash tests/appimage_smoke.sh "$image"
+      - name: Generate checksum
+        run: |
+          cd build-appimage
+          test -s AmurCore-2.0.0-x86_64.AppImage
+          sha256sum AmurCore-2.0.0-x86_64.AppImage > SHA256SUMS
+      - uses: actions/upload-artifact@v4
         with:
-          github_token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
-          # changelog_increment_filename: body.md
+          name: AmurCore-linux-x86_64
+          path: |
+            build-appimage/AmurCore-*.AppImage
+            build-appimage/SHA256SUMS
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: version-commit
+          path: ${{ runner.temp }}/version-2.0.0.bundle
+          if-no-files-found: error
 
-      # - name: Release
-      #   uses: softprops/action-gh-release@v1
-      #   with:
-      #     body_path: "body.md"
-      #     tag_name: ${{ env.REVISION }}
-      # env:
-      #   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  release:
+    needs: appimage
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: a088e56c8df180a1020c05d5ec138884384625fa
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: version-commit
+          path: version
+      - uses: actions/download-artifact@v4
+        with:
+          name: AmurCore-linux-x86_64
+          path: dist
+      - name: Publish verified AppImage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: '2.0.0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c SHA256SUMS)
+          git fetch version/version-2.0.0.bundle refs/tags/2.0.0:refs/tags/2.0.0
+          git checkout --detach "$TAG"
+          test "$(git rev-parse HEAD^)" = "a088e56c8df180a1020c05d5ec138884384625fa"
+          test "$(git ls-remote origin refs/heads/dev | cut -f1)" = "a088e56c8df180a1020c05d5ec138884384625fa"
+          git push --atomic origin HEAD:refs/heads/dev refs/tags/2.0.0
+          # GITHUB_TOKEN pushes do not trigger tag workflows; publish the
+          # artifact from this very run rather than rely on another workflow.
+          if gh release view -- "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/AmurCore-*.AppImage dist/SHA256SUMS --clobber
+          else
+            gh release create "$TAG" dist/AmurCore-*.AppImage dist/SHA256SUMS \
+              --verify-tag --generate-notes --title "$TAG"
+          fi
