@@ -223,7 +223,8 @@ Categories=${APPIMG_DESKTOP_CATEGORIES}
             if(NOT EXISTS "${source}")
                 message(FATAL_ERROR "Missing bundled plugin dependency: ${source}")
             endif()
-            if(NOT soname IN_LIST plugin_sonames)
+            list(FIND plugin_sonames "${soname}" soname_index)
+            if(soname_index EQUAL -1)
                 list(APPEND plugin_sonames "${soname}")
                 # Use the requested SONAME as the filename, dereferencing
                 # source symlinks. Also ask linuxdeploy to scan the library.
