@@ -2,7 +2,7 @@ name: Linux AppImage
 
 on:
   push:
-    branches: [dev, master, main, 'fix/appimage-runtime']
+    branches: [dev, master, main, 'fix/appimage-qt-abi']
     tags: ['**']
   pull_request:
   workflow_dispatch:
@@ -55,9 +55,49 @@ jobs:
             build-appimage/SHA256SUMS
           if-no-files-found: error
 
+  portable-runtime:
+    name: AppImage runtime (${{ matrix.distro }})
+    needs: appimage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [arch, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: AmurCore-linux-x86_64
+          path: dist
+      - name: Verify artifact checksum
+        run: cd dist && sha256sum -c SHA256SUMS && chmod +x AmurCore-*.AppImage
+      - name: Run package in a clean distro without Qt
+        env:
+          DISTRO: ${{ matrix.distro }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$DISTRO" in
+            arch)
+              image=archlinux:base
+              install='pacman -Syu --noconfirm --needed python xorg-server-xvfb xorg-xauth weston mesa libglvnd libx11 libxcb libxext libxi libxrender libxkbcommon libxkbcommon-x11 libsm libice fontconfig freetype2 harfbuzz wayland libpulse alsa-lib'
+              ;;
+            ubuntu-24.04)
+              image=ubuntu:24.04
+              install='apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 xvfb xauth weston libgl1 libegl1 libglx-mesa0 libgl1-mesa-dri libx11-6 libxcb1 libxext6 libxi6 libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 libfontconfig1 libfreetype6 libharfbuzz0b libwayland-client0 libwayland-egl1 libpulse0 libasound2t64'
+              ;;
+          esac
+          docker run --rm --network bridge \
+            -v "$PWD/tests/appimage_smoke.sh:/appimage_smoke.sh:ro" \
+            -v "$PWD/dist:/dist:ro" \
+            "$image" bash -ec "$install; \
+              if ldconfig -p | grep -q libQt5; then echo 'Unexpected host Qt5'; exit 1; fi; \
+              bash /appimage_smoke.sh /dist/AmurCore-*.AppImage"
+
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-    needs: appimage
+    needs: [appimage, portable-runtime]
     runs-on: ubuntu-22.04
     permissions:
       contents: write

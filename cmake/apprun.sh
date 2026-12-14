@@ -4,12 +4,12 @@ HERE="$(dirname "$(readlink -f "${0}")")"
 APPDIR="${APPDIR:-$HERE}"
 
 # Ignore host Qt plugin paths to prevent loading plugins from another Qt.
-unset QT_QPA_PLATFORM_PLUGIN_PATH QT_QPA_PLATFORMTHEME
+unset QT_QPA_PLATFORM_PLUGIN_PATH QT_QPA_PLATFORMTHEME QT_QPA_GENERIC_PLUGINS QT_STYLE_OVERRIDE
 export QT_PLUGIN_PATH="$APPDIR/usr/plugins"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$APPDIR/usr/plugins/platforms"
 export QML2_IMPORT_PATH="$APPDIR/usr/qml"
 
-export LD_LIBRARY_PATH="$APPDIR/usr/lib:${LD_LIBRARY_PATH:-}"
+export LD_LIBRARY_PATH="$APPDIR/usr/lib"
 export GST_PLUGIN_PATH="$APPDIR/usr/lib/gstreamer-1.0:$APPDIR/usr/lib/gstreamer1.0:$APPDIR/usr/lib"
 export GST_PLUGIN_SYSTEM_PATH="$GST_PLUGIN_PATH"
 export GST_PLUGIN_IGNORE="jack,fluidsynthmidi"
