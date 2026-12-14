@@ -76,6 +76,7 @@ Dialog {
                 onClicked: preview.zoom = Math.max(1, preview.zoom / 1.4)
             }
             Button {
+                objectName: "mapZoomIn"
                 text: qsTr("+")
                 Accessible.name: qsTr("Zoom in")
                 enabled: preview.zoom < 6 && dashboard.mapUrl.toString() !== ""
@@ -215,6 +216,57 @@ Dialog {
                             font.pixelSize: 10
                         }
                     }
+                }
+            }
+            // A passive scale uses the actual painted raster width (not the viewport
+            // or the underlying grid resolution alone), including aspect-fit and zoom.
+            Rectangle {
+                id: mapScale
+                objectName: "mapScale"
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 7
+                color: "#d8111822"
+                radius: 3
+                width: Math.max(scaleLabel.implicitWidth, scaleLine.width) + 16
+                height: scaleLabel.implicitHeight + 17
+                readonly property real metersPerPixel: occupancy.paintedWidth > 0 ?
+                    dashboard.mapWidthMeters / occupancy.paintedWidth : 0
+                readonly property real availablePixels: Math.min(112, viewport.width / 3, occupancy.paintedWidth * 0.85)
+                readonly property real distanceMeters: {
+                    var target = availablePixels * metersPerPixel
+                    if (!isFinite(target) || target < 0.01 || target > 10000000 || availablePixels < 30)
+                        return 0
+                    var factor = Math.pow(10, Math.floor(Math.log(target) / Math.LN10))
+                    var ratio = target / factor
+                    return (ratio >= 5 ? 5 : (ratio >= 2 ? 2 : 1)) * factor
+                }
+                visible: occupancy.status === Image.Ready && distanceMeters > 0
+                Label {
+                    id: scaleLabel
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: 3
+                    color: "white"
+                    textFormat: Text.PlainText
+                    text: !mapScale.visible ? "" : mapScale.distanceMeters >= 1000
+                        ? qsTr("%1 km").arg(Math.round(mapScale.distanceMeters / 1000))
+                        : mapScale.distanceMeters < 1
+                          ? qsTr("%1 cm").arg(Math.round(mapScale.distanceMeters * 100))
+                          : qsTr("%1 m").arg(Math.round(mapScale.distanceMeters))
+                    Accessible.name: qsTr("Map scale: %1").arg(text)
+                }
+                Rectangle {
+                    objectName: "mapScaleLine"
+                    id: scaleLine
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 6
+                    width: mapScale.visible ? mapScale.distanceMeters / mapScale.metersPerPixel : 0
+                    height: 2
+                    color: "white"
+                    Rectangle { anchors.left: parent.left; anchors.bottom: parent.bottom; width: 2; height: 5; color: "white" }
+                    Rectangle { anchors.right: parent.right; anchors.bottom: parent.bottom; width: 2; height: 5; color: "white" }
                 }
             }
             Pane {

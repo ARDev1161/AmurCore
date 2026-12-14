@@ -1873,3 +1873,16 @@ Widgets editing, or pending route/cancel. No transport or default entry
 change. Full local CMake/Ninja, 21 strict Quick passes, 10 v2 CTests
 and both application starts verified. Exact branch CI pending at this
 handoff; simulator and hardware NOT RUN.
+
+### QML migration branch: map scale (2026-12-14)
+
+The preceding clear-draft change passed all three exact-commit Actions jobs
+on 65eac0a (run 49201591200). This next independent Qt Quick UI-only change
+draws a metric scale derived from the accepted grid resolution and actual
+painted image width, not the viewport. The same raster stays cached on a
+resolution-only update. Empty, unpainted or numerically unusable dimensions
+hide the bar. Scale, pan and zoom do not mutate the route or issue commands.
+Widgets remains default. Strict local Quick exercises real controls, wide
+and portrait grids, resizing, map replacement, same-raster resolution
+changes and overflow. Local CMake/Ninja, ten v2 CTests and both entry points
+are verified; exact GitHub CI is pending at publication, live robot NOT RUN.

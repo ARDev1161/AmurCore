@@ -121,3 +121,11 @@ available only while the full draft is visible, within the current grid
 and not locked by the Widgets editor, patrol, or an active command or
 cancellation. A changed map or draft dismisses the confirmation.
 Clearing the draft neither sends a route nor stops the robot.
+
+### Read the metric scale
+
+The occupancy map shows a scale in the lower-right corner when the painted
+grid has usable metric dimensions. It scales with the fitted image and zoom
+and stays in place while you pan. A valid resolution change updates the
+scale independently of the raster. The bar is a distance on the displayed
+map, not a navigation distance or a robot footprint.
