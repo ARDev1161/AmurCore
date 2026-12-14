@@ -9,7 +9,8 @@ cleanup() {
 }
 trap cleanup EXIT
 cd "$tmp"
-"$image" --appimage-extract >/dev/null
+echo "Extracting $image on $(uname -m)"
+"$image" --appimage-extract >/dev/null || { echo "AppImage extraction failed" >&2; exit 1; }
 root="$tmp/squashfs-root"
 for plugin in sqldrivers/libqsqlite.so platforms/libqxcb.so platforms/libqwayland-generic.so \
               wayland-shell-integration/libxdg-shell.so imageformats/libqjpeg.so; do
@@ -23,10 +24,13 @@ done
 # version happens to match, host Qt libraries must never satisfy dependencies.
 # Check all plugins, not just the two platform backends.
 check_deps() {
-    local elf="$1" deps
-    deps="$(LD_LIBRARY_PATH="$root/usr/lib" ldd "$elf" 2>&1)"
+    local elf="$1" deps status=0
+    deps="$(LD_LIBRARY_PATH="$root/usr/lib" ldd "$elf" 2>&1)" || status=$?
     printf '%s\n%s\n' "$elf" "$deps"
-    if grep -Eq 'not found|undefined symbol' <<< "$deps"; then return 1; fi
+    if (( status != 0 )) || grep -Eq 'not found|undefined symbol' <<< "$deps"; then
+        echo "Dependency check failed ($status): $elf" >&2
+        return 1
+    fi
     awk -v prefix="$root/usr/lib/" '
         $1 ~ /^libQt5/ && $2 == "=>" && index($3, prefix) != 1 {
             print "Forbidden host Qt dependency: " $0 > "/dev/stderr"; bad=1

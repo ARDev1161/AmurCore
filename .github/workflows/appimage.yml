@@ -81,11 +81,11 @@ jobs:
           case "$DISTRO" in
             arch)
               image=archlinux:base
-              install='pacman -Syu --noconfirm --needed python xorg-server-xvfb xorg-xauth weston mesa libglvnd libx11 libxcb libxext libxi libxrender libxkbcommon libxkbcommon-x11 libsm libice fontconfig freetype2 harfbuzz wayland libpulse alsa-lib'
+              install='pacman -Syu --noconfirm --needed python xorg-server-xvfb xorg-xauth weston mesa libglvnd libx11 libxcb libxext libxi libxrender libxkbcommon libxkbcommon-x11 libsm libice fontconfig freetype2 harfbuzz wayland libpulse alsa-lib libusb libxcomposite libdrm libgpg-error fribidi e2fsprogs gmp zlib ttf-dejavu'
               ;;
             ubuntu-24.04)
               image=ubuntu:24.04
-              install='apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 xvfb xauth weston libgl1 libegl1 libglx-mesa0 libgl1-mesa-dri libx11-6 libxcb1 libxext6 libxi6 libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 libfontconfig1 libfreetype6 libharfbuzz0b libwayland-client0 libwayland-egl1 libpulse0 libasound2t64'
+              install='apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 xvfb xauth weston libgl1 libegl1 libglx-mesa0 libgl1-mesa-dri libx11-6 libxcb1 libxext6 libxi6 libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 libfontconfig1 libfreetype6 libharfbuzz0b libwayland-client0 libwayland-egl1 libpulse0 libasound2t64 libusb-1.0-0 libxcomposite1 libdrm2 libgbm1 libgpg-error0 libfribidi0 libcom-err2 libgmp10 fonts-dejavu-core'
               ;;
           esac
           docker run --rm --network bridge \
