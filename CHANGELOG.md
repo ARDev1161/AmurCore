@@ -1,3 +1,12 @@
+## 2.0.1 (2026-12-14)
+
+### Fix
+
+- **appimage**: avoid contaminating host shell with bundled readline
+- **ci**: install host USB and graphics runtime dependencies and preserve loader diagnostics
+- **cmake**: keep dependency scan compatible with script mode policies
+- **appimage**: bundle Qt private ABI dependencies and test clean distros
+
 ## 2.0.0 (2026-12-14)
 
 ### Feat
