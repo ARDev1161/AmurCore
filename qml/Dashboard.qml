@@ -185,11 +185,22 @@ Rectangle {
                 fillMode: Image.PreserveAspectFit
                 cache: false
             }
+            Rectangle {
+                anchors.fill: parent
+                visible: cameraNotice.visible
+                color: "#a6080e16"
+            }
             Label {
+                id: cameraNotice
+                objectName: "cameraReceptionNotice"
                 anchors.centerIn: parent
-                visible: dashboard.frameUrl.toString() === ""
-                color: "#b7c9de"
-                text: qsTr("No camera image")
+                width: Math.max(0, parent.width - 24)
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                visible: dashboard.cameraReception !== "" || dashboard.frameUrl.toString() === ""
+                color: "#e4edf7"
+                text: dashboard.cameraReception || qsTr("No camera image")
+                Accessible.name: text
             }
         }
 

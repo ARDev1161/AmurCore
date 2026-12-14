@@ -22,6 +22,7 @@
 #undef main
 #include "pch.h"
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include <thread>
 #include <QTimer>
@@ -107,6 +108,9 @@ class AmurCore : public QMainWindow
         std::mutex mutex;
         std::atomic<bool> stop{false};
         Mat latest;
+#ifdef AMURCORE_QML_UI
+        std::chrono::steady_clock::time_point receivedAt; // Under mutex, never refreshed by rendering.
+#endif
     };
     std::shared_ptr<CaptureState> captureState;
 

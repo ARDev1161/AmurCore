@@ -23,6 +23,7 @@ safety checks.
 | Surface | Dashboard migration stage |
 |---|---|
 | Main dashboard, video, camera source and live robot/base/battery status | Native QML, existing C++ backend |
+| Camera receipt | Local decoded frames only; when configured, the preview waits for the first frame and dims the retained image after 1.5 seconds without new frames. This is separate from advertised format, not a network latency metric. |
 | Battery details and advertised robot capabilities | Native QML; same summary and descriptor formatter as Widgets |
 | Discovery list, explicit endpoint invitation and TLS-mode guidance | Native QML; existing endpoint validator and network service, no invites in TLS |
 | Occupancy map, robot pose and zone layers | Native QML with pan, zoom and fit; bounded snapshots from the existing map state |

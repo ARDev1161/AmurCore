@@ -645,6 +645,18 @@
 <context>
     <name>Dashboard</name>
     <message>
+        <source>No camera stream</source>
+        <translation>Поток камеры не настроен</translation>
+    </message>
+    <message>
+        <source>Waiting for camera frames</source>
+        <translation>Ожидание кадров камеры</translation>
+    </message>
+    <message>
+        <source>No recent frames. Showing the last image.</source>
+        <translation>Свежих кадров нет. Показан последний кадр.</translation>
+    </message>
+    <message>
         <source>Base details</source>
         <translation>Состояние базы</translation>
     </message>

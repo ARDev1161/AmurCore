@@ -1941,3 +1941,19 @@ updates rather than retaining old velocity. No transport, commands,
 default UI, simulator or robot changes. The strict offline QML test,
 the v2 CTests and both startup modes passed locally. Await
 exact GitHub CI; simulator and hardware NOT RUN.
+
+### QML migration branch: local camera receipt (2026-12-14)
+
+Base details passed all three exact-commit Actions jobs on 1374e8e
+(run 49389555336). The image is now distinct from the stream's
+advertised format: a placeholder never counts as a frame; after a
+pipeline change wait for the first decoded image; if receipts stop
+for 1.5 s, dim the last image and show a warning. Recovery removes
+the warning as soon as frames resume. Receipt age uses the
+workstation monotonic clock at capture, not the remote camera clock,
+and repaints do not refresh it. The overlay does not measure
+network latency, throughput, encoder status or scene motion.
+The QML-only readout uses the existing capture worker and doesn't
+change source selection, the pipeline, Widgets, protocol or robot
+commands. Simulator/physical camera NOT RUN. Check exact branch CI
+before handoff as verified.
