@@ -14,10 +14,31 @@ root="$tmp/squashfs-root"
 for plugin in sqldrivers/libqsqlite.so platforms/libqxcb.so platforms/libqwayland-generic.so \
               wayland-shell-integration/libxdg-shell.so imageformats/libqjpeg.so; do
     test -s "$root/usr/plugins/$plugin"
-    deps="$(LD_LIBRARY_PATH="$root/usr/lib" ldd "$root/usr/plugins/$plugin")"
-    echo "$deps"
-    if grep -q 'not found' <<< "$deps"; then exit 1; fi
 done
+for lib in libQt5XcbQpa.so.5 libQt5WaylandClient.so.5; do
+    test -s "$root/usr/lib/$lib" || { echo "Missing private Qt ABI library: $lib"; exit 1; }
+done
+
+# A successful launch on the build machine is insufficient: even when its Qt
+# version happens to match, host Qt libraries must never satisfy dependencies.
+# Check all plugins, not just the two platform backends.
+check_deps() {
+    local elf="$1" deps
+    deps="$(LD_LIBRARY_PATH="$root/usr/lib" ldd "$elf" 2>&1)"
+    printf '%s\n%s\n' "$elf" "$deps"
+    if grep -Eq 'not found|undefined symbol' <<< "$deps"; then return 1; fi
+    awk -v prefix="$root/usr/lib/" '
+        $1 ~ /^libQt5/ && $2 == "=>" && index($3, prefix) != 1 {
+            print "Forbidden host Qt dependency: " $0 > "/dev/stderr"; bad=1
+        }
+        END {exit bad}
+    ' <<< "$deps"
+}
+check_deps "$root/usr/bin/AmurCore"
+while IFS= read -r -d '' plugin; do
+    check_deps "$plugin"
+done < <(find "$root/usr/plugins" -type f -name '*.so' -print0)
+
 test -s "$root/usr/share/amurcore/data/images/no_picture.jpeg"
 test -s "$root/usr/share/amurcore/AmurCore.cfg"
 
@@ -53,7 +74,8 @@ with log.open("w") as output:
         contents = log.read_text(errors="replace")
         for error in ("Driver not loaded", "Database not open", "Database is not open",
                       "Failed to open database", "Loading shell integration failed",
-                      "Cannot open myRobots.db"):
+                      "Cannot open myRobots.db", "undefined symbol",
+                      "Could not load the Qt platform plugin"):
             if error in contents:
                 raise RuntimeError(error)
         if "loaded library" not in contents or "/usr/plugins/sqldrivers/libqsqlite.so" not in contents:
@@ -75,7 +97,11 @@ xvfb-run -a python3 "$tmp/check.py" "$image" xcb
 export XDG_RUNTIME_DIR="$tmp/wayland-runtime"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 export WAYLAND_DISPLAY=amurcore-test
-weston --backend=headless-backend.so --socket="$WAYLAND_DISPLAY" --idle-time=0 --log="$tmp/weston.log" &
+# Weston 10 uses the module name; current Weston uses backend=headless.
+weston_help="$(weston --help 2>&1 || true)"
+backend=headless
+if grep -q 'headless-backend.so' <<< "$weston_help"; then backend=headless-backend.so; fi
+weston --backend="$backend" --socket="$WAYLAND_DISPLAY" --idle-time=0 --log="$tmp/weston.log" &
 weston_pid=$!
 for i in {1..100}; do
     [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]] && break

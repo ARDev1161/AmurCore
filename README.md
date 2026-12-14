@@ -61,3 +61,7 @@ Ubuntu 22.04 and verifies GUI exposure under X11 and Wayland plus creation of
 the SQLite database. Pull requests and branch pushes produce an Actions
 artifact. Pushing a tag publishes that same tested AppImage and SHA256SUMS
 to the corresponding GitHub Release (e.g. `git tag v1.2.3 && git push origin v1.2.3`).
+
+The runtime checks also reject host Qt5 dependencies and run the same artifact
+in clean Arch Linux and Ubuntu 24.04 environments. Release publication requires
+all runtime checks to pass.
