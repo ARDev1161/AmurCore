@@ -1,4 +1,6 @@
 #include "qml/dashboardwidget.h"
+#include "logic/navdialog.h"
+#include "qml/localdrafthistory.h"
 #include "qml/mappreview.h"
 #include "qml/joystickstatus.h"
 #include "network/discoveryinvite.h"
@@ -745,6 +747,79 @@ private slots:
         QVERIFY(dashboard.draftClearRevision().isEmpty());
         dashboard.requestDraftClear(latest);
         QCOMPARE(requests.size(),1);
+    }
+
+    void clearAndHistoryAreSharedAcrossBothViews()
+    {
+        auto controls = std::make_shared<Robot::Controls>();
+        auto sensors = std::make_shared<Robot::Sensors>();
+        auto state = std::make_shared<map_service::GetMapResponse>();
+        std::mutex grpcMutex, mapMutex;
+        NavDialog widgets(controls, sensors, state, grpcMutex, mapMutex);
+        const QVector<QPointF> points{{1.,2.},{3.,4.}};
+        for (const auto &point : points)
+            QVERIFY(widgets.appendDraftWaypoint(point, widgets.draftAppendRevision()));
+        const auto idleControls = controls->SerializeAsString();
+        DashboardWidget dashboard;
+        dashboard.resize(900,640);
+        dashboard.show();
+        auto *root = dashboard.rootObject();
+        QVERIFY(root);
+        auto *dialog = root->findChild<QObject *>("mapPreviewDialog");
+        auto *open = root->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && open);
+        MapPreview::Grid grid{10,10,1.,0.,0.,0.,QByteArray(100,char(0))};
+        auto refresh = [&] {
+            MapPreview::DraftHistoryChoice undo, redo;
+            undo.revision = widgets.draftHistoryTarget(false, undo.target);
+            redo.revision = widgets.draftHistoryTarget(true, redo.target);
+            dashboard.setMapPreview(grid, {}, {}, widgets.waypointsForPreview(129),
+                                    widgets.draftEditRevision(), widgets.draftAppendRevision(), undo, redo);
+        };
+        connect(&dashboard, &DashboardWidget::mapPreviewRefreshRequested, &widgets, refresh);
+        bindLocalDraftHistory(dashboard, &widgets);
+        QVERIFY(QMetaObject::invokeMethod(open,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *toggle = dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *clear = dialog->findChild<QQuickItem *>("clearDraft");
+        auto *confirm = dialog->findChild<QQuickItem *>("confirmClearDraft");
+        auto *redo = dialog->findChild<QQuickItem *>("redoDraftEdit");
+        auto *undo = dialog->findChild<QQuickItem *>("undoDraftEdit");
+        QVERIFY(toggle && clear && confirm && undo && redo);
+        QVERIFY(toggle->setProperty("checked",true));
+        auto click = [&](QQuickItem *item) {
+            const auto at = item->mapToScene(QPointF(item->width()/2.,item->height()/2.));
+            QTest::mouseClick(&dashboard, Qt::LeftButton, Qt::NoModifier, at.toPoint());
+        };
+
+        QTRY_VERIFY(clear->isVisible() && clear->isEnabled());
+        click(clear);
+        QTRY_VERIFY(confirm->isVisible());
+        grid.cells[12] = char(1); // Changed since the dialog opened; not refreshed yet.
+        click(confirm);
+        QCOMPARE(widgets.waypointsForPreview(129), points);
+        QCOMPARE(controls->SerializeAsString(), idleControls);
+        QTRY_VERIFY(clear->isVisible() && clear->isEnabled() && !confirm->isVisible());
+
+        click(clear);
+        QTRY_VERIFY(confirm->isVisible() && confirm->isEnabled());
+        click(confirm);
+        QTRY_VERIFY(widgets.waypointsForPreview(129).isEmpty());
+        QCOMPARE(controls->SerializeAsString(), idleControls);
+        // Exercise the same Widgets slot as the Undo button while the legacy
+        // editor stays closed; the test never starts polling or any transport.
+        QVERIFY(QMetaObject::invokeMethod(&widgets, "undoGoals"));
+        QCOMPARE(widgets.waypointsForPreview(129), points);
+        QCOMPARE(controls->SerializeAsString(), idleControls);
+        refresh();
+        QTRY_VERIFY(redo->isEnabled());
+        click(redo);
+        QTRY_VERIFY(widgets.waypointsForPreview(129).isEmpty());
+        QCOMPARE(controls->SerializeAsString(), idleControls);
+        QTRY_VERIFY(undo->isEnabled());
+        click(undo);
+        QTRY_COMPARE(widgets.waypointsForPreview(129), points);
+        QCOMPARE(controls->SerializeAsString(), idleControls);
     }
 
     void draftWaypointsAreBoundedAndKeepLegacyOrdinal()

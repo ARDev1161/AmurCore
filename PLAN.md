@@ -1886,3 +1886,16 @@ Widgets remains default. Strict local Quick exercises real controls, wide
 and portrait grids, resizing, map replacement, same-raster resolution
 changes and overflow. Local CMake/Ninja, ten v2 CTests and both entry points
 are verified; exact GitHub CI is pending at publication, live robot NOT RUN.
+
+### QML migration branch: cross-view draft regression (2026-12-14)
+
+Map scale passed all three exact-commit Actions jobs on ad6d988 (run
+49223287453). The existing Clear and Undo/Redo connections now live in one
+local binder shared by production and the offline Qt test. Its refresh then
+revalidate order is unchanged. The test opens the real Quick map, clicks
+Clear and confirms on stale and current snapshots, restores exact coordinates
+via the existing Widgets Undo slot, then uses Quick Redo and Undo against
+that same history. It checks byte-identical Controls at each step. The
+fixture supplies snapshots without starting the Widgets polling or any
+network service. Strict Quick and ten v2 CTests passed locally; hardware
+and simulator NOT RUN. No default UI or protocol changes.

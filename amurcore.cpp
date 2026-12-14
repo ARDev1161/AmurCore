@@ -9,6 +9,7 @@
 #include "ui_AmurCore.h"
 #ifdef AMURCORE_QML_UI
 #include "qml/dashboardwidget.h"
+#include "qml/localdrafthistory.h"
 #include "qml/joystickstatus.h"
 #include <QQmlError>
 #include <QFutureWatcher>
@@ -788,22 +789,7 @@ void AmurCore::setupDashboard()
         }
         widget->setMapPreview(grid,pose,std::move(zones),draft,revision,appendRevision,undo,redo);
     });
-    connect(widget, &DashboardWidget::draftClearRequested, this,
-            [this,widget](const QString &revision) {
-        emit widget->mapPreviewRefreshRequested();
-        const auto source = widget->draftClearSource(revision);
-        if (navigationDialog && !source.isEmpty() && navigationDialog->clearDraftWaypoints(source))
-            emit widget->mapPreviewRefreshRequested();
-    });
-    connect(widget, &DashboardWidget::draftHistoryRequested, this,
-            [this,widget](bool redo, const QString &revision) {
-        // Validate the action against the currently projected destination,
-        // not the state at the time the buttons were enabled.
-        emit widget->mapPreviewRefreshRequested();
-        const auto source = widget->draftHistorySource(redo,revision);
-        if (navigationDialog && !source.isEmpty() && navigationDialog->applyDraftHistory(redo,source))
-            emit widget->mapPreviewRefreshRequested();
-    });
+    bindLocalDraftHistory(*widget, navigationDialog);
     connect(widget, &DashboardWidget::draftWaypointReorderRequested, this,
             [this,widget](int ordinal, int direction, const QString &revision) {
         if (navigationDialog && navigationDialog->reorderDraftWaypoint(ordinal, direction, revision))
