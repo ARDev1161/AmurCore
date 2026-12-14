@@ -31,6 +31,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QVariantMap savedRobots READ savedRobots NOTIFY savedRobotsChanged)
     Q_PROPERTY(QUrl frameUrl READ frameUrl NOTIFY frameChanged)
     Q_PROPERTY(QUrl mapUrl READ mapUrl NOTIFY mapPreviewChanged)
+    Q_PROPERTY(double mapWidthMeters READ mapWidthMeters NOTIFY mapMetricScaleChanged)
     Q_PROPERTY(QVariantMap mapPose READ mapPose NOTIFY mapPreviewChanged)
     Q_PROPERTY(QVariantMap mapLayers READ mapLayers NOTIFY mapLayersChanged)
     Q_PROPERTY(QVariantMap mapWaypoints READ mapWaypoints NOTIFY mapWaypointsChanged)
@@ -65,6 +66,7 @@ public:
     QUrl frameUrl() const { return frameUrl_; }
     QSize videoSize() const;
     QUrl mapUrl() const { return mapUrl_; }
+    double mapWidthMeters() const;
     QVariantMap mapPose() const { return mapPose_; }
     const QByteArray &mapCells() const { return grid_.cells; }
     QVariantMap mapLayers() const { return mapLayers_; }
@@ -117,6 +119,7 @@ signals:
     void frameChanged();
     void navigationRequested();
     void mapPreviewChanged();
+    void mapMetricScaleChanged();
     void mapLayersChanged();
     void mapWaypointsChanged();
     void navigationStatusChanged();

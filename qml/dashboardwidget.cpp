@@ -152,6 +152,12 @@ void DashboardWidget::requestDiscoveryInvite(const QString &endpoint)
 }
 
 
+double DashboardWidget::mapWidthMeters() const
+{
+    const double width = grid_.width * grid_.resolution;
+    return std::isfinite(width) && width > 0. ? width : 0.;
+}
+
 void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPreview::Pose &pose,
                                     MapPreview::Zones zones,const QVector<QPointF> &draft,
                                     const QString &draftRevision,const QString &appendRevision,
@@ -167,6 +173,7 @@ void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPr
     const bool refreshLayers = transformChanged || zones_ != zones;
     if (rasterChanged || transformChanged) ++appendMapEpoch_;
     zones_=std::move(zones);
+    const auto previousMapWidth = mapWidthMeters();
     grid_=grid;
     if (rasterChanged) {
         occupancy_->publish(MapPreview::image(grid));
@@ -234,6 +241,7 @@ void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPr
         emit draftHistoryChanged();
     }
     if (rasterChanged || poseChanged) emit mapPreviewChanged();
+    if (previousMapWidth != mapWidthMeters()) emit mapMetricScaleChanged();
 }
 
 QString DashboardWidget::draftHistorySource(bool redo, const QString &revision) const

@@ -340,6 +340,79 @@ private slots:
         QCOMPARE(legacyOpens,1);
     }
 
+    void mapScaleTracksPaintedMapAndRemainsReadOnly()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(860,540);
+        dashboard.show();
+        const auto *scene = dashboard.rootObject();
+        auto *button = scene->findChild<QObject *>("navigationButton");
+        auto *dialog = scene->findChild<QObject *>("mapPreviewDialog");
+        QVERIFY(button && dialog);
+        QSignalSpy opens(&dashboard,&DashboardWidget::navigationRequested);
+        QSignalSpy requests(&dashboard,&DashboardWidget::draftClearRequested);
+        QVERIFY(QMetaObject::invokeMethod(button,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *bar = dialog->findChild<QObject *>("mapScale");
+        auto *line = dialog->findChild<QObject *>("mapScaleLine");
+        auto *image = dialog->findChild<QObject *>("occupancyImage");
+        auto *viewport = dialog->findChild<QObject *>("mapViewport");
+        auto *zoom = dialog->findChild<QObject *>("mapZoomIn");
+        QVERIFY(bar && line && image && viewport && zoom);
+        QVERIFY(!bar->property("visible").toBool());
+        const auto property=dashboard.metaObject()->indexOfProperty("mapWidthMeters");
+        QVERIFY(property >= 0 && !dashboard.metaObject()->property(property).isWritable());
+
+        MapPreview::Grid grid{160,40,.05,10.,20.,M_PI_2,QByteArray(6400,char(0))};
+        dashboard.setMapPreview(grid,{});
+        QTRY_VERIFY(bar->property("visible").toBool());
+        const auto mapUrl=dashboard.mapUrl();
+        const auto check=[&] {
+            const double distance=bar->property("distanceMeters").toDouble();
+            const double painted=image->property("paintedWidth").toDouble();
+            const double expected=distance*painted/dashboard.property("mapWidthMeters").toDouble();
+            return distance>0. && std::abs(line->property("width").toDouble()-expected)<0.01;
+        };
+        QCOMPARE(dashboard.property("mapWidthMeters").toDouble(),8.);
+        QVERIFY(check());
+        const auto painted=image->property("paintedWidth").toDouble();
+        QVERIFY(QMetaObject::invokeMethod(zoom,"clicked"));
+        QTRY_VERIFY(image->property("paintedWidth").toDouble()>painted);
+        QTRY_VERIFY(check());
+        const auto lineWidth=line->property("width").toDouble();
+        const auto scalePosition=bar->property("x").toDouble();
+        QVERIFY(viewport->setProperty("contentX",20.));
+        QCOMPARE(line->property("width").toDouble(),lineWidth);
+        QCOMPARE(bar->property("x").toDouble(),scalePosition);
+        QVERIFY(check());
+
+        grid.resolution=.025;
+        dashboard.setMapPreview(grid,{});
+        QCOMPARE(dashboard.mapUrl(),mapUrl);
+        QCOMPARE(dashboard.property("mapWidthMeters").toDouble(),4.);
+        QTRY_VERIFY(check());
+        grid.resolution=std::numeric_limits<double>::max();
+        dashboard.setMapPreview(grid,{});
+        QCOMPARE(dashboard.mapUrl(),mapUrl);
+        QTRY_VERIFY(!bar->property("visible").toBool());
+
+        grid={40,160,.05,10.,20.,M_PI_2,grid.cells};
+        dashboard.setMapPreview(grid,{});
+        QTRY_VERIFY(bar->property("visible").toBool());
+        QCOMPARE(dashboard.property("mapWidthMeters").toDouble(),2.);
+        const auto portrait=image->property("paintedWidth").toDouble();
+        QVERIFY(portrait < viewport->property("width").toDouble()/2.);
+        QVERIFY(check());
+        dashboard.resize(740,470);
+        QTRY_VERIFY(image->property("paintedWidth").toDouble() < portrait);
+        QTRY_VERIFY(check());
+        dashboard.setMapPreview({},{});
+        QVERIFY(dashboard.mapUrl().isEmpty());
+        QVERIFY(!bar->property("visible").toBool());
+        QCOMPARE(opens.count(),0);
+        QCOMPARE(requests.count(),0);
+    }
+
     void nativeDraftWaypointsShowAndSelectWithoutCommands()
     {
         DashboardWidget dashboard;
