@@ -25,3 +25,15 @@ void bindLocalDraftHistory(DashboardWidget &dashboard, NavDialog *navigation)
             emit dashboard.mapPreviewRefreshRequested();
     });
 }
+
+void bindLocalDraftCoordinate(DashboardWidget &dashboard, NavDialog *navigation)
+{
+    const QPointer<NavDialog> draft(navigation);
+    QObject::connect(&dashboard, &DashboardWidget::draftWaypointEditRequested, &dashboard,
+                     [&dashboard, draft](int ordinal, double x, double y, const QString &revision) {
+        emit dashboard.mapPreviewRefreshRequested();
+        if (draft && dashboard.allowsDraftWaypointEdit(ordinal,x,y,revision) &&
+            draft->editDraftWaypoint(ordinal,QPointF(x,y),dashboard.draftEditRevision()))
+            emit dashboard.mapPreviewRefreshRequested();
+    });
+}

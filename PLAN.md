@@ -1899,3 +1899,18 @@ that same history. It checks byte-identical Controls at each step. The
 fixture supplies snapshots without starting the Widgets polling or any
 network service. Strict Quick and ten v2 CTests passed locally; hardware
 and simulator NOT RUN. No default UI or protocol changes.
+
+### QML migration branch: map-bound coordinate edits (2026-12-14)
+
+The shared Clear/history regression passed all three jobs on 0780783
+(run 49249004859). The coordinate editor previously kept an open form
+after a raster replacement that did not move its projected waypoint.
+The coordinate token now binds the draft revision to the displayed map
+epoch. The existing refresh-before-edit step uses that token, and passes
+the raw draft revision only after revalidation. Pose-only refreshes keep
+the form; a changed map invalidates it. Reorder/remove, Widgets, and
+transport are unchanged. The real Qt Quick + NavDialog test rejects
+a changed source at Apply, accepts a current snapshot, and restores the
+original point with Widgets Undo. Robot Controls bytes stay unchanged.
+Strict Qt Quick 24 checks, 10 v2 CTests and both startup modes passed.
+Exact GitHub CI pending at publication. Simulator/hardware NOT RUN.
