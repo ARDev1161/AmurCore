@@ -310,16 +310,6 @@ Categories=${APPIMG_DESKTOP_CATEGORIES}
         message(FATAL_ERROR "GStreamer plugin scanner not found")
     endif()
 
-    file(MAKE_DIRECTORY "${APPDIR}/usr/bin")
-    file(WRITE "${APPDIR}/usr/bin/gst-plugin-scanner" [=[
-#!/usr/bin/env sh
-HERE="$(dirname "$(readlink -f "$0")")"
-APPDIR="${APPDIR:-$(cd "${HERE}/../.." && pwd)}"
-export LD_LIBRARY_PATH="${APPDIR}/usr/lib:${LD_LIBRARY_PATH:-}"
-exec "${APPDIR}/usr/libexec/gstreamer-1.0/gst-plugin-scanner" "$@"
-]=])
-    execute_process(COMMAND chmod +x "${APPDIR}/usr/bin/gst-plugin-scanner")
-
     # Check the staged Qt libraries after dependency deployment. CI repeats
     # this against the actual extracted image on multiple distributions.
     foreach(soname IN LISTS plugin_sonames)

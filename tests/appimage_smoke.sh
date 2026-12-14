@@ -22,10 +22,18 @@ done
 
 # A successful launch on the build machine is insufficient: even when its Qt
 # version happens to match, host Qt libraries must never satisfy dependencies.
+# Invoke glibc directly: ldd is a shell script and setting LD_LIBRARY_PATH
+# for it can break the host Bash (e.g. newer Arch readline ABI).
+case "$(uname -m)" in
+    x86_64) loader=/lib64/ld-linux-x86-64.so.2 ;;
+    aarch64) loader=/lib/ld-linux-aarch64.so.1 ;;
+    *) echo "Unsupported smoke-test architecture" >&2; exit 1 ;;
+esac
+test -x "$loader"
 # Check all plugins, not just the two platform backends.
 check_deps() {
     local elf="$1" deps status=0
-    deps="$(LD_LIBRARY_PATH="$root/usr/lib" ldd "$elf" 2>&1)" || status=$?
+    deps="$(env -u LD_LIBRARY_PATH -u LD_PRELOAD "$loader" --library-path "$root/usr/lib" --list "$elf" 2>&1)" || status=$?
     printf '%s\n%s\n' "$elf" "$deps"
     if (( status != 0 )) || grep -Eq 'not found|undefined symbol' <<< "$deps"; then
         echo "Dependency check failed ($status): $elf" >&2
