@@ -24,6 +24,50 @@ class DashboardSmoke : public QObject
 {
     Q_OBJECT
 private slots:
+    void cameraReceiptDoesNotTreatThePlaceholderAsLive()
+    {
+        DashboardWidget widget;
+        widget.resize(540, 680);
+        widget.show();
+        QTRY_VERIFY(widget.rootObject());
+        QImage placeholder(64, 48, QImage::Format_RGB32);
+        placeholder.fill(Qt::gray);
+        widget.setFrame(placeholder);
+        auto *notice = widget.rootObject()->findChild<QQuickItem *>("cameraReceptionNotice");
+        QVERIFY(notice);
+        QTRY_VERIFY(notice->isVisible());
+        QCOMPARE(notice->property("text").toString(), QStringLiteral("No camera stream"));
+
+        using namespace std::chrono_literals;
+        int requests = 0;
+        connect(&widget, &DashboardWidget::videoSourceRequested, [&] { ++requests; });
+        QSignalSpy changes(&widget, &DashboardWidget::cameraReceptionChanged);
+        widget.setVideoSources({"Video source", "Example camera"}, 1);
+        widget.setTelemetry({}, {}, {}, {}, -1, false, "Video: 640×480 @ 10 fps");
+        widget.setCameraReception(true, std::nullopt);
+        QTRY_COMPARE(notice->property("text").toString(), QStringLiteral("Waiting for camera frames"));
+        const auto initialImage = widget.frameUrl();
+        widget.setCameraReception(true, 1499ms);
+        QTRY_VERIFY(!notice->isVisible());
+        widget.setCameraReception(true, 1500ms);
+        QTRY_VERIFY(notice->isVisible());
+        QCOMPARE(notice->property("text").toString(),
+                 QStringLiteral("No recent frames. Showing the last image."));
+        // Republishing even a new QML URL is not evidence of camera receipt.
+        widget.setFrame(placeholder);
+        QVERIFY(initialImage != widget.frameUrl());
+        widget.setCameraReception(true, 1600ms);
+        QVERIFY(notice->isVisible());
+        QCOMPARE(changes.count(), 3);
+        widget.setCameraReception(true, 0ms);
+        QTRY_VERIFY(!notice->isVisible());
+        widget.setCameraReception(true, std::nullopt);
+        QTRY_COMPARE(notice->property("text").toString(), QStringLiteral("Waiting for camera frames"));
+        widget.setCameraReception(false, std::nullopt);
+        QTRY_COMPARE(notice->property("text").toString(), QStringLiteral("No camera stream"));
+        QCOMPARE(requests, 0);
+    }
+
     void joystickTelemetryIsLocalBoundedAndReadOnly()
     {
         using namespace std::chrono_literals;

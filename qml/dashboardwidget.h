@@ -7,6 +7,7 @@
 #include <QQuickWidget>
 #include <QStringList>
 #include <QUrl>
+#include <chrono>
 #include <optional>
 
 class DashboardFrameProvider;
@@ -23,6 +24,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QString batteryDetails READ batteryDetails NOTIFY batteryDetailsChanged)
     Q_PROPERTY(QString robotDetails READ robotDetails NOTIFY robotDetailsChanged)
     Q_PROPERTY(QString videoFormat READ videoFormat NOTIFY telemetryChanged)
+    Q_PROPERTY(QString cameraReception READ cameraReception NOTIFY cameraReceptionChanged)
     Q_PROPERTY(QStringList videoSources READ videoSources NOTIFY videoSourcesChanged)
     Q_PROPERTY(int activeVideoSource READ activeVideoSource NOTIFY videoSourcesChanged)
     Q_PROPERTY(bool authenticatedMode READ authenticatedMode NOTIFY discoveryChanged)
@@ -56,6 +58,8 @@ public:
     QString batteryDetails() const { return batteryDetails_; }
     QString robotDetails() const { return robotDetails_; }
     QString videoFormat() const { return videoFormat_; }
+    QString cameraReception() const;
+    void setCameraReception(bool configured, std::optional<std::chrono::milliseconds> age);
     QStringList videoSources() const { return videoSources_; }
     int activeVideoSource() const { return activeVideoSource_; }
     bool authenticatedMode() const { return authenticatedMode_; }
@@ -118,6 +122,7 @@ signals:
     void batteryDetailsChanged();
     void robotDetailsChanged();
     void videoSourcesChanged();
+    void cameraReceptionChanged();
     void frameChanged();
     void navigationRequested();
     void mapPreviewChanged();
@@ -167,6 +172,8 @@ private:
     QString joystickStatus_, savedJoystickProfiles_;
     QStringList videoSources_;
     int activeVideoSource_ = -1;
+    enum class CameraReception { Unconfigured, Waiting, Recent, Stale };
+    CameraReception cameraReception_ = CameraReception::Unconfigured;
     DashboardFrameProvider *frames_ = nullptr; // Owned by the QML engine.
     QUrl frameUrl_;
     quint64 frameRevision_ = 0;

@@ -1,6 +1,7 @@
 #include "dashboardwidget.h"
 #include "mapzonelayer.h"
 
+#include <QCoreApplication>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QQmlContext>
@@ -109,6 +110,33 @@ void DashboardWidget::setVideoSources(const QStringList &sources, int index)
 void DashboardWidget::requestVideoSource(int index)
 {
     if (index > 0 && index < videoSources_.size()) emit videoSourceRequested(index);
+}
+
+QString DashboardWidget::cameraReception() const
+{
+    switch (cameraReception_) {
+    case CameraReception::Unconfigured: return QCoreApplication::translate("Dashboard", "No camera stream");
+    case CameraReception::Waiting: return QCoreApplication::translate("Dashboard", "Waiting for camera frames");
+    case CameraReception::Stale: return QCoreApplication::translate("Dashboard", "No recent frames. Showing the last image.");
+    case CameraReception::Recent: return {};
+    }
+    return {};
+}
+
+void DashboardWidget::setCameraReception(bool configured, std::optional<std::chrono::milliseconds> age)
+{
+    constexpr std::chrono::milliseconds staleAfter{1500};
+    auto next = CameraReception::Unconfigured;
+    if (configured) {
+        if (!age || *age < std::chrono::milliseconds{0})
+            next = CameraReception::Waiting;
+        else
+            next = *age < staleAfter ? CameraReception::Recent : CameraReception::Stale;
+    }
+    if (next == cameraReception_)
+        return;
+    cameraReception_ = next;
+    emit cameraReceptionChanged();
 }
 
 void DashboardWidget::setFrame(const QImage &frame)
