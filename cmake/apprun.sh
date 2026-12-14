@@ -3,6 +3,8 @@
 HERE="$(dirname "$(readlink -f "${0}")")"
 APPDIR="${APPDIR:-$HERE}"
 
+# Ignore host Qt plugin paths to prevent loading plugins from another Qt.
+unset QT_QPA_PLATFORM_PLUGIN_PATH QT_QPA_PLATFORMTHEME
 export QT_PLUGIN_PATH="$APPDIR/usr/plugins"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$APPDIR/usr/plugins/platforms"
 export QML2_IMPORT_PATH="$APPDIR/usr/qml"
@@ -28,4 +30,10 @@ else
     done
 fi
 
-exec "$HERE/usr/bin/AmurCore" "$@"
+# Preserve the existing working directory and local database/config. On a
+# first launch initialize only the missing config, without overwriting it.
+export AMURCORE_ASSET_DIR="$APPDIR/usr/share/amurcore/data"
+if [ ! -e AmurCore.cfg ]; then
+    (set -o noclobber; cat "$APPDIR/usr/share/amurcore/AmurCore.cfg" > AmurCore.cfg) || exit 1
+fi
+exec "$APPDIR/usr/bin/AmurCore" "$@"
