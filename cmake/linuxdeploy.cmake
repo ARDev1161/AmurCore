@@ -192,6 +192,54 @@ Categories=${APPIMG_DESKTOP_CATEGORIES}
     endif()
     file(WRITE "${APPDIR}/usr/bin/qt.conf" "[Paths]\nPrefix=..\nPlugins=plugins\n")
 
+    # linuxdeploy does not reliably scan plugins in usr/plugins. Explicitly
+    # deploy their complete Qt dependency closure from the *build* Qt, never
+    # let a distro-provided Qt private-API library satisfy these dependencies.
+    execute_process(COMMAND "$ENV{QMAKE}" -query QT_INSTALL_LIBS
+        OUTPUT_VARIABLE QT_LIBS_DIR OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE rc)
+    if(NOT rc STREQUAL "0" OR NOT IS_DIRECTORY "${QT_LIBS_DIR}")
+        message(FATAL_ERROR "Cannot query Qt5 library directory: ${QT_LIBS_DIR}")
+    endif()
+    file(GLOB_RECURSE qt_plugins "${APPDIR}/usr/plugins/*.so")
+    set(qt_deploy_args "")
+    set(plugin_sonames "")
+    file(MAKE_DIRECTORY "${APPDIR}/usr/lib")
+    foreach(plugin IN LISTS qt_plugins)
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E env
+            "LD_LIBRARY_PATH=${QT_LIBS_DIR}" ldd "${plugin}"
+            OUTPUT_VARIABLE deps ERROR_VARIABLE errors RESULT_VARIABLE rc)
+        if(NOT rc STREQUAL "0" OR deps MATCHES "not found")
+            message(FATAL_ERROR "Unresolved Qt plugin dependencies: ${plugin}\n${deps}\n${errors}")
+        endif()
+        string(REGEX MATCHALL "[^ \t\n]+[ \t]+=>[ \t]+/[^ \t\n]+" entries "${deps}")
+        foreach(entry IN LISTS entries)
+            string(REGEX REPLACE "^([^ \t]+)[ \t]+=>[ \t]+(.+)$" "\\1" soname "${entry}")
+            string(REGEX REPLACE "^([^ \t]+)[ \t]+=>[ \t]+(.+)$" "\\2" source "${entry}")
+            if(soname MATCHES "^libQt5")
+                set(source "${QT_LIBS_DIR}/${soname}")
+            elseif(NOT soname MATCHES "^lib(xcb-(icccm|image|keysyms|render-util|util|xinerama|xinput|xkb|xfixes|shape|sync|randr|render|shm)|xkbcommon(-x11)?)\\.so")
+                continue()
+            endif()
+            if(NOT EXISTS "${source}")
+                message(FATAL_ERROR "Missing bundled plugin dependency: ${source}")
+            endif()
+            list(FIND plugin_sonames "${soname}" soname_index)
+            if(soname_index EQUAL -1)
+                list(APPEND plugin_sonames "${soname}")
+                # Use the requested SONAME as the filename, dereferencing
+                # source symlinks. Also ask linuxdeploy to scan the library.
+                configure_file("${source}" "${APPDIR}/usr/lib/${soname}" COPYONLY)
+                list(APPEND qt_deploy_args --library "${source}")
+                message(STATUS "Explicit Qt plugin dependency: ${soname}")
+            endif()
+        endforeach()
+    endforeach()
+    foreach(required IN ITEMS libQt5XcbQpa.so.5 libQt5WaylandClient.so.5)
+        if(NOT EXISTS "${APPDIR}/usr/lib/${required}")
+            message(FATAL_ERROR "Qt private ABI library missing: ${required}")
+        endif()
+    endforeach()
+
     # Only ship the public config template, never the machine-local config
     # (which may contain TLS paths). Keep application data outside the mount.
     file(MAKE_DIRECTORY "${APPDIR}/usr/share/amurcore")
@@ -205,6 +253,7 @@ Categories=${APPIMG_DESKTOP_CATEGORIES}
             --desktop-file "${DESKTOP_PATH}"
             --icon-file "${ICON_FILEPATH}"
             --custom-apprun "${APPIMG_APPRUN}"
+            ${qt_deploy_args}
             --plugin gstreamer
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
         RESULT_VARIABLE rc
@@ -261,15 +310,13 @@ Categories=${APPIMG_DESKTOP_CATEGORIES}
         message(FATAL_ERROR "GStreamer plugin scanner not found")
     endif()
 
-    file(MAKE_DIRECTORY "${APPDIR}/usr/bin")
-    file(WRITE "${APPDIR}/usr/bin/gst-plugin-scanner" [=[
-#!/usr/bin/env sh
-HERE="$(dirname "$(readlink -f "$0")")"
-APPDIR="${APPDIR:-$(cd "${HERE}/../.." && pwd)}"
-export LD_LIBRARY_PATH="${APPDIR}/usr/lib:${LD_LIBRARY_PATH:-}"
-exec "${APPDIR}/usr/libexec/gstreamer-1.0/gst-plugin-scanner" "$@"
-]=])
-    execute_process(COMMAND chmod +x "${APPDIR}/usr/bin/gst-plugin-scanner")
+    # Check the staged Qt libraries after dependency deployment. CI repeats
+    # this against the actual extracted image on multiple distributions.
+    foreach(soname IN LISTS plugin_sonames)
+        if(NOT EXISTS "${APPDIR}/usr/lib/${soname}")
+            message(FATAL_ERROR "Deployment removed required plugin dependency: ${soname}")
+        endif()
+    endforeach()
 
     # Force an exact output filename and remove stale output before packaging.
     set(ENV{LDAI_OUTPUT} "${CMAKE_BINARY_DIR}/${APPIMAGE_NAME}")

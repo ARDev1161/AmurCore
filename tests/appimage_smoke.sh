@@ -9,15 +9,48 @@ cleanup() {
 }
 trap cleanup EXIT
 cd "$tmp"
-"$image" --appimage-extract >/dev/null
+echo "Extracting $image on $(uname -m)"
+"$image" --appimage-extract >/dev/null || { echo "AppImage extraction failed" >&2; exit 1; }
 root="$tmp/squashfs-root"
 for plugin in sqldrivers/libqsqlite.so platforms/libqxcb.so platforms/libqwayland-generic.so \
               wayland-shell-integration/libxdg-shell.so imageformats/libqjpeg.so; do
     test -s "$root/usr/plugins/$plugin"
-    deps="$(LD_LIBRARY_PATH="$root/usr/lib" ldd "$root/usr/plugins/$plugin")"
-    echo "$deps"
-    if grep -q 'not found' <<< "$deps"; then exit 1; fi
 done
+for lib in libQt5XcbQpa.so.5 libQt5WaylandClient.so.5; do
+    test -s "$root/usr/lib/$lib" || { echo "Missing private Qt ABI library: $lib"; exit 1; }
+done
+
+# A successful launch on the build machine is insufficient: even when its Qt
+# version happens to match, host Qt libraries must never satisfy dependencies.
+# Invoke glibc directly: ldd is a shell script and setting LD_LIBRARY_PATH
+# for it can break the host Bash (e.g. newer Arch readline ABI).
+case "$(uname -m)" in
+    x86_64) loader=/lib64/ld-linux-x86-64.so.2 ;;
+    aarch64) loader=/lib/ld-linux-aarch64.so.1 ;;
+    *) echo "Unsupported smoke-test architecture" >&2; exit 1 ;;
+esac
+test -x "$loader"
+# Check all plugins, not just the two platform backends.
+check_deps() {
+    local elf="$1" deps status=0
+    deps="$(env -u LD_LIBRARY_PATH -u LD_PRELOAD "$loader" --library-path "$root/usr/lib" --list "$elf" 2>&1)" || status=$?
+    printf '%s\n%s\n' "$elf" "$deps"
+    if (( status != 0 )) || grep -Eq 'not found|undefined symbol' <<< "$deps"; then
+        echo "Dependency check failed ($status): $elf" >&2
+        return 1
+    fi
+    awk -v prefix="$root/usr/lib/" '
+        $1 ~ /^libQt5/ && $2 == "=>" && index($3, prefix) != 1 {
+            print "Forbidden host Qt dependency: " $0 > "/dev/stderr"; bad=1
+        }
+        END {exit bad}
+    ' <<< "$deps"
+}
+check_deps "$root/usr/bin/AmurCore"
+while IFS= read -r -d '' plugin; do
+    check_deps "$plugin"
+done < <(find "$root/usr/plugins" -type f -name '*.so' -print0)
+
 test -s "$root/usr/share/amurcore/data/images/no_picture.jpeg"
 test -s "$root/usr/share/amurcore/AmurCore.cfg"
 
@@ -53,7 +86,8 @@ with log.open("w") as output:
         contents = log.read_text(errors="replace")
         for error in ("Driver not loaded", "Database not open", "Database is not open",
                       "Failed to open database", "Loading shell integration failed",
-                      "Cannot open myRobots.db"):
+                      "Cannot open myRobots.db", "undefined symbol",
+                      "Could not load the Qt platform plugin"):
             if error in contents:
                 raise RuntimeError(error)
         if "loaded library" not in contents or "/usr/plugins/sqldrivers/libqsqlite.so" not in contents:
@@ -75,7 +109,11 @@ xvfb-run -a python3 "$tmp/check.py" "$image" xcb
 export XDG_RUNTIME_DIR="$tmp/wayland-runtime"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 export WAYLAND_DISPLAY=amurcore-test
-weston --backend=headless-backend.so --socket="$WAYLAND_DISPLAY" --idle-time=0 --log="$tmp/weston.log" &
+# Weston 10 uses the module name; current Weston uses backend=headless.
+weston_help="$(weston --help 2>&1 || true)"
+backend=headless
+if grep -q 'headless-backend.so' <<< "$weston_help"; then backend=headless-backend.so; fi
+weston --backend="$backend" --socket="$WAYLAND_DISPLAY" --idle-time=0 --log="$tmp/weston.log" &
 weston_pid=$!
 for i in {1..100}; do
     [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]] && break
