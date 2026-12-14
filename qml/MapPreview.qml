@@ -32,6 +32,15 @@ Dialog {
             preview.selectedDraftWaypoint = -1
             preview.cancelCoordinateEdit()
         }
+        function onDraftWaypointReordered(ordinal, revision) {
+            var index = ordinal - 1
+            if (!preview.visible || !draftToggle.checked || dashboard.draftEditRevision !== revision ||
+                    index < 0 || index >= dashboard.mapWaypoints.points.length)
+                return
+            preview.selectedDraftWaypoint = index
+            draftList.forceLayout()
+            draftList.positionViewAtIndex(index, ListView.Contain)
+        }
         function onDraftClearRevisionChanged() {
             if (preview.pendingClearRevision !== dashboard.draftClearRevision)
                 preview.pendingClearRevision = ""
