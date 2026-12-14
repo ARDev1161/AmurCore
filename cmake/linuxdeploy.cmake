@@ -182,7 +182,7 @@ Categories=${APPIMG_DESKTOP_CATEGORIES}
         file(COPY "${QT_PLUGINS_DIR}/${plugin}" DESTINATION "${APPDIR}/usr/plugins/${group}")
     endforeach()
     foreach(group IN ITEMS xcbglintegrations wayland-shell-integration
-        wayland-graphics-integration-client imageformats iconengines)
+        wayland-graphics-integration-client wayland-decoration-client imageformats iconengines)
         if(IS_DIRECTORY "${QT_PLUGINS_DIR}/${group}")
             file(COPY "${QT_PLUGINS_DIR}/${group}" DESTINATION "${APPDIR}/usr/plugins")
         endif()
@@ -241,6 +241,7 @@ Categories=${APPIMG_DESKTOP_CATEGORIES}
         "/usr/libexec/gstreamer-1.0/gst-plugin-scanner"
         "/usr/lib/gstreamer1.0/gst-plugin-scanner"
         "/usr/lib/gstreamer-1.0/gst-plugin-scanner"
+        "/usr/lib/${APPIMG_APP_ARCH}-linux-gnu/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner"
         "/usr/lib/x86_64-linux-gnu/gstreamer1.0/gst-plugin-scanner"
         "/usr/lib/x86_64-linux-gnu/gstreamer-1.0/gst-plugin-scanner"
     )

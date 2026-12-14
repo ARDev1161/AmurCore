@@ -27,7 +27,7 @@ jobs:
             ninja-build cmake pkg-config qtbase5-dev qttools5-dev qttools5-dev-tools \
             libqt5sql5-sqlite qtwayland5 libqt5svg5 libopencv-dev libsdl2-dev \
             libconfig++-dev libgrpc++-dev protobuf-compiler protobuf-compiler-grpc libprotobuf-dev \
-            patchelf libfuse2 file desktop-file-utils libgstreamer1.0-dev \
+            patchelf libfuse2 file desktop-file-utils \
             gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             gstreamer1.0-plugins-bad gstreamer1.0-libav xvfb xauth weston
       - name: Configure Release
