@@ -1112,6 +1112,43 @@ private slots:
         QVERIFY(!MapPreview::Grid::validSize(2,2,3));
     }
 
+    void baseDetailsStayCurrentWhileOpen()
+    {
+        DashboardWidget dashboard;
+        QCOMPARE(dashboard.status(), QQuickWidget::Ready);
+        dashboard.resize(540, 440);
+        dashboard.show();
+        auto *scene = dashboard.rootObject();
+        auto *button = scene->findChild<QQuickItem *>("baseDetailsButton");
+        auto *dialog = scene->findChild<QObject *>("baseDetailsDialog");
+        QVERIFY(button && dialog);
+        const auto showStatus = [&](const QString &status, const QString &details) {
+            dashboard.setTelemetry(QStringLiteral("Test robot"), status, details,
+                                   QStringLiteral("—"), 0, false, QString());
+        };
+        const auto velocity = QStringLiteral("Base: moving | v: 0.25 0.00 0.00 m/s");
+        const auto diagnostics = QStringLiteral("Base: moving\nNot control permission\nVelocity frame: base_link");
+        showStatus(velocity, diagnostics);
+        QTRY_VERIFY(button->isVisible() && button->width() > 0);
+        const auto click = button->mapToScene(QPointF(button->width()/2, button->height()/2));
+        QTest::mouseClick(&dashboard, Qt::LeftButton, Qt::NoModifier, click.toPoint());
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *content = dialog->findChild<QObject *>("detailsText");
+        QVERIFY(content && content->property("readOnly").toBool());
+        QTRY_COMPARE(content->property("text").toString(),
+                     velocity + QStringLiteral("\nNot control permission\nVelocity frame: base_link"));
+        showStatus(QStringLiteral("Base: telemetry stale"), QStringLiteral("No new telemetry"));
+        QTRY_COMPARE(content->property("text").toString(),
+                     QStringLiteral("Base: telemetry stale\nNo new telemetry"));
+        showStatus(QStringLiteral("Base: no odometry"), QStringLiteral("No current odometry"));
+        QTRY_COMPARE(content->property("text").toString(),
+                     QStringLiteral("Base: no odometry\nNo current odometry"));
+        showStatus(QStringLiteral("Base: disconnected"), QString());
+        QTRY_COMPARE(content->property("text").toString(), QStringLiteral("Base: disconnected"));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+    }
+
     void liveStateAndLocalActions()
     {
         DashboardWidget dashboard;

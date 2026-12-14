@@ -1929,3 +1929,15 @@ sequence. The protobuf Controls bytes stay unchanged throughout.
 Strict local Quick, v2 CTest, and both entry points passed. Exact CI
 pending at publication. Simulator/hardware NOT RUN; default Widgets and
 all dispatch paths unchanged.
+
+### QML migration branch: base telemetry details (2026-12-14)
+
+The waypoint selection fix passed all three exact-commit Actions jobs on
+1cd53de (run 49353632800). The QML dashboard now has an explicit Base
+details button; operators no longer need to hover over an elided status
+line. It reuses the existing formatter and Qt Quick read-only details
+dialog. The open dialog follows stale, no-odometry and disconnected
+updates rather than retaining old velocity. No transport, commands,
+default UI, simulator or robot changes. The strict offline QML test,
+the v2 CTests and both startup modes passed locally. Await
+exact GitHub CI; simulator and hardware NOT RUN.
