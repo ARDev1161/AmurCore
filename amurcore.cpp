@@ -790,22 +790,13 @@ void AmurCore::setupDashboard()
         widget->setMapPreview(grid,pose,std::move(zones),draft,revision,appendRevision,undo,redo);
     });
     bindLocalDraftHistory(*widget, navigationDialog);
-    connect(widget, &DashboardWidget::draftWaypointReorderRequested, this,
-            [this,widget](int ordinal, int direction, const QString &revision) {
-        if (navigationDialog && navigationDialog->reorderDraftWaypoint(ordinal, direction, revision))
-            emit widget->mapPreviewRefreshRequested();
-    });
+    bindLocalDraftRows(*widget, navigationDialog);
     bindLocalDraftCoordinate(*widget, navigationDialog);
     connect(widget, &DashboardWidget::draftWaypointAppendRequested, this,
             [this,widget](double x, double y, const QString &revision) {
         emit widget->mapPreviewRefreshRequested();
         if (navigationDialog && widget->allowsDraftWaypointAppend(x,y,revision) &&
             navigationDialog->appendDraftWaypoint(QPointF(x,y),widget->draftAppendSourceRevision()))
-            emit widget->mapPreviewRefreshRequested();
-    });
-    connect(widget, &DashboardWidget::draftWaypointRemoveRequested, this,
-            [this,widget](int ordinal, const QString &revision) {
-        if (navigationDialog && navigationDialog->removeDraftWaypoint(ordinal, revision))
             emit widget->mapPreviewRefreshRequested();
     });
     connect(widget, &DashboardWidget::connectionRequested, this, &AmurCore::connectDialogOpen);

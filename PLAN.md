@@ -1914,3 +1914,18 @@ a changed source at Apply, accepts a current snapshot, and restores the
 original point with Widgets Undo. Robot Controls bytes stay unchanged.
 Strict Qt Quick 24 checks, 10 v2 CTests and both startup modes passed.
 Exact GitHub CI pending at publication. Simulator/hardware NOT RUN.
+
+### QML migration branch: repeated local row moves (2026-12-14)
+
+The map-bound coordinate edit passed all three exact-commit CI jobs on
+3dc6004 (run 49280175448). Local row changes still use the Widgets
+NavDialog revision check. The Quick list reselects and scrolls to a
+moved point only after the corresponding revision is successfully
+applied and refreshed; unrelated draft updates and removals still clear
+the selection. The real Qt Quick test clicks Move down twice, checks a
+stale reorder and removal do not affect the Widgets draft, removes a
+point in a current snapshot, then uses Widgets Undo to restore the exact
+sequence. The protobuf Controls bytes stay unchanged throughout.
+Strict local Quick, v2 CTest, and both entry points passed. Exact CI
+pending at publication. Simulator/hardware NOT RUN; default Widgets and
+all dispatch paths unchanged.

@@ -136,6 +136,7 @@ signals:
     void draftWaypointRemoveRequested(int ordinal, const QString &revision);
     void draftWaypointEditRequested(int ordinal, double x, double y, const QString &revision);
     void draftWaypointReorderRequested(int ordinal, int direction, const QString &revision);
+    void draftWaypointReordered(int ordinal, const QString &revision);
     void mapPreviewRefreshRequested();
     void connectionRequested();
     void discoveryChanged();

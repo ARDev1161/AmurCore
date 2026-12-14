@@ -37,3 +37,23 @@ void bindLocalDraftCoordinate(DashboardWidget &dashboard, NavDialog *navigation)
             emit dashboard.mapPreviewRefreshRequested();
     });
 }
+
+void bindLocalDraftRows(DashboardWidget &dashboard, NavDialog *navigation)
+{
+    const QPointer<NavDialog> draft(navigation);
+    QObject::connect(&dashboard, &DashboardWidget::draftWaypointReorderRequested, &dashboard,
+                     [&dashboard, draft](int ordinal, int direction, const QString &revision) {
+        if (!draft || !draft->reorderDraftWaypoint(ordinal, direction, revision))
+            return;
+        const auto movedRevision = draft->draftEditRevision();
+        emit dashboard.mapPreviewRefreshRequested();
+        // A new selection is allowed only for the successful mutation's snapshot.
+        if (!movedRevision.isEmpty() && dashboard.draftEditRevision() == movedRevision)
+            emit dashboard.draftWaypointReordered(ordinal + direction, movedRevision);
+    });
+    QObject::connect(&dashboard, &DashboardWidget::draftWaypointRemoveRequested, &dashboard,
+                     [&dashboard, draft](int ordinal, const QString &revision) {
+        if (draft && draft->removeDraftWaypoint(ordinal, revision))
+            emit dashboard.mapPreviewRefreshRequested();
+    });
+}

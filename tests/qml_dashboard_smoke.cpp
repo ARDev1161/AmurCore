@@ -894,6 +894,84 @@ private slots:
         QCOMPARE(controls->SerializeAsString(), idleControls);
     }
 
+    void movedRowStaysSelectedAndRowsShareWidgetsUndo()
+    {
+        auto controls = std::make_shared<Robot::Controls>();
+        auto sensors = std::make_shared<Robot::Sensors>();
+        auto state = std::make_shared<map_service::GetMapResponse>();
+        std::mutex grpcMutex, mapMutex;
+        NavDialog widgets(controls, sensors, state, grpcMutex, mapMutex);
+        const QPointF a(1.,2.), b(3.,4.), c(5.,6.), d(7.,8.);
+        const QVector<QPointF> original{a,b,c};
+        for (const auto &point : original)
+            QVERIFY(widgets.appendDraftWaypoint(point, widgets.draftAppendRevision()));
+        const auto idle = controls->SerializeAsString();
+        DashboardWidget dashboard;
+        dashboard.resize(900,640);
+        dashboard.show();
+        auto *root = dashboard.rootObject();
+        QVERIFY(root);
+        auto *dialog = root->findChild<QObject *>("mapPreviewDialog");
+        auto *open = root->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && open);
+        const MapPreview::Grid grid{10,10,1.,0.,0.,0.,QByteArray(100,char(0))};
+        auto refresh = [&] {
+            dashboard.setMapPreview(grid,{},{},widgets.waypointsForPreview(129),
+                                    widgets.draftEditRevision(),widgets.draftAppendRevision());
+        };
+        connect(&dashboard,&DashboardWidget::mapPreviewRefreshRequested,&widgets,refresh);
+        bindLocalDraftRows(dashboard,&widgets);
+        QVERIFY(QMetaObject::invokeMethod(open,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *toggle = dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *down = dialog->findChild<QQuickItem *>("moveDraftWaypointDown");
+        auto *up = dialog->findChild<QQuickItem *>("moveDraftWaypointUp");
+        auto *remove = dialog->findChild<QQuickItem *>("removeDraftWaypoint");
+        QVERIFY(toggle && up && down && remove);
+        QVERIFY(toggle->setProperty("checked",true));
+        QVERIFY(dialog->setProperty("selectedDraftWaypoint",0));
+        auto click = [&](QQuickItem *item) {
+            const auto at = item->mapToScene(QPointF(item->width()/2.,item->height()/2.));
+            QTest::mouseClick(&dashboard,Qt::LeftButton,Qt::NoModifier,at.toPoint());
+        };
+        auto selected = [&] { return dialog->property("selectedDraftWaypoint").toInt(); };
+        QTRY_VERIFY(down->isVisible() && down->isEnabled());
+        click(down);
+        QCOMPARE(widgets.waypointsForPreview(129),(QVector<QPointF>{b,a,c}));
+        QCOMPARE(selected(),1);
+        QCOMPARE(controls->SerializeAsString(),idle);
+        QVERIFY(down->isEnabled());
+        click(down);
+        QCOMPARE(widgets.waypointsForPreview(129),(QVector<QPointF>{b,c,a}));
+        QCOMPARE(selected(),2);
+        QVERIFY(!down->isEnabled() && up->isEnabled());
+        QCOMPARE(controls->SerializeAsString(),idle);
+
+        // The underlying Widgets draft now differs from the displayed revision.
+        QVERIFY(widgets.appendDraftWaypoint(d,widgets.draftAppendRevision()));
+        click(up);
+        click(remove);
+        QCOMPARE(widgets.waypointsForPreview(129),(QVector<QPointF>{b,c,a,d}));
+        QCOMPARE(controls->SerializeAsString(),idle);
+        refresh();
+        QCOMPARE(selected(),-1);
+        QVERIFY(dialog->setProperty("selectedDraftWaypoint",2));
+        QVERIFY(remove->isEnabled());
+        click(remove);
+        QCOMPARE(widgets.waypointsForPreview(129),(QVector<QPointF>{b,c,d}));
+        QCOMPARE(selected(),-1);
+        QCOMPARE(controls->SerializeAsString(),idle);
+        QVERIFY(QMetaObject::invokeMethod(&widgets,"undoGoals"));
+        QCOMPARE(widgets.waypointsForPreview(129),(QVector<QPointF>{b,c,a,d}));
+        QVERIFY(QMetaObject::invokeMethod(&widgets,"undoGoals"));
+        QCOMPARE(widgets.waypointsForPreview(129),(QVector<QPointF>{b,c,a}));
+        QVERIFY(QMetaObject::invokeMethod(&widgets,"undoGoals"));
+        QCOMPARE(widgets.waypointsForPreview(129),(QVector<QPointF>{b,a,c}));
+        QVERIFY(QMetaObject::invokeMethod(&widgets,"undoGoals"));
+        QCOMPARE(widgets.waypointsForPreview(129),original);
+        QCOMPARE(controls->SerializeAsString(),idle);
+    }
+
     void draftWaypointsAreBoundedAndKeepLegacyOrdinal()
     {
         const MapPreview::Grid grid{2,2,1.,0.,0.,0.,QByteArray(4,char(0))};

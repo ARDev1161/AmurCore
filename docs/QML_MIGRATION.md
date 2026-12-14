@@ -69,7 +69,12 @@ first 128 draft positions. This is the existing workstation draft, not
 robot-reported task state or a validated executable route. With the full
 finite draft visible, select a row and choose **Move up** or **Move down**.
 This only swaps two positions in the existing local draft and records
-the change in Widgets undo/redo. Reordering is locked while the Widgets
+the change in Widgets undo/redo.
+The successfully moved waypoint remains selected and is scrolled into view,
+so repeated moves do not require a new click on the row. Stale clicks do not
+move or remove a different point. Removal or an unrelated draft change
+clears the selection.
+Reordering is locked while the Widgets
 editor is open, patrol is armed or a navigation/cancel result is
 pending. The C++ editor rejects stale clicks and sends nothing. A
 cleared grid clears the preview. **Edit coordinates** opens numeric map-frame
