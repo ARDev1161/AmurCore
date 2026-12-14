@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/images">
+    <!-- The offline draft test does not inspect the pose marker artwork. -->
+    <file alias="robot.png">../data/images/logo.png</file>
+  </qresource>
+</RCC>

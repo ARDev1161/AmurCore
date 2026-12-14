@@ -129,3 +129,12 @@ grid has usable metric dimensions. It scales with the fitted image and zoom
 and stays in place while you pan. A valid resolution change updates the
 scale independently of the raster. The bar is a distance on the displayed
 map, not a navigation distance or a robot footprint.
+
+### Offline parity check
+
+With `AMURCORE_QML_UI=ON` and `RC_API_V2_TESTING=ON`, run
+`ctest --test-dir build --output-on-failure -R '^rc_api_v2_qml_dashboard$'`.
+It checks that QML Clear and history share the existing Widgets draft:
+a stale confirmation does nothing, Widgets Undo restores exact coordinates,
+and QML Redo/Undo uses the same entries without any change to serialized
+robot controls. This does not check live navigation or joystick input.
