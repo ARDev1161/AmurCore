@@ -36,7 +36,8 @@ set(PROJECT_VERSION_FULL "${_raw_version}" CACHE INTERNAL "Full git version stri
 
 # Извлекаем числовую часть вида X.Y.Z (до первого дефиса, если он есть).
 # Если тег не содержит явных X.Y.Z — оставим "0.0.0"
-string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" PARSED_VERSION "${_raw_version}")
+string(REGEX REPLACE "^[vV]" "" _numeric_version "${_raw_version}")
+string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" PARSED_VERSION "${_numeric_version}")
 if(NOT PARSED_VERSION)
     set(PARSED_VERSION "0.0.0")
 endif()
