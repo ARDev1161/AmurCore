@@ -1,4 +1,6 @@
 #include <cmath>
+#include <stdexcept>
+#include <QDir>
 #include "amurcore.h"
 #include "network/tls_credentials.h"
 #include <chrono>
@@ -50,7 +52,7 @@ void AmurCore::initialize()
 
     repo = std::make_shared<RobotRepository>("myRobots.db");
     if (!repo->openDatabase()) {
-        qDebug() << "Cannot open database!";
+        throw std::runtime_error("Cannot open myRobots.db; check permissions and SQLite driver");
     }
 
     network = std::make_shared<NetworkController>(controls, sensors, map); // TODO - add robot id & &<vector> of robots id
@@ -290,7 +292,8 @@ void AmurCore::startCap()
     // Do not display or calibrate a stale frame after a stream change.
     sourceMat.release();
     undistortedMat.release();
-    outputMat = imread("data/images/no_picture.jpeg");
+    const QString assets = qEnvironmentVariable("AMURCORE_ASSET_DIR", "data");
+    outputMat = imread(QDir(assets).filePath("images/no_picture.jpeg").toStdString());
     outMat(outputMat);
     if (videoStreamPipeline.empty()) {
         return;

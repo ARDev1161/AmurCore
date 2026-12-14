@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -euo pipefail
+image="$(realpath "$1")"
+tmp="$(mktemp -d)"
+weston_pid=""
+cleanup() {
+    if [[ -n "$weston_pid" ]]; then kill "$weston_pid" 2>/dev/null || true; wait "$weston_pid" 2>/dev/null || true; fi
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+cd "$tmp"
+"$image" --appimage-extract >/dev/null
+root="$tmp/squashfs-root"
+for plugin in sqldrivers/libqsqlite.so platforms/libqxcb.so platforms/libqwayland-generic.so \
+              wayland-shell-integration/libxdg-shell.so imageformats/libqjpeg.so; do
+    test -s "$root/usr/plugins/$plugin"
+    deps="$(LD_LIBRARY_PATH="$root/usr/lib" ldd "$root/usr/plugins/$plugin")"
+    echo "$deps"
+    if grep -q 'not found' <<< "$deps"; then exit 1; fi
+done
+test -s "$root/usr/share/amurcore/data/images/no_picture.jpeg"
+test -s "$root/usr/share/amurcore/AmurCore.cfg"
+
+# Use the actual AppImage runtime, with a fresh working directory and DB
+# for every platform. Wait for a genuinely exposed window, not merely a
+# process that is still running while Qt cannot display anything.
+cat > "$tmp/check.py" <<'PY'
+import os, pathlib, signal, sqlite3, subprocess, sys, time
+image, platform = sys.argv[1:]
+cwd = pathlib.Path(platform)
+cwd.mkdir()
+env = dict(os.environ, QT_QPA_PLATFORM=platform, QT_DEBUG_PLUGINS="1",
+           APPIMAGE_EXTRACT_AND_RUN="1")
+for key in ("QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH", "LD_LIBRARY_PATH"):
+    env.pop(key, None)
+log = cwd / "startup.log"
+with log.open("w") as output:
+    p = subprocess.Popen([image, "--appimage-smoke-test"], cwd=cwd, env=env,
+                         stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            if p.poll() is not None:
+                raise RuntimeError(f"AppImage exited: {p.returncode}")
+            if "AMURCORE_GUI_READY" in log.read_text(errors="replace"):
+                break
+            time.sleep(.2)
+        else:
+            raise RuntimeError("GUI window was not exposed")
+        time.sleep(2)
+        if p.poll() is not None:
+            raise RuntimeError(f"AppImage exited after startup: {p.returncode}")
+        contents = log.read_text(errors="replace")
+        for error in ("Driver not loaded", "Database not open", "Database is not open",
+                      "Failed to open database", "Loading shell integration failed",
+                      "Cannot open myRobots.db"):
+            if error in contents:
+                raise RuntimeError(error)
+        if "loaded library" not in contents or "/usr/plugins/sqldrivers/libqsqlite.so" not in contents:
+            raise RuntimeError("No bundled SQLite plugin diagnostics")
+        db = cwd / "myRobots.db"
+        with sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True) as conn:
+            assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+            assert conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='robots'").fetchone() == ("robots",)
+        assert (cwd / "AmurCore.cfg").is_file()
+        print(f"{platform}: exposed GUI, valid SQLite database and initial config")
+    finally:
+        if p.poll() is None:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+        print(log.read_text(errors="replace"))
+PY
+xvfb-run -a python3 "$tmp/check.py" "$image" xcb
+
+export XDG_RUNTIME_DIR="$tmp/wayland-runtime"
+mkdir -m 700 "$XDG_RUNTIME_DIR"
+export WAYLAND_DISPLAY=amurcore-test
+weston --backend=headless-backend.so --socket="$WAYLAND_DISPLAY" --idle-time=0 --log="$tmp/weston.log" &
+weston_pid=$!
+for i in {1..100}; do
+    [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]] && break
+    if ! kill -0 "$weston_pid" 2>/dev/null; then cat "$tmp/weston.log"; exit 1; fi
+    sleep .1
+done
+test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" || { cat "$tmp/weston.log"; exit 1; }
+python3 "$tmp/check.py" "$image" wayland

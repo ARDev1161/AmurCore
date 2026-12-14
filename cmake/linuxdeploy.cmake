@@ -35,6 +35,7 @@ function(build_appimage)
         DESKTOP_NAME
         DESKTOP_CATEGORIES
         APP_ARCH
+        SOURCE_DIR
     )
     set(multi_value_args)
 
@@ -88,34 +89,31 @@ function(build_appimage)
         set(APPIMAGE_NAME "${APPIMG_APP_NAME}-${APPIMG_APP_ARCH}.AppImage")
     endif()
 
-    # Download linuxdeploy if needed
-    set(LINUXDEPLOY_BIN   "${CMAKE_BINARY_DIR}/linuxdeploy-${APPIMG_APP_ARCH}.AppImage")
-    if(NOT EXISTS "${LINUXDEPLOY_BIN}")
-        set(LINUXDEPLOY_URL "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-${APPIMG_APP_ARCH}.AppImage")
-        message(STATUS "Downloading linuxdeploy from: ${LINUXDEPLOY_URL}")
-        message(STATUS "into: ${LINUXDEPLOY_BIN}")
-        file(DOWNLOAD "${LINUXDEPLOY_URL}" "${LINUXDEPLOY_BIN}" SHOW_PROGRESS )
-        execute_process(COMMAND chmod +x "${LINUXDEPLOY_BIN}")
-    endif()
-
-    # Download linuxdeploy Qt plugin if needed
-    set(LINUXDEPLOY_QT_BIN   "${CMAKE_BINARY_DIR}/linuxdeploy-plugin-qt-${APPIMG_APP_ARCH}.AppImage")
-    set(LINUXDEPLOY_QT_URL   "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-${APPIMG_APP_ARCH}.AppImage")
-    if(NOT EXISTS "${LINUXDEPLOY_QT_BIN}")
-        message(STATUS "Downloading linuxdeploy-plugin-qt from: ${LINUXDEPLOY_QT_URL}")
-        message(STATUS "Saving to: ${LINUXDEPLOY_QT_BIN}")
-        file(DOWNLOAD "${LINUXDEPLOY_QT_URL}" "${LINUXDEPLOY_QT_BIN}" SHOW_PROGRESS)
-        execute_process(COMMAND chmod +x "${LINUXDEPLOY_QT_BIN}")
-    endif()
-
-    # Download linuxdeploy Gstreamer plugin if needed
+    # Download tools atomically; a failed download must not poison later builds.
+    set(LINUXDEPLOY_BIN "${CMAKE_BINARY_DIR}/linuxdeploy-${APPIMG_APP_ARCH}.AppImage")
     set(LINUXDEPLOY_GSTREAMER_BIN "${CMAKE_BINARY_DIR}/linuxdeploy-plugin-gstreamer.sh")
-    set(LINUXDEPLOY_GSTREAMER_URL "https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gstreamer/master/linuxdeploy-plugin-gstreamer.sh")
-    if(NOT EXISTS "${LINUXDEPLOY_GSTREAMER_BIN}")
-        message(STATUS "Downloading linuxdeploy-plugin-gstreamer from: ${LINUXDEPLOY_GSTREAMER_URL}")
-        file(DOWNLOAD "${LINUXDEPLOY_GSTREAMER_URL}" "${LINUXDEPLOY_GSTREAMER_BIN}" SHOW_PROGRESS)
-        execute_process(COMMAND chmod +x "${LINUXDEPLOY_GSTREAMER_BIN}")
-    endif()
+    foreach(tool IN ITEMS LINUXDEPLOY GStreamer)
+        if(tool STREQUAL "LINUXDEPLOY")
+            set(path "${LINUXDEPLOY_BIN}")
+            set(url "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-${APPIMG_APP_ARCH}.AppImage")
+        else()
+            set(path "${LINUXDEPLOY_GSTREAMER_BIN}")
+            set(url "https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gstreamer/master/linuxdeploy-plugin-gstreamer.sh")
+        endif()
+        if(NOT EXISTS "${path}")
+            file(DOWNLOAD "${url}" "${path}.tmp" STATUS status TLS_VERIFY ON SHOW_PROGRESS)
+            list(GET status 0 status_code)
+            if(NOT status_code EQUAL 0)
+                file(REMOVE "${path}.tmp")
+                message(FATAL_ERROR "Download failed: ${url}: ${status}")
+            endif()
+            file(RENAME "${path}.tmp" "${path}")
+        endif()
+        execute_process(COMMAND chmod +x "${path}" RESULT_VARIABLE rc)
+        if(NOT rc STREQUAL "0")
+            message(FATAL_ERROR "Cannot make ${path} executable: ${rc}")
+        endif()
+    endforeach()
 
     # Checking if patchelf installed. Need for linuxdeploy Gstreamer plugin
     find_program(PATCHELF_EXECUTABLE patchelf)
@@ -158,41 +156,61 @@ Categories=${APPIMG_DESKTOP_CATEGORIES}
         "${ICON_FILEPATH}"
     )
 
-    # Now call linuxdeploy to bundle everything into AppImage
-    # If you are cross-compiling, you must ensure that your environment
-    # can run the binary (QEMU, Docker, etc.).
-    # Also ensure that libraries for the target arch are visible to linuxdeploy.
+    # Explicitly stage runtime-loaded Qt plugins before linuxdeploy scans the
+    # AppDir. Avoid bundling unrelated SQL drivers and mixing Qt installations.
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env "QT_SELECT=5" "$ENV{QMAKE}" -query QT_VERSION
+        OUTPUT_VARIABLE qt_version OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE rc)
+    if(NOT rc STREQUAL "0" OR NOT qt_version MATCHES "^5\\.")
+        message(FATAL_ERROR "AppImage requires Qt5 qmake, got: ${qt_version} (${rc})")
+    endif()
+    execute_process(COMMAND "$ENV{QMAKE}" -query QT_INSTALL_PLUGINS
+        OUTPUT_VARIABLE QT_PLUGINS_DIR OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE rc)
+    if(NOT rc STREQUAL "0" OR NOT IS_DIRECTORY "${QT_PLUGINS_DIR}")
+        message(FATAL_ERROR "Cannot query Qt5 plugin directory: ${QT_PLUGINS_DIR}")
+    endif()
+    foreach(plugin IN ITEMS
+        sqldrivers/libqsqlite.so
+        platforms/libqxcb.so
+        platforms/libqoffscreen.so
+        platforms/libqwayland-generic.so
+        wayland-shell-integration/libxdg-shell.so
+        imageformats/libqjpeg.so)
+        if(NOT EXISTS "${QT_PLUGINS_DIR}/${plugin}")
+            message(FATAL_ERROR "Missing required Qt5 plugin: ${plugin}. Install Qt5 SQLite, Wayland and image plugins.")
+        endif()
+        get_filename_component(group "${plugin}" DIRECTORY)
+        file(COPY "${QT_PLUGINS_DIR}/${plugin}" DESTINATION "${APPDIR}/usr/plugins/${group}")
+    endforeach()
+    foreach(group IN ITEMS xcbglintegrations wayland-shell-integration
+        wayland-graphics-integration-client imageformats iconengines)
+        if(IS_DIRECTORY "${QT_PLUGINS_DIR}/${group}")
+            file(COPY "${QT_PLUGINS_DIR}/${group}" DESTINATION "${APPDIR}/usr/plugins")
+        endif()
+    endforeach()
+    if(EXISTS "${QT_PLUGINS_DIR}/platforms/libqwayland-egl.so")
+        file(COPY "${QT_PLUGINS_DIR}/platforms/libqwayland-egl.so" DESTINATION "${APPDIR}/usr/plugins/platforms")
+    endif()
+    file(WRITE "${APPDIR}/usr/bin/qt.conf" "[Paths]\nPrefix=..\nPlugins=plugins\n")
+
+    # Only ship the public config template, never the machine-local config
+    # (which may contain TLS paths). Keep application data outside the mount.
+    file(MAKE_DIRECTORY "${APPDIR}/usr/share/amurcore")
+    file(COPY "${APPIMG_SOURCE_DIR}/data" DESTINATION "${APPDIR}/usr/share/amurcore")
+    configure_file("${APPIMG_SOURCE_DIR}/AmurCore.cfg.in"
+        "${APPDIR}/usr/share/amurcore/AmurCore.cfg" COPYONLY)
+
     execute_process(
         COMMAND "${LINUXDEPLOY_BIN}"
-            --appdir  "${APPDIR}"
-            --desktop-file  "${DESKTOP_PATH}"
-            --icon-file     "${ICON_FILEPATH}"
-            --custom-apprun  "${APPIMG_APPRUN}"
+            --appdir "${APPDIR}"
+            --desktop-file "${DESKTOP_PATH}"
+            --icon-file "${ICON_FILEPATH}"
+            --custom-apprun "${APPIMG_APPRUN}"
             --plugin gstreamer
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        RESULT_VARIABLE rc
     )
-
-    execute_process(
-        COMMAND "${LINUXDEPLOY_QT_BIN}"
-            --appdir  "${APPDIR}"
-            --exclude-library  "libsybdb.so.5"
-        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
-    )
-
-    set(QT_PLUGINS_DIR "")
-    if(DEFINED ENV{QMAKE} AND NOT "$ENV{QMAKE}" STREQUAL "")
-        execute_process(
-            COMMAND "$ENV{QMAKE}" -query QT_INSTALL_PLUGINS
-            OUTPUT_VARIABLE QT_PLUGINS_DIR
-            OUTPUT_STRIP_TRAILING_WHITESPACE
-        )
-    endif()
-    if(QT_PLUGINS_DIR AND EXISTS "${QT_PLUGINS_DIR}/platforms")
-        file(MAKE_DIRECTORY "${APPDIR}/usr/plugins")
-        file(COPY "${QT_PLUGINS_DIR}/platforms" DESTINATION "${APPDIR}/usr/plugins")
-        if(EXISTS "${QT_PLUGINS_DIR}/xcbglintegrations")
-            file(COPY "${QT_PLUGINS_DIR}/xcbglintegrations" DESTINATION "${APPDIR}/usr/plugins")
-        endif()
+    if(NOT rc STREQUAL "0")
+        message(FATAL_ERROR "linuxdeploy dependency/GStreamer stage failed: ${rc}")
     endif()
 
     set(GST_SCANNER_CANDIDATES "")
@@ -238,6 +256,8 @@ Categories=${APPIMG_DESKTOP_CATEGORIES}
         file(MAKE_DIRECTORY "${APPDIR}/usr/libexec/gstreamer-1.0")
         file(COPY "${GST_SCANNER_PATH}"
              DESTINATION "${APPDIR}/usr/libexec/gstreamer-1.0")
+    else()
+        message(FATAL_ERROR "GStreamer plugin scanner not found")
     endif()
 
     file(MAKE_DIRECTORY "${APPDIR}/usr/bin")
@@ -250,38 +270,25 @@ exec "${APPDIR}/usr/libexec/gstreamer-1.0/gst-plugin-scanner" "$@"
 ]=])
     execute_process(COMMAND chmod +x "${APPDIR}/usr/bin/gst-plugin-scanner")
 
+    # Force an exact output filename and remove stale output before packaging.
+    set(ENV{LDAI_OUTPUT} "${CMAKE_BINARY_DIR}/${APPIMAGE_NAME}")
+    file(REMOVE "${CMAKE_BINARY_DIR}/${APPIMAGE_NAME}")
     execute_process(
         COMMAND "${LINUXDEPLOY_BIN}"
-            --appdir  "${APPDIR}"
-            --desktop-file  "${DESKTOP_PATH}"
-            --icon-file     "${ICON_FILEPATH}"
-            --custom-apprun  "${APPIMG_APPRUN}"
+            --appdir "${APPDIR}"
+            --desktop-file "${DESKTOP_PATH}"
+            --icon-file "${ICON_FILEPATH}"
+            --custom-apprun "${APPIMG_APPRUN}"
             --output appimage
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        RESULT_VARIABLE rc
     )
-
-    # Rename the output .AppImage to include the version and arch
-    # Typically, linuxdeploy produces something like "MyApp-x86_64.AppImage"
-    # We'll rename it to our desired name:
-    set(LINUXDEPLOY_DEFAULT_OUTPUT "${CMAKE_BINARY_DIR}/${APPIMG_APP_NAME}-${APPIMG_APP_ARCH}.AppImage")
-    if(EXISTS "${LINUXDEPLOY_DEFAULT_OUTPUT}")
-        file(RENAME
-            "${LINUXDEPLOY_DEFAULT_OUTPUT}"
-            "${CMAKE_BINARY_DIR}/${APPIMAGE_NAME}"
-        )
-    else()
-        # In some versions it might directly produce the desired name, or a slightly different one:
-        # fallback check:
-        set(ALT_OUTPUT "${CMAKE_BINARY_DIR}/${APPIMG_APP_NAME}-x86_64.AppImage")
-        if(EXISTS "${ALT_OUTPUT}")
-            file(RENAME
-                "${ALT_OUTPUT}"
-                "${CMAKE_BINARY_DIR}/${APPIMAGE_NAME}"
-            )
-        endif()
+    if(NOT rc STREQUAL "0" OR NOT EXISTS "${CMAKE_BINARY_DIR}/${APPIMAGE_NAME}")
+        message(FATAL_ERROR "AppImage packaging failed: ${rc}")
     endif()
-
-    execute_process(COMMAND chmod +x "${CMAKE_BINARY_DIR}/${APPIMAGE_NAME}")
-
+    execute_process(COMMAND chmod +x "${CMAKE_BINARY_DIR}/${APPIMAGE_NAME}" RESULT_VARIABLE rc)
+    if(NOT rc STREQUAL "0")
+        message(FATAL_ERROR "Cannot make AppImage executable: ${rc}")
+    endif()
     message(STATUS "AppImage created at: ${CMAKE_BINARY_DIR}/${APPIMAGE_NAME}")
 endfunction()

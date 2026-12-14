@@ -257,46 +257,19 @@ endif()
 # Optionally add an option to enable/disable AppImage build
 option(BUILD_APPIMAGE "Generate .AppImage using linuxdeploy" ON)
 
-if(CMAKE_BUILD_TYPE STREQUAL Release)
+if(BUILD_APPIMAGE AND CMAKE_BUILD_TYPE STREQUAL "Release" AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     include("${CMAKE_SOURCE_DIR}/cmake/linuxdeploy.cmake")
 
-    set(APPIMAGE_QMAKE "")
-    find_program(QMAKE_PROGRAM NAMES qmake-qt5 qmake)
-    if(QMAKE_PROGRAM)
-        set(APPIMAGE_QMAKE "${QMAKE_PROGRAM}")
+    # Use the qmake imported by the same Qt5 installation as the executable.
+    get_target_property(APPIMAGE_QMAKE Qt5::qmake IMPORTED_LOCATION)
+    if(NOT APPIMAGE_QMAKE OR NOT EXISTS "${APPIMAGE_QMAKE}")
+        message(FATAL_ERROR "Cannot locate qmake for the selected Qt5 installation")
     endif()
-    if(APPIMAGE_QMAKE STREQUAL "" AND TARGET Qt5::qmake)
-        get_target_property(QMAKE_LOCATION Qt5::qmake IMPORTED_LOCATION)
-        if(QMAKE_LOCATION AND NOT QMAKE_LOCATION MATCHES "-NOTFOUND$")
-            set(APPIMAGE_QMAKE "${QMAKE_LOCATION}")
-        endif()
-    endif()
-    if(APPIMAGE_QMAKE STREQUAL "")
-        if(DEFINED Qt5Core_QMAKE_EXECUTABLE AND NOT Qt5Core_QMAKE_EXECUTABLE MATCHES "-NOTFOUND$")
-            if(Qt5Core_QMAKE_EXECUTABLE MATCHES "^Qt5::")
-                if(TARGET ${Qt5Core_QMAKE_EXECUTABLE})
-                    get_target_property(QMAKE_LOCATION ${Qt5Core_QMAKE_EXECUTABLE} IMPORTED_LOCATION)
-                    if(QMAKE_LOCATION AND NOT QMAKE_LOCATION MATCHES "-NOTFOUND$")
-                        set(APPIMAGE_QMAKE "${QMAKE_LOCATION}")
-                    endif()
-                endif()
-            else()
-                set(APPIMAGE_QMAKE "${Qt5Core_QMAKE_EXECUTABLE}")
-            endif()
-        elseif(DEFINED QT_QMAKE_EXECUTABLE AND NOT QT_QMAKE_EXECUTABLE MATCHES "-NOTFOUND$")
-            set(APPIMAGE_QMAKE "${QT_QMAKE_EXECUTABLE}")
-        endif()
-    endif()
-
-    set(APPIMAGE_QMAKE_LINE "")
-    if(NOT APPIMAGE_QMAKE STREQUAL "")
-        set(APPIMAGE_QMAKE_LINE "set(ENV{QMAKE} \"${APPIMAGE_QMAKE}\")\n")
-    endif()
+    set(APPIMAGE_QMAKE_LINE "set(ENV{QMAKE} \"${APPIMAGE_QMAKE}\")\n")
 
     file(WRITE "${CMAKE_BINARY_DIR}/appimage_invoke.cmake" "
 include(\"${CMAKE_SOURCE_DIR}/cmake/linuxdeploy.cmake\")
 set(ENV{NO_STRIP} \"1\")
-set(ENV{LINUXDEPLOY_EXCLUDED_LIBRARIES} \"libsybdb.so.5\")
 ${APPIMAGE_QMAKE_LINE}
 
 build_appimage(
@@ -306,11 +279,13 @@ build_appimage(
     ICON             \"${CMAKE_SOURCE_DIR}/data/images/logo.png\"
     APPRUN           \"${CMAKE_SOURCE_DIR}/cmake/apprun.sh\"
     APP_ARCH         \"${CMAKE_SYSTEM_PROCESSOR}\"
+    SOURCE_DIR       \"${CMAKE_SOURCE_DIR}\"
 )
 ")
     add_custom_target(appimage ALL
         COMMAND ${CMAKE_COMMAND} -E echo "Building AppImage..."
         COMMAND ${CMAKE_COMMAND} -P "${CMAKE_BINARY_DIR}/appimage_invoke.cmake"
         DEPENDS ${PROJECT_NAME}
+        VERBATIM
     )
 endif()
