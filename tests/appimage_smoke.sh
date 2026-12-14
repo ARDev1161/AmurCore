@@ -58,12 +58,13 @@ test -s "$root/usr/share/amurcore/AmurCore.cfg"
 # for every platform. Wait for a genuinely exposed window, not merely a
 # process that is still running while Qt cannot display anything.
 cat > "$tmp/check.py" <<'PY'
-import os, pathlib, signal, sqlite3, subprocess, sys, time
+import os, pathlib, re, signal, sqlite3, subprocess, sys, time
 image, platform = sys.argv[1:]
 cwd = pathlib.Path(platform)
 cwd.mkdir()
 env = dict(os.environ, QT_QPA_PLATFORM=platform, QT_DEBUG_PLUGINS="1",
-           APPIMAGE_EXTRACT_AND_RUN="1")
+           APPIMAGE_EXTRACT_AND_RUN="1",
+           GDAL_DRIVER_PATH="/usr/lib/gdalplugins", OGR_DRIVER_PATH="/usr/lib/gdalplugins")
 for key in ("QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH", "LD_LIBRARY_PATH"):
     env.pop(key, None)
 log = cwd / "startup.log"
@@ -90,6 +91,26 @@ with log.open("w") as output:
                       "Could not load the Qt platform plugin"):
             if error in contents:
                 raise RuntimeError(error)
+        if re.search(r"(?m)^ERROR [0-9]+:", contents):
+            raise RuntimeError("GDAL or image-codec error during startup")
+        # The main process must override even explicitly supplied host paths.
+        # AppImage extract-and-run can leave a runtime parent, so find the ELF
+        # in its process group rather than assume the initial PID is AmurCore.
+        found = False
+        for proc in pathlib.Path("/proc").glob("[0-9]*"):
+            try:
+                if os.getpgid(int(proc.name)) != p.pid:
+                    continue
+                if pathlib.Path(os.readlink(proc / "exe")).name != "AmurCore":
+                    continue
+                process_env = (proc / "environ").read_bytes().split(b"\0")
+                assert b"GDAL_DRIVER_PATH=disable" in process_env
+                assert b"OGR_DRIVER_PATH=disable" in process_env
+                found = True
+            except (FileNotFoundError, ProcessLookupError, PermissionError):
+                continue
+        if not found:
+            raise RuntimeError("Cannot verify GDAL isolation in AmurCore process")
         if "loaded library" not in contents or "/usr/plugins/sqldrivers/libqsqlite.so" not in contents:
             raise RuntimeError("No bundled SQLite plugin diagnostics")
         db = cwd / "myRobots.db"
