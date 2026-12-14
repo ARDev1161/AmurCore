@@ -9,6 +9,11 @@ export QT_PLUGIN_PATH="$APPDIR/usr/plugins"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$APPDIR/usr/plugins/platforms"
 export QML2_IMPORT_PATH="$APPDIR/usr/qml"
 
+# OpenCV imgcodecs links GDAL on the build distro. Its external driver ABI
+# is not portable: never load the host GDAL/OGR shared-object plugins.
+export GDAL_DRIVER_PATH=disable
+export OGR_DRIVER_PATH=disable
+
 export GST_PLUGIN_PATH="$APPDIR/usr/lib/gstreamer-1.0:$APPDIR/usr/lib/gstreamer1.0:$APPDIR/usr/lib"
 export GST_PLUGIN_SYSTEM_PATH="$GST_PLUGIN_PATH"
 export GST_PLUGIN_IGNORE="jack,fluidsynthmidi"
