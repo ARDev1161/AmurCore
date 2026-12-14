@@ -36,8 +36,8 @@ Dialog {
             if (preview.pendingClearRevision !== dashboard.draftClearRevision)
                 preview.pendingClearRevision = ""
         }
-        function onDraftEditRevisionChanged() {
-            if (preview.coordinateOrdinal > 0 && preview.coordinateRevision !== dashboard.draftEditRevision)
+        function onDraftCoordinateRevisionChanged() {
+            if (preview.coordinateOrdinal > 0 && preview.coordinateRevision !== dashboard.draftCoordinateRevision)
                 preview.cancelCoordinateEdit()
         }
     }
@@ -426,7 +426,7 @@ Dialog {
                             if (!preview.visible || !enabled)
                                 return
                             const row = dashboard.mapWaypoints.points[preview.selectedDraftWaypoint]
-                            preview.coordinateRevision = dashboard.draftEditRevision
+                            preview.coordinateRevision = dashboard.draftCoordinateRevision
                             preview.coordinateOrdinal = row.ordinal
                             preview.coordinateError = false
                             coordinateX.text = String(row.x)

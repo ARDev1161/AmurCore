@@ -74,10 +74,11 @@ editor is open, patrol is armed or a navigation/cancel result is
 pending. The C++ editor rejects stale clicks and sends nothing. A
 cleared grid clears the preview. **Edit coordinates** opens numeric map-frame
 X/Y fields (metres, decimal point). **Apply to draft** checks that the selected
-point still belongs to the same local revision and that the new coordinates
-are inside the current map. This does not validate the route for navigation.
-Adding, undo/redo, submitting, patrol and cancelling remain in the Widgets
-navigation dialog.
+point still belongs to the same local revision, the displayed map is still
+current, and the new coordinates are inside it. A changed occupancy raster
+or map transform dismisses the editor; a pose-only update does not. This
+does not validate the route for navigation. Submitting, patrol and canceling
+remain in the Widgets navigation dialog.
 
 
 **Navigation status** in **Map and navigation** is separate from the local

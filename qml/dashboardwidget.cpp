@@ -223,6 +223,12 @@ void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPr
     const auto mapBound = [this](const QString &source) {
         return source.isEmpty() ? QString{} : source + QLatin1Char(':') + QString::number(appendMapEpoch_);
     };
+    // In-place coordinate edits are bound to the map frame actually shown.
+    const auto coordinateToken = mapBound(draftEditRevision_);
+    if (draftCoordinateRevision_ != coordinateToken) {
+        draftCoordinateRevision_ = coordinateToken;
+        emit draftCoordinateRevisionChanged();
+    }
     // Clearing must be one reversible edit. Do not offer it if existing points
     // cannot be restored by the map-bound Undo path.
     const auto clearToken = grid.valid() && displayedCount <= MapPreview::WaypointPreviewLimit &&
@@ -301,7 +307,7 @@ void DashboardWidget::requestDraftWaypointRemove(int ordinal, const QString &rev
 bool DashboardWidget::allowsDraftWaypointEdit(int ordinal, double x, double y, const QString &revision) const
 {
     const auto count = mapWaypoints_.value(QStringLiteral("points")).toList().size();
-    if (revision.isEmpty() || revision != draftEditRevision_ || ordinal < 1 || ordinal > count)
+    if (revision.isEmpty() || revision != draftCoordinateRevision_ || ordinal < 1 || ordinal > count)
         return false;
     return MapPreview::project(grid_, {true,x,y}).value(QStringLiteral("valid")).toBool();
 }

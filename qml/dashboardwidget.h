@@ -37,6 +37,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QVariantMap mapWaypoints READ mapWaypoints NOTIFY mapWaypointsChanged)
     Q_PROPERTY(QString draftClearRevision READ draftClearRevision NOTIFY draftClearRevisionChanged)
     Q_PROPERTY(QString draftEditRevision READ draftEditRevision NOTIFY draftEditRevisionChanged)
+    Q_PROPERTY(QString draftCoordinateRevision READ draftCoordinateRevision NOTIFY draftCoordinateRevisionChanged)
     Q_PROPERTY(QString draftAppendRevision READ draftAppendRevision NOTIFY draftAppendRevisionChanged)
     Q_PROPERTY(QString draftUndoRevision READ draftUndoRevision NOTIFY draftHistoryChanged)
     Q_PROPERTY(QString draftRedoRevision READ draftRedoRevision NOTIFY draftHistoryChanged)
@@ -74,6 +75,7 @@ public:
     QString draftClearRevision() const { return draftClearRevision_; }
     QString draftClearSource(const QString &revision) const;
     QString draftEditRevision() const { return draftEditRevision_; }
+    QString draftCoordinateRevision() const { return draftCoordinateRevision_; }
     QString draftAppendRevision() const { return draftAppendRevision_; }
     QString draftAppendSourceRevision() const { return draftAppendSourceRevision_; }
     QString draftUndoRevision() const { return draftUndoRevision_; }
@@ -124,6 +126,7 @@ signals:
     void mapWaypointsChanged();
     void navigationStatusChanged();
     void draftEditRevisionChanged();
+    void draftCoordinateRevisionChanged();
     void draftClearRevisionChanged();
     void draftClearRequested(const QString &revision);
     void draftAppendRevisionChanged();
@@ -170,7 +173,7 @@ private:
     QUrl mapUrl_;
     QVariantMap mapPose_{{QStringLiteral("valid"),false}};
     QVariantMap mapWaypoints_{{QStringLiteral("points"),QVariantList{}},{QStringLiteral("more"),false}};
-    QString draftEditRevision_, draftClearRevision_;
+    QString draftEditRevision_, draftCoordinateRevision_, draftClearRevision_;
     QString draftAppendRevision_;
     QString draftAppendSourceRevision_;
     QString draftUndoRevision_, draftRedoRevision_;

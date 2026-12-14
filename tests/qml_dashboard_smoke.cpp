@@ -568,10 +568,11 @@ private slots:
         auto *x = dialog->findChild<QObject *>("draftCoordinateX");
         auto *y = dialog->findChild<QObject *>("draftCoordinateY");
         QVERIFY(toggle && edit && apply && x && y);
-        const MapPreview::Grid grid{10,10,1.,0.,0.,0.,QByteArray(100,char(0))};
+        MapPreview::Grid grid{10,10,1.,0.,0.,0.,QByteArray(100,char(0))};
         dashboard.setMapPreview(grid, {}, {}, QVector<QPointF>{{1.,2.}}, QStringLiteral("15"));
         QVERIFY(toggle->setProperty("checked", true));
         QVERIFY(dialog->setProperty("selectedDraftWaypoint", 0));
+        const auto openedRevision = dashboard.draftCoordinateRevision();
         QSignalSpy edits(&dashboard, &DashboardWidget::draftWaypointEditRequested);
         QVERIFY(QMetaObject::invokeMethod(edit,"clicked"));
         QTRY_VERIFY(apply->isVisible());
@@ -584,14 +585,85 @@ private slots:
         const auto hit=apply->mapToScene(QPointF(apply->width()/2.,apply->height()/2.));
         QTest::mouseClick(&dashboard, Qt::LeftButton, Qt::NoModifier,hit.toPoint());
         QTRY_COMPARE(edits.size(),1);
-        QCOMPARE(edits.front(),(QList<QVariant>{1,4.5,3.5,QStringLiteral("15")}));
+        QCOMPARE(edits.front(),(QList<QVariant>{1,4.5,3.5,openedRevision}));
+        // A fresh raster may leave the same projected marker and same NavDialog revision.
+        QVERIFY(QMetaObject::invokeMethod(edit,"clicked"));
+        QTRY_VERIFY(apply->isVisible());
+        grid.cells[8] = char(1);
+        dashboard.setMapPreview(grid, {}, {}, QVector<QPointF>{{1.,2.}}, QStringLiteral("15"));
+        QTRY_VERIFY(!apply->isVisible());
         dashboard.requestDraftWaypointEdit(1,5.,5.,QStringLiteral("14"));
-        dashboard.requestDraftWaypointEdit(1,qQNaN(),5.,QStringLiteral("15"));
-        dashboard.requestDraftWaypointEdit(2,5.,5.,QStringLiteral("15"));
+        const auto current = dashboard.draftCoordinateRevision();
+        QVERIFY(current != openedRevision);
+        QVERIFY(!dashboard.requestDraftWaypointEdit(1,5.,5.,openedRevision));
+        dashboard.requestDraftWaypointEdit(1,qQNaN(),5.,current);
+        dashboard.requestDraftWaypointEdit(2,5.,5.,current);
         QCOMPARE(edits.size(),1);
         dashboard.setMapPreview({}, {}, {}, {}, {});
         dashboard.requestDraftWaypointEdit(1,5.,5.,QStringLiteral("15"));
         QCOMPARE(edits.size(),1);
+    }
+
+    void coordinateApplyRechecksMapBeforeMutatingSharedDraft()
+    {
+        auto controls = std::make_shared<Robot::Controls>();
+        auto sensors = std::make_shared<Robot::Sensors>();
+        auto state = std::make_shared<map_service::GetMapResponse>();
+        std::mutex grpcMutex, mapMutex;
+        NavDialog widgets(controls, sensors, state, grpcMutex, mapMutex);
+        const QVector<QPointF> initial{{1.,2.}};
+        QVERIFY(widgets.appendDraftWaypoint(initial.front(), widgets.draftAppendRevision()));
+        const auto before = controls->SerializeAsString();
+        DashboardWidget dashboard;
+        dashboard.resize(900,640);
+        dashboard.show();
+        auto *root = dashboard.rootObject();
+        QVERIFY(root);
+        auto *dialog = root->findChild<QObject *>("mapPreviewDialog");
+        auto *open = root->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && open);
+        MapPreview::Grid grid{10,10,1.,0.,0.,0.,QByteArray(100,char(0))};
+        MapPreview::Pose pose;
+        auto refresh = [&] {
+            dashboard.setMapPreview(grid, pose, {}, widgets.waypointsForPreview(129),
+                                    widgets.draftEditRevision(), widgets.draftAppendRevision());
+        };
+        connect(&dashboard, &DashboardWidget::mapPreviewRefreshRequested, &widgets, refresh);
+        bindLocalDraftCoordinate(dashboard, &widgets);
+        QVERIFY(QMetaObject::invokeMethod(open,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *toggle = dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *edit = dialog->findChild<QQuickItem *>("editDraftCoordinate");
+        auto *apply = dialog->findChild<QQuickItem *>("applyDraftCoordinate");
+        auto *x = dialog->findChild<QObject *>("draftCoordinateX");
+        QVERIFY(toggle && edit && apply && x);
+        QVERIFY(toggle->setProperty("checked",true));
+        QVERIFY(dialog->setProperty("selectedDraftWaypoint",0));
+        QVERIFY(QMetaObject::invokeMethod(edit,"clicked"));
+        QTRY_VERIFY(apply->isVisible());
+        auto revision = dashboard.draftCoordinateRevision();
+        pose = {true,2.,2.,true,0.};
+        refresh();
+        QCOMPARE(dashboard.draftCoordinateRevision(),revision);
+        QVERIFY(apply->isVisible());
+        QVERIFY(x->setProperty("text",QStringLiteral("4.5")));
+        grid.cells[8] = char(1); // Source changed, visible snapshot has not been refreshed.
+        QVERIFY(apply->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(apply,"clicked"));
+        QCOMPARE(widgets.waypointsForPreview(129),initial);
+        QCOMPARE(controls->SerializeAsString(),before);
+        QVERIFY(dashboard.draftCoordinateRevision() != revision);
+        QTRY_VERIFY(!apply->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(edit,"clicked"));
+        QTRY_VERIFY(apply->isVisible());
+        QVERIFY(x->setProperty("text",QStringLiteral("4.5")));
+        QVERIFY(QMetaObject::invokeMethod(apply,"clicked"));
+        const QVector<QPointF> edited{{4.5,2.}};
+        QCOMPARE(widgets.waypointsForPreview(129),edited);
+        QCOMPARE(controls->SerializeAsString(),before);
+        QVERIFY(QMetaObject::invokeMethod(&widgets,"undoGoals"));
+        QCOMPARE(widgets.waypointsForPreview(129),initial);
+        QCOMPARE(controls->SerializeAsString(),before);
     }
 
     void nativeAppendUsesEmptyDraftAndRejectsChangedMap()
