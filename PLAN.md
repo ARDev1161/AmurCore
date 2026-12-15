@@ -1972,3 +1972,18 @@ green 28 passed, v2 CTest 10/10, Widgets and --qml startup passed.
 Simulator/physical camera NOT RUN; transport and default UI unchanged.
 Check exact branch CI before handoff; next prefer an existing operator
 workflow gap rather than adding more camera readouts.
+
+### QML migration branch: pick local waypoints from the map (2026-12-15)
+
+Video details passed all three exact-commit CI jobs at f913076
+(run 49450514553). In the existing Add point form, a right-click in the
+painted occupancy raster only fills map-frame X/Y. Clicking the margin
+does nothing. The inverse transform accounts for raster flip, resolution,
+origin/yaw, aspect fit, and pan/zoom. Apply stays separate and uses the
+existing map/draft check and NavDialog backend. No new navigation, motion,
+lease, pipeline or transport paths. Left-button panning and Widgets
+default stay unchanged. Real offscreen Quick: red on the empty fields
+(28 passed/1 failed), green on right-click, rotated grid, margin,
+pan/zoom, raster invalidation and one local Apply signal. V2 CTests,
+both launch modes and translation checked locally. Physical robot and
+simulator NOT RUN. Check exact GitHub CI before handoff.

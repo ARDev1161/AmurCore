@@ -278,6 +278,25 @@ Dialog {
                     Rectangle { anchors.right: parent.right; anchors.bottom: parent.bottom; width: 2; height: 5; color: "white" }
                 }
             }
+            MouseArea {
+                anchors.fill: viewport
+                acceptedButtons: Qt.RightButton
+                enabled: preview.visible && draftToggle.checked && preview.coordinateOrdinal < 0 &&
+                         occupancy.status === Image.Ready
+                onClicked: {
+                    const bounds = zoneOverlay.mapRect
+                    if (bounds.width <= 0 || bounds.height <= 0)
+                        return
+                    const point = dashboard.draftPointFromMap(
+                        (mouse.x - bounds.x) / bounds.width,
+                        (mouse.y - bounds.y) / bounds.height, preview.coordinateRevision)
+                    if (point.x === undefined || point.y === undefined)
+                        return
+                    coordinateX.text = String(point.x)
+                    coordinateY.text = String(point.y)
+                    preview.coordinateError = false
+                }
+            }
             Pane {
                 objectName: "draftWaypointsPanel"
                 anchors.bottom: parent.bottom
@@ -445,6 +464,12 @@ Dialog {
                     ColumnLayout {
                         visible: preview.coordinateOrdinal !== 0
                         spacing: 2
+                        Label {
+                            Layout.fillWidth: true
+                            visible: preview.coordinateOrdinal < 0
+                            wrapMode: Text.WordWrap
+                            text: qsTr("Right-click the map to fill X and Y.")
+                        }
                         RowLayout {
                             Layout.fillWidth: true
                             TextField {

@@ -104,8 +104,11 @@ task-tree or orchestrator status in this slice.
 ### Add waypoints without opening Widgets
 
 Open the occupancy map and toggle **Route draft → Add point to draft**.
-Enter map-frame X/Y in metres and click **Apply to draft**. This can add
-the first waypoint or append to the existing local route; Widgets Undo
+Enter map-frame X/Y in metres, or right-click the painted map to fill
+both fields, then click **Apply to draft**. Right-clicking alone does not
+edit the route; the existing click-and-drag pan still uses the left
+button. This can add the first waypoint or append to the existing
+local route; Widgets Undo
 reverts the addition. Coordinates must be inside the current map. This
 does not check reachability or send a command. Changing the map or draft
 cancels a pending addition; the form is unavailable while a task, cancel

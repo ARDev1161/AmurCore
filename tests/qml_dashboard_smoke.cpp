@@ -799,6 +799,68 @@ private slots:
         QCOMPARE(added.size(),1);
     }
 
+    void mapClickFillsOnlyTheCurrentDraftForm()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(900,650);
+        dashboard.show();
+        auto *scene=dashboard.rootObject();
+        QVERIFY(scene);
+        auto *dialog=scene->findChild<QObject *>("mapPreviewDialog");
+        auto *open=scene->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && open && QMetaObject::invokeMethod(open,"clicked"));
+        auto *toggle=dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *add=dialog->findChild<QQuickItem *>("appendDraftWaypoint");
+        auto *apply=dialog->findChild<QQuickItem *>("applyDraftCoordinate");
+        auto *raster=dialog->findChild<QQuickItem *>("occupancyImage");
+        auto *viewport=dialog->findChild<QQuickItem *>("mapViewport");
+        auto *x=dialog->findChild<QObject *>("draftCoordinateX");
+        auto *y=dialog->findChild<QObject *>("draftCoordinateY");
+        QVERIFY(toggle && add && apply && raster && viewport && x && y);
+        MapPreview::Grid grid{20,5,.5,10.,-5.,std::acos(-1.)/2.,QByteArray(100,char(0))};
+        dashboard.setMapPreview(grid,{},{},{},{},QStringLiteral("draw"));
+        QVERIFY(toggle->setProperty("checked",true));
+        QTRY_COMPARE(raster->property("status").toInt(),1);
+        const auto hit = [&](double u, double v) {
+            const double w=raster->property("paintedWidth").toDouble();
+            const double h=raster->property("paintedHeight").toDouble();
+            return raster->mapToScene(QPointF((raster->width()-w)/2+u*w,
+                                              (raster->height()-h)/2+v*h)).toPoint();
+        };
+        QSignalSpy appended(&dashboard,&DashboardWidget::draftWaypointAppendRequested);
+        QTest::mouseClick(&dashboard,Qt::RightButton,Qt::NoModifier,hit(.5,.5));
+        QVERIFY(!apply->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(add,"clicked"));
+        QTRY_VERIFY(apply->isVisible());
+        QTest::mouseClick(&dashboard,Qt::RightButton,Qt::NoModifier,hit(.5,-.15));
+        QVERIFY(x->property("text").toString().isEmpty());
+        QVERIFY(!apply->isEnabled());
+        QTest::mouseClick(&dashboard,Qt::RightButton,Qt::NoModifier,hit(.55,.47));
+        QTRY_VERIFY(apply->isEnabled());
+        QVERIFY(std::abs(x->property("text").toDouble()-8.675)<.03);
+        QVERIFY(std::abs(y->property("text").toDouble()-.5)<.03);
+        QCOMPARE(appended.size(),0);
+        auto *zoom=dialog->findChild<QObject *>("mapZoomIn");
+        QVERIFY(zoom && QMetaObject::invokeMethod(zoom,"clicked"));
+        QVERIFY(viewport->setProperty("contentX",70.));
+        QVERIFY(viewport->setProperty("contentY",45.));
+        QTest::mouseClick(&dashboard,Qt::RightButton,Qt::NoModifier,hit(.45,.52));
+        QVERIFY(std::abs(x->property("text").toDouble()-8.8)<.03);
+        QVERIFY(std::abs(y->property("text").toDouble()+.5)<.03);
+        QCOMPARE(appended.size(),0);
+        grid.cells[0]=1;
+        dashboard.setMapPreview(grid,{},{},{},{},QStringLiteral("draw"));
+        QTRY_VERIFY(!apply->isVisible());
+        QCOMPARE(appended.size(),0);
+        QVERIFY(QMetaObject::invokeMethod(add,"clicked"));
+        QTRY_COMPARE(raster->property("status").toInt(),1);
+        QTest::mouseClick(&dashboard,Qt::RightButton,Qt::NoModifier,hit(.45,.52));
+        QTRY_VERIFY(apply->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(apply,"clicked"));
+        QTRY_COMPARE(appended.size(),1);
+        QCOMPARE(appended.front().at(2).toString(),dashboard.draftAppendRevision());
+    }
+
     void nativeDraftHistoryBindsDirectionAndLatestMap()
     {
         DashboardWidget dashboard;
