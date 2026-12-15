@@ -1,3 +1,10 @@
+## 2.0.2 (2026-12-15)
+
+### Fix
+
+- **appimage**: bundle compatible X11 Compose locale data
+- **appimage**: isolate GDAL driver discovery from host plugins
+
 ## 2.0.1 (2026-12-14)
 
 ### Fix
