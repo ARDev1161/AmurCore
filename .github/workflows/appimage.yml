@@ -2,7 +2,7 @@ name: Linux AppImage
 
 on:
   push:
-    branches: [dev, master, main, 'fix/appimage-qt-abi']
+    branches: [dev, master, main, 'fix/appimage-gdal-isolation']
     tags: ['**']
   pull_request:
   workflow_dispatch:
@@ -25,7 +25,7 @@ jobs:
           sudo apt-get -o Acquire::Retries=5 update
           sudo apt-get -o Acquire::Retries=5 install -y \
             ninja-build cmake pkg-config qtbase5-dev qttools5-dev qttools5-dev-tools \
-            libqt5sql5-sqlite qtwayland5 libqt5svg5 libopencv-dev libsdl2-dev \
+            libqt5sql5-sqlite qtwayland5 libqt5svg5 libx11-data libopencv-dev libsdl2-dev \
             libconfig++-dev libgrpc++-dev protobuf-compiler protobuf-compiler-grpc libprotobuf-dev \
             patchelf libfuse2 file desktop-file-utils \
             gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
@@ -63,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        distro: [arch, ubuntu-24.04]
+        distro: [arch, arch-gdal, ubuntu-24.04]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -79,7 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$DISTRO" in
-            arch)
+            arch|arch-gdal)
               image=archlinux:base
               install='pacman -Syu --noconfirm --needed python xorg-server-xvfb xorg-xauth weston mesa libglvnd libx11 libxcb libxext libxi libxrender libxkbcommon libxkbcommon-x11 libsm libice fontconfig freetype2 harfbuzz wayland libpulse alsa-lib libusb libxcomposite libdrm libgpg-error fribidi e2fsprogs gmp zlib ttf-dejavu'
               ;;
@@ -88,6 +88,9 @@ jobs:
               install='apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 xvfb xauth weston libgl1 libegl1 libglx-mesa0 libgl1-mesa-dri libx11-6 libxcb1 libxext6 libxi6 libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 libfontconfig1 libfreetype6 libharfbuzz0b libwayland-client0 libwayland-egl1 libpulse0 libasound2t64 libusb-1.0-0 libxcomposite1 libdrm2 libgbm1 libgpg-error0 libfribidi0 libcom-err2 libgmp10 fonts-dejavu-core'
               ;;
           esac
+          if [[ "$DISTRO" == arch-gdal ]]; then
+            install="$install gdal"
+          fi
           docker run --rm --network bridge \
             -v "$PWD/tests/appimage_smoke.sh:/appimage_smoke.sh:ro" \
             -v "$PWD/dist:/dist:ro" \
