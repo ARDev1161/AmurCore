@@ -15,6 +15,7 @@ Dialog {
     y: parent ? Math.max(0, (parent.height - height)/2) : 0
     property real zoom: 1
     property int selectedDraftWaypoint: -1
+    property int waypointMarkerGeneration: 0
     property int coordinateOrdinal: 0
     property string coordinateRevision: ""
     property bool coordinateError: false
@@ -26,9 +27,37 @@ Dialog {
         coordinateError = false
     }
 
+    function draftMarkerAt(scenePoint) {
+        const p = viewport.mapFromItem(null, scenePoint.x, scenePoint.y)
+        const panelPoint = draftPanel.mapFromItem(null, scenePoint.x, scenePoint.y)
+        if (p.x < 0 || p.y < 0 || p.x >= viewport.width || p.y >= viewport.height ||
+                (draftPanel.visible && panelPoint.x >= 0 && panelPoint.y >= 0 &&
+                 panelPoint.x < draftPanel.width && panelPoint.y < draftPanel.height))
+            return -1
+        var hit = -1
+        // Match paint order: the selected marker is raised, otherwise later
+        // delegates are on top. The list still reaches overlapping points.
+        for (var i = draftMarkers.count - 1; i >= 0; --i) {
+            const marker = draftMarkers.itemAt(i)
+            if (!marker || !marker.visible)
+                continue
+            const radius = marker.width / 2
+            const dx = p.x - marker.x - radius
+            const dy = p.y - marker.y - radius
+            if (dx * dx + dy * dy > radius * radius)
+                continue
+            if (marker.selected)
+                return i
+            if (hit < 0)
+                hit = i
+        }
+        return hit
+    }
+
     Connections {
         target: dashboard
         function onMapWaypointsChanged() {
+            ++preview.waypointMarkerGeneration
             preview.selectedDraftWaypoint = -1
             preview.cancelCoordinateEdit()
         }
@@ -145,6 +174,32 @@ Dialog {
                 contentWidth: width * preview.zoom
                 contentHeight: height * preview.zoom
                 boundsBehavior: Flickable.StopAtBounds
+                TapHandler {
+                    // Passive until a tap is confirmed. Flickable handles drags,
+                    // including a drag that starts directly over a marker.
+                    gesturePolicy: TapHandler.DragThreshold
+                    acceptedButtons: Qt.LeftButton
+                    enabled: preview.visible && draftToggle.checked &&
+                             occupancy.status === Image.Ready &&
+                             preview.coordinateOrdinal === 0 && preview.pendingClearRevision === ""
+                    property int pressedMarker: -1
+                    property int pressedGeneration: -1
+                    property string pressedMap: ""
+                    onPressedChanged: if (pressed) {
+                        pressedMarker = preview.draftMarkerAt(point.scenePosition)
+                        pressedGeneration = preview.waypointMarkerGeneration
+                        pressedMap = dashboard.mapUrl.toString()
+                    }
+                    onTapped: {
+                        if (pressedMarker < 0 || pressedGeneration !== preview.waypointMarkerGeneration ||
+                                pressedMap !== dashboard.mapUrl.toString() ||
+                                preview.draftMarkerAt(eventPoint.scenePosition) !== pressedMarker)
+                            return
+                        preview.selectedDraftWaypoint = pressedMarker
+                        draftList.forceLayout()
+                        draftList.positionViewAtIndex(pressedMarker, ListView.Contain)
+                    }
+                }
                 Image {
                     id: occupancy
                     objectName: "occupancyImage"
@@ -203,6 +258,7 @@ Dialog {
                 clip: true
                 visible: draftToggle.checked && occupancy.status === Image.Ready
                 Repeater {
+                    id: draftMarkers
                     objectName: "draftWaypointMarkers"
                     model: dashboard.mapWaypoints.points
                     delegate: Rectangle {
@@ -324,6 +380,7 @@ Dialog {
                 }
             }
             Pane {
+                id: draftPanel
                 objectName: "draftWaypointsPanel"
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left

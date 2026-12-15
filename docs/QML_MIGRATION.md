@@ -164,3 +164,12 @@ drive; this dialog does not issue any requests.
 or using 2.8× from Fit. It stops at the map viewport bounds and is disabled
 without a valid plotted pose. Later pose messages never move the viewport.
 It doesn't send a command, change the draft, or enable a follow mode.
+
+### Select a route point directly on the map
+
+With **Route draft** visible, click a numbered marker to highlight it and
+its row and scroll the list to it. If two markers overlap, the one drawn
+on top is picked; all visible draft rows are still reachable in the list.
+Dragging still pans, right-click still fills the Add point form when it
+is open, and a changed draft between press and release cannot select a
+different point. Selection changes neither the draft nor robot commands.

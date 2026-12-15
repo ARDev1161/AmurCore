@@ -621,6 +621,76 @@ private slots:
         QCOMPARE(video.size(),0);
     }
 
+    void clickingVisibleWaypointSelectsOnlyLocalDraft()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(896,580);
+        dashboard.show();
+        auto *scene=dashboard.rootObject();
+        auto *dialog=scene->findChild<QObject *>("mapPreviewDialog");
+        auto *open=scene->findChild<QObject *>("navigationButton");
+        QVERIFY(open && dialog && QMetaObject::invokeMethod(open,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *toggle=dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *viewport=dialog->findChild<QQuickItem *>("mapViewport");
+        auto *list=dialog->findChild<QQuickItem *>("draftWaypointsList");
+        QVERIFY(toggle && viewport && list);
+        QSignalSpy nav(&dashboard,&DashboardWidget::navigationRequested);
+        QSignalSpy edits(&dashboard,&DashboardWidget::draftWaypointReorderRequested);
+        QSignalSpy changes(&dashboard,&DashboardWidget::mapWaypointsChanged);
+        const MapPreview::Grid grid{120,60,.1,10.,20.,M_PI_2,QByteArray(7200,char(0))};
+        // Two visible nonoverlapping markers, away from the left draft panel.
+        const QVector<QPointF> points{{6.,25.},{6.,27.}};
+        dashboard.setMapPreview(grid,{}, {},points);
+        QVERIFY(toggle->setProperty("checked",true));
+        QVERIFY(dialog->setProperty("zoom",2.));
+        QTRY_VERIFY(viewport->property("contentWidth").toDouble() > 1.9*viewport->width());
+        QVERIFY(viewport->setProperty("contentX",viewport->width()/2));
+        QVERIFY(viewport->setProperty("contentY",viewport->height()/2));
+        const auto findVisual=[&](const QString &name) {
+            QList<QQuickItem*> nodes{dashboard.quickWindow()->contentItem()};
+            while (!nodes.isEmpty()) {
+                auto *item=nodes.takeLast();
+                if (item->objectName()==name) return item;
+                nodes.append(item->childItems());
+            }
+            return static_cast<QQuickItem*>(nullptr);
+        };
+        QTRY_VERIFY(findVisual("draftWaypointMarker2"));
+        auto *marker=findVisual("draftWaypointMarker2");
+        const auto at=marker->mapToScene(QPointF(marker->width()/2,marker->height()/2)).toPoint();
+        const auto viewPos=viewport->mapFromScene(at);
+        QVERIFY(viewPos.x()>240 && viewPos.x()<viewport->width()-24 && viewPos.y()>24);
+        const auto pan=viewport->property("contentX");
+        QTest::mouseClick(&dashboard,Qt::RightButton,Qt::NoModifier,at);
+        QCOMPARE(dialog->property("selectedDraftWaypoint").toInt(),-1);
+        QTest::mouseClick(&dashboard,Qt::LeftButton,Qt::NoModifier,at);
+        QTRY_COMPARE(list->property("currentIndex").toInt(),1);
+        QVERIFY(marker->property("selected").toBool());
+        QCOMPARE(viewport->property("contentX"),pan);
+
+        QTest::mousePress(&dashboard,Qt::LeftButton,Qt::NoModifier,at);
+        dashboard.setMapPreview(grid,{}, {},{{6.,26.},{6.,27.}});
+        QTest::mouseRelease(&dashboard,Qt::LeftButton,Qt::NoModifier,at);
+        QCOMPARE(list->property("currentIndex").toInt(),-1);
+
+        // Starting a real left drag on a marker must still move the map.
+        QTest::mousePress(&dashboard,Qt::LeftButton,Qt::NoModifier,at);
+        for (int dx : {22,44,70,105}) {
+            const auto pos=at+QPoint(dx,0);
+            QMouseEvent move(QEvent::MouseMove,QPointF(pos),QPointF(dashboard.mapToGlobal(pos)),
+                             Qt::NoButton,Qt::LeftButton,Qt::NoModifier);
+            QCoreApplication::sendEvent(&dashboard,&move);
+            QTest::qWait(20);
+        }
+        QTest::mouseRelease(&dashboard,Qt::LeftButton,Qt::NoModifier,at+QPoint(105,0));
+        QTRY_VERIFY(viewport->property("contentX")!=pan);
+        QCOMPARE(list->property("currentIndex").toInt(),-1);
+        QCOMPARE(changes.count(),2);
+        QCOMPARE(edits.count(),0);
+        QCOMPARE(nav.count(),0);
+    }
+
     void draftReorderIsExplicitAndUsesDisplayedRevision()
     {
         DashboardWidget dashboard;
