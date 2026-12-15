@@ -227,6 +227,32 @@ Dialog {
                     }
                 }
             }
+            Button {
+                objectName: "locateRobotButton"
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.margins: 7
+                text: qsTr("Locate robot")
+                enabled: preview.visible && occupancy.status === Image.Ready &&
+                         occupancy.paintedWidth > 0 && occupancy.paintedHeight > 0 &&
+                         dashboard.mapPose.valid
+                onClicked: {
+                    if (!enabled)
+                        return
+                    const pose = dashboard.mapPose
+                    viewport.cancelFlick()
+                    if (preview.zoom === 1)
+                        preview.zoom = 2.8
+                    const atX = (occupancy.width - occupancy.paintedWidth) / 2 +
+                                occupancy.paintedWidth * pose.u
+                    const atY = (occupancy.height - occupancy.paintedHeight) / 2 +
+                                occupancy.paintedHeight * pose.v
+                    viewport.contentX = Math.max(0, Math.min(viewport.contentWidth - viewport.width,
+                                                            atX - viewport.width / 2))
+                    viewport.contentY = Math.max(0, Math.min(viewport.contentHeight - viewport.height,
+                                                            atY - viewport.height / 2))
+                }
+            }
             // A passive scale uses the actual painted raster width (not the viewport
             // or the underlying grid resolution alone), including aspect-fit and zoom.
             Rectangle {
