@@ -539,6 +539,10 @@
 <context>
     <name>MapPreview</name>
     <message>
+        <source>Lines show draft order, not a planned path. Use Waypoints and tasks to send.</source>
+        <translation>Линии показывают порядок точек в черновике, а не путь робота. Для отправки откройте «Точки и задачи».</translation>
+    </message>
+    <message>
         <source>Locate robot</source>
         <translation>Найти робота</translation>
     </message>

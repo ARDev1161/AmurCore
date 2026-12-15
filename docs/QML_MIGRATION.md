@@ -173,3 +173,10 @@ on top is picked; all visible draft rows are still reachable in the list.
 Dragging still pans, right-click still fills the Add point form when it
 is open, and a changed draft between press and release cannot select a
 different point. Selection changes neither the draft nor robot commands.
+
+### See the order of draft points
+
+The purple lines connect consecutive visible-on-map entries of the local
+draft. If a point is missing or outside the map, the line breaks there.
+The lines are only a visual ordering aid; they show neither a planned
+path nor whether the robot can travel between those points.

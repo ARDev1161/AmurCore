@@ -621,6 +621,58 @@ private slots:
         QCOMPARE(video.size(),0);
     }
 
+    void nativeDraftOrderDoesNotBridgeHiddenPoints()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(896,580);
+        dashboard.show();
+        auto *root=dashboard.rootObject();
+        auto *dialog=root->findChild<QObject *>("mapPreviewDialog");
+        auto *open=root->findChild<QObject *>("navigationButton");
+        QVERIFY(open && dialog && QMetaObject::invokeMethod(open,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *toggle=dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *viewport=dialog->findChild<QQuickItem *>("mapViewport");
+        auto *overlay=dialog->findChild<QQuickItem *>("draftOrderOverlay");
+        QVERIFY(toggle && viewport && overlay);
+        QSignalSpy nav(&dashboard,&DashboardWidget::navigationRequested);
+        const MapPreview::Grid grid{10,10,1.,10.,20.,M_PI_2,QByteArray(100,char(0))};
+        const auto nan=std::numeric_limits<double>::quiet_NaN();
+        dashboard.setMapPreview(grid,{},{},{{8.,24.},{7.,25.},{99.,99.},{6.,26.},
+                                          {nan,0.},{5.,27.},{4.,28.}});
+        QVERIFY(dialog->setProperty("zoom",2.));
+        QVERIFY(toggle->setProperty("checked",true));
+        QVERIFY(viewport->setProperty("contentX",40.));
+        QVERIFY(viewport->setProperty("contentY",20.));
+        QTRY_VERIFY(overlay->isVisible());
+        const auto visibleLegs=[&]{
+            QStringList names;
+            for(auto *child : overlay->childItems())
+                if(child->isVisible() && child->objectName().startsWith("draftOrderLeg"))
+                    names.append(child->objectName());
+            names.sort();
+            return names;
+        };
+        const QStringList expected{"draftOrderLeg1","draftOrderLeg6"};
+        QTRY_COMPARE(visibleLegs(),expected);
+        QQuickItem *first=nullptr;
+        for(auto *child : overlay->childItems())
+            if(child->objectName()=="draftOrderLeg1") first=child;
+        QVERIFY(first && first->width()>0.);
+        const auto start=first->mapToItem(overlay,QPointF(0.,first->height()/2));
+        QVERIFY(viewport->setProperty("contentX",65.));
+        QTRY_VERIFY(std::abs(first->mapToItem(overlay,QPointF(0.,first->height()/2)).x()-start.x()+25.)<.1);
+        QVERIFY(toggle->setProperty("checked",false));
+        QTRY_VERIFY(!overlay->isVisible());
+        QVERIFY(toggle->setProperty("checked",true));
+        QTRY_COMPARE(visibleLegs(),expected);
+        dashboard.setMapPreview(grid,{},{},{{4.,28.},{5.,27.}});
+        QTRY_COMPARE(visibleLegs().size(),1);
+        dashboard.setMapPreview({}, {}, {}, {});
+        QTRY_VERIFY(!overlay->isVisible());
+        QCOMPARE(nav.size(),0);
+    }
+
     void clickingVisibleWaypointSelectsOnlyLocalDraft()
     {
         DashboardWidget dashboard;
