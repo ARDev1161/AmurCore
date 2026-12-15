@@ -896,7 +896,8 @@ void AmurCore::syncDashboard()
     if (!dashboard_) return;
     dashboard_->setTelemetry(statusMessage, baseStatusLabel->text(), baseStatusLabel->toolTip(),
                              batteryIndicator->text(), batteryIndicator->chargeFraction(),
-                             batteryIndicator->charging(), videoFormatLabel->text());
+                             batteryIndicator->charging(), videoFormatLabel->text(),
+                             videoFormatLabel->toolTip());
     dashboard_->setBatteryDetails(batteryIndicator->summaryText());
     bool selected, connected, namedProfile;
     TeleopIntent::Clock::time_point sample;

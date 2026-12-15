@@ -68,6 +68,47 @@ private slots:
         QCOMPARE(requests, 0);
     }
 
+    void videoDetailsKeepAdvertisedFormatSeparateFromReceipt()
+    {
+        DashboardWidget widget;
+        QCOMPARE(widget.status(), QQuickWidget::Ready);
+        widget.resize(540, 440);
+        widget.show();
+        const auto format = QStringLiteral("Video: 640×480 @ 10 fps");
+        const auto encoder = QStringLiteral("Encoder target: 900 kbps. This is not measured network throughput.");
+        widget.setTelemetry({}, {}, {}, {}, -1, false, format, encoder);
+        widget.setCameraReception(true, std::nullopt);
+        auto *scene = widget.rootObject();
+        auto *button = scene->findChild<QQuickItem *>("videoDetailsButton");
+        auto *dialog = scene->findChild<QObject *>("videoDetailsDialog");
+        QVERIFY(button && dialog);
+        QSignalSpy requests(&widget, &DashboardWidget::videoSourceRequested);
+        QTRY_VERIFY(button->isVisible() && button->width() > 0);
+        const auto click = button->mapToScene(QPointF(button->width()/2, button->height()/2));
+        QTest::mouseClick(&widget, Qt::LeftButton, Qt::NoModifier, click.toPoint());
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *content = dialog->findChild<QObject *>("detailsText");
+        QVERIFY(content && content->property("readOnly").toBool());
+        QTRY_VERIFY(content->property("text").toString().contains(format));
+        QTRY_VERIFY(content->property("text").toString().contains("Waiting for camera frames"));
+        QVERIFY(content->property("text").toString().contains(encoder));
+        const auto changedEncoder = QStringLiteral("Encoder target: 600 kbps. This is not measured network throughput.");
+        widget.setTelemetry({}, {}, {}, {}, -1, false, format, changedEncoder);
+        QTRY_VERIFY(content->property("text").toString().contains(changedEncoder));
+        QVERIFY(!content->property("text").toString().contains(encoder));
+        widget.setCameraReception(true, std::chrono::milliseconds(1500));
+        QTRY_VERIFY(content->property("text").toString().contains("No recent frames"));
+        widget.setCameraReception(true, std::chrono::milliseconds(0));
+        QTRY_VERIFY(content->property("text").toString().contains("Camera frames are arriving"));
+        widget.setCameraReception(false, std::nullopt);
+        widget.setTelemetry({}, {}, {}, {}, -1, false, {});
+        QTRY_VERIFY(!content->property("text").toString().contains(format));
+        QVERIFY(!content->property("text").toString().contains(changedEncoder));
+        QTRY_VERIFY(content->property("text").toString().contains("No camera format reported"));
+        QTRY_VERIFY(content->property("text").toString().contains("No camera stream"));
+        QCOMPARE(requests.count(), 0);
+    }
+
     void joystickTelemetryIsLocalBoundedAndReadOnly()
     {
         using namespace std::chrono_literals;

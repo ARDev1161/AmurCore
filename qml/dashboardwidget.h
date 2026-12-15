@@ -24,6 +24,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QString batteryDetails READ batteryDetails NOTIFY batteryDetailsChanged)
     Q_PROPERTY(QString robotDetails READ robotDetails NOTIFY robotDetailsChanged)
     Q_PROPERTY(QString videoFormat READ videoFormat NOTIFY telemetryChanged)
+    Q_PROPERTY(QString videoEncoderTarget READ videoEncoderTarget NOTIFY telemetryChanged)
     Q_PROPERTY(QString cameraReception READ cameraReception NOTIFY cameraReceptionChanged)
     Q_PROPERTY(QStringList videoSources READ videoSources NOTIFY videoSourcesChanged)
     Q_PROPERTY(int activeVideoSource READ activeVideoSource NOTIFY videoSourcesChanged)
@@ -58,6 +59,7 @@ public:
     QString batteryDetails() const { return batteryDetails_; }
     QString robotDetails() const { return robotDetails_; }
     QString videoFormat() const { return videoFormat_; }
+    QString videoEncoderTarget() const { return videoEncoderTarget_; }
     QString cameraReception() const;
     void setCameraReception(bool configured, std::optional<std::chrono::milliseconds> age);
     QStringList videoSources() const { return videoSources_; }
@@ -97,7 +99,8 @@ public:
                        const MapPreview::DraftHistoryChoice &undo={}, const MapPreview::DraftHistoryChoice &redo={});
 
     void setTelemetry(const QString &robot, const QString &base, const QString &baseDetails,
-                      const QString &battery, double fraction, bool charging, const QString &format);
+                      const QString &battery, double fraction, bool charging, const QString &format,
+                      const QString &encoderTarget = {});
     void setBatteryDetails(const QString &details);
     void setRobotDetails(const QString &details);
     void setVideoSources(const QStringList &sources, int index);
@@ -168,7 +171,7 @@ private:
     QVariantMap savedRobots_{{QStringLiteral("available"), false},
                              {QStringLiteral("more"), false},
                              {QStringLiteral("rows"), QStringList{}}};
-    QString batteryDetails_, robotDetails_, videoFormat_, navigationStatus_;
+    QString batteryDetails_, robotDetails_, videoFormat_, videoEncoderTarget_, navigationStatus_;
     QString joystickStatus_, savedJoystickProfiles_;
     QStringList videoSources_;
     int activeVideoSource_ = -1;

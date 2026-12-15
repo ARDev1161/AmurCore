@@ -57,12 +57,13 @@ QSize DashboardWidget::videoSize() const
 }
 
 void DashboardWidget::setTelemetry(const QString &robot, const QString &base, const QString &baseDetails,
-                                   const QString &battery, double fraction, bool charging, const QString &format)
+                                   const QString &battery, double fraction, bool charging, const QString &format,
+                                   const QString &encoderTarget)
 {
     fraction = std::isfinite(fraction) && fraction >= 0 && fraction <= 1 ? fraction : -1;
     if (robotStatus_ == robot && baseStatus_ == base && baseDetails_ == baseDetails &&
         batteryText_ == battery && batteryFraction_ == fraction && batteryCharging_ == charging &&
-        videoFormat_ == format) return;
+        videoFormat_ == format && videoEncoderTarget_ == encoderTarget) return;
     robotStatus_ = robot;
     baseStatus_ = base;
     baseDetails_ = baseDetails;
@@ -70,6 +71,7 @@ void DashboardWidget::setTelemetry(const QString &robot, const QString &base, co
     batteryFraction_ = fraction;
     batteryCharging_ = charging;
     videoFormat_ = format;
+    videoEncoderTarget_ = encoderTarget;
     emit telemetryChanged();
 }
 
