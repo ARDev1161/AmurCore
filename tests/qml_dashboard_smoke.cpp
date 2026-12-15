@@ -150,6 +150,63 @@ private slots:
         QCOMPARE(settings.count(), 1);
     }
 
+    void liveJoystickInspectorIsReadOnly()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(860, 540);
+        dashboard.show();
+        QVERIFY(dashboard.status() == QQuickWidget::Ready);
+        const auto *scene = dashboard.rootObject();
+        auto *button = scene->findChild<QObject *>("joystickInputButton");
+        auto *dialog = scene->findChild<QObject *>("joystickInputDialog");
+        QVERIFY(button && dialog);
+        auto *content = dialog->findChild<QObject *>("detailsText");
+        QVERIFY(content && content->property("readOnly").toBool());
+        QSignalSpy settings(&dashboard, &DashboardWidget::joystickRequested);
+        QSignalSpy profiles(&dashboard, &DashboardWidget::savedJoystickProfilesRequested);
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        QCOMPARE(settings.count(), 0);
+        QCOMPARE(profiles.count(), 0);
+        QVERIFY(dashboard.monitoringJoystickInput());
+        QVERIFY(!dashboard.metaObject()->property(
+                    dashboard.metaObject()->indexOfProperty("joystickInputDetails")).isWritable());
+        using namespace std::chrono_literals;
+        const TeleopIntent::Clock::time_point now{10s};
+        const auto panelText = [now](bool selected, bool connected, auto sample) {
+            QVector<int> raw(17, -321);
+            raw[16] = 77776;
+            QVector<bool> buttons(65, false);
+            buttons[0] = buttons[63] = buttons[64] = true;
+            return JoystickStatus::inputDetails(selected,connected,sample,now,raw,{0},buttons,false);
+        };
+        QTRY_VERIFY(content->property("text").toString().contains("No current joystick input"));
+        dashboard.setJoystickInputDetails(panelText(true,true,now-249ms));
+        QTRY_VERIFY(content->property("text").toString().contains("Axis 1: raw -321, processed 0"));
+        const auto shown = content->property("text").toString();
+        QVERIFY(shown.contains("Axis 2: raw -321, processed —"));
+        QVERIFY(shown.contains("Pressed buttons: 1, 64"));
+        QVERIFY(shown.contains("Preview limited to 16 axes and 64 buttons."));
+        QVERIFY(shown.contains("Not permission to drive"));
+        QVERIFY(!shown.contains("77776") && !shown.contains("Axis 17") && !shown.contains("64, 65"));
+        for (const auto &missing : {
+            panelText(true,true,now-250ms), panelText(true,true,now+1ms),
+            panelText(true,false,now), panelText(false,true,now),
+            panelText(true,true,TeleopIntent::Clock::time_point{})}) {
+            QCOMPARE(missing, QStringLiteral("No current joystick input."));
+        }
+        dashboard.setJoystickInputDetails(panelText(true,false,now));
+        QTRY_COMPARE(content->property("text").toString(),QStringLiteral("No current joystick input."));
+        QVERIFY(QMetaObject::invokeMethod(dialog,"close"));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QVERIFY(!dashboard.monitoringJoystickInput());
+        QVERIFY(dashboard.joystickInputDetails().isEmpty());
+        dashboard.setJoystickInputDetails(shown);
+        QVERIFY(dashboard.joystickInputDetails().isEmpty());
+        QCOMPARE(settings.count(), 0);
+        QCOMPARE(profiles.count(), 0);
+    }
+
     void savedJoystickProfilePreviewDoesNotApplyAnything()
     {
         DashboardWidget dashboard;

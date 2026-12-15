@@ -187,3 +187,16 @@ Select a row and press **Locate point** to center the map once on that
 waypoint, bounded by the map viewport. It preserves an existing zoom;
 from Fit it uses 2.8×. The button is disabled for off-map or missing
 points. This never changes the draft, follows the robot, or sends a goal.
+
+### Inspect local joystick input
+
+The **Input monitor** dialog shows raw and profile-processed axis counts
+side by side, plus currently pressed button numbers, using the existing
+selected device snapshot. Axes and buttons are numbered from 1 in this
+preview. The dialog shows up to 16 axes and 64 buttons while open; stale
+or disconnected readings clear rather than freezing. This is not a
+velocity display, device selector, calibration editor, deadman or lease
+indicator and does not send robot commands. Use the existing **Joystick**
+settings for device selection and calibration. For a bench input check,
+leave the robot disconnected: opening this dialog does not disable the
+existing teleop loop.
