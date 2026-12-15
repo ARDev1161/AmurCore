@@ -1998,3 +1998,15 @@ send robot requests. The strict Quick test covers actual clicks,
 rotated map and letterboxing, edge clamping and lost pose/map. Existing
 Widgets, motion, session and transport paths unchanged. Hardware and
 simulator NOT RUN. Check exact Actions result before handoff.
+
+### QML migration branch: pick a draft marker (2026-12-15)
+
+Locate robot passed all three exact-commit CI jobs on 2a83b65 (run
+49501346864). Left-click on the visible marker now highlights the existing
+local route row and scrolls to it. The passive tap handler preserves
+panning, checks the same draft/raster and hit at release, and is disabled
+during coordinate/clear forms. Right-click coordinate filling and existing
+Widgets edits, session and motion paths are unchanged. Strict actual
+Quick input red 30/1 then green 31/31, ten v2 CTests plus Widgets and QML
+startup passed. No physical robot or simulator run. Check exact GitHub
+CI before verified handoff.
