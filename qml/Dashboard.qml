@@ -39,6 +39,15 @@ Rectangle {
     }
 
     StatusDetails {
+        id: joystickInput
+        objectName: "joystickInputDialog"
+        title: qsTr("Joystick input")
+        details: dashboard.joystickInputDetails || qsTr("No current joystick input.")
+        onAboutToShow: dashboard.setJoystickInputVisible(true)
+        onAboutToHide: dashboard.setJoystickInputVisible(false)
+    }
+
+    StatusDetails {
         id: savedJoystickProfiles
         objectName: "savedJoystickProfilesDialog"
         title: qsTr("Saved joystick profiles")
@@ -176,6 +185,11 @@ Rectangle {
                 color: "#ced7e3"
                 elide: Text.ElideRight
                 Accessible.name: text
+            }
+            Button {
+                objectName: "joystickInputButton"
+                text: qsTr("Input monitor")
+                onClicked: joystickInput.open()
             }
             Button {
                 objectName: "savedJoystickProfilesButton"

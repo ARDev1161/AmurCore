@@ -2036,3 +2036,18 @@ click. Strict offscreen real clicks on rotated map: new test red, then
 33/33 Quick checks and 10/10 v2 CTests, both launch modes green.
 Widgets remains default, no wire or command changes and no live test.
 Next verify exact CI and pick a distinct parity gap, not another pan control.
+
+### 2026-12-16 Qt Quick local joystick input monitor
+
+Base 422807a511336604732b28b001f9521efc1d504b passed all three exact
+CI jobs (run 49607685878). The opt-in dashboard's Input monitor displays
+raw and profile-processed counts and a bounded list of pressed buttons
+from one existing local selected-device snapshot. The snapshot is read
+only while open, with no requests, and invalid/stale/future measurements
+clear the display. This dialog does not indicate a lease, deadman or
+robot authority, and does not disable otherwise active control. Widgets,
+SDL, lease/watchdog, protocol and command logic unchanged.
+Strict offscreen red on missing panel, then 34/34 Quick checks, 10/10
+v2 CTests, Widgets and --qml startups and Russian lrelease passed.
+Physical joystick and robot NOT RUN; verify exact Actions jobs before
+verified handoff. Prefer confirmed operator workflow parity next.

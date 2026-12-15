@@ -377,6 +377,20 @@ void DashboardWidget::setJoystickStatus(const QString &status)
     emit joystickStatusChanged();
 }
 
+void DashboardWidget::setJoystickInputVisible(bool visible)
+{
+    monitoringJoystickInput_ = visible;
+    if (!visible) setJoystickInputDetails({});
+}
+
+void DashboardWidget::setJoystickInputDetails(const QString &details)
+{
+    if ((!monitoringJoystickInput_ && !details.isEmpty()) || joystickInputDetails_ == details)
+        return;
+    joystickInputDetails_ = details;
+    emit joystickInputDetailsChanged();
+}
+
 void DashboardWidget::setSavedJoystickProfiles(const QString &summary)
 {
     if (savedJoystickProfiles_ == summary) return;

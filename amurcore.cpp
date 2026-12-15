@@ -902,6 +902,10 @@ void AmurCore::syncDashboard()
     bool selected, connected, namedProfile;
     TeleopIntent::Clock::time_point sample;
     QString device, profile;
+    QVector<int> rawAxes, processedAxes;
+    QVector<bool> buttons;
+    bool truncated = false;
+    const bool monitoring = dashboard_->monitoringJoystickInput();
     {
         std::lock_guard<std::mutex> lock(*joyState->mutex);
         selected = joyState->joyId >= 0;
@@ -910,9 +914,21 @@ void AmurCore::syncDashboard()
         namedProfile = !joyState->profileId.isEmpty();
         device = joyState->appliedDeviceName;
         profile = joyState->appliedProfileName;
+        if (monitoring && selected && connected) {
+            rawAxes = joyState->rawAxes.mid(0, JoystickStatus::AxisLimit);
+            processedAxes = joyState->processedAxes.mid(0, JoystickStatus::AxisLimit);
+            buttons = joyState->buttonVector.mid(0, JoystickStatus::ButtonLimit);
+            truncated = joyState->rawAxes.size()>JoystickStatus::AxisLimit ||
+                        joyState->processedAxes.size()>JoystickStatus::AxisLimit ||
+                        joyState->buttonVector.size()>JoystickStatus::ButtonLimit;
+        }
     }
+    const auto now = TeleopIntent::Clock::now();
     dashboard_->setJoystickStatus(JoystickStatus::text(selected, connected, sample,
-                                  TeleopIntent::Clock::now(), device, profile, namedProfile));
+                                                       now, device, profile, namedProfile));
+    if (monitoring)
+        dashboard_->setJoystickInputDetails(JoystickStatus::inputDetails(selected, connected, sample,
+                                    now, rawAxes, processedAxes, buttons, truncated));
 }
 
 void AmurCore::syncDashboardVideoSources()

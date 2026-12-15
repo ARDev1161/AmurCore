@@ -669,6 +669,18 @@
 <context>
     <name>Dashboard</name>
     <message>
+        <source>No current joystick input.</source>
+        <translation>Нет свежих данных от джойстика.</translation>
+    </message>
+    <message>
+        <source>Input monitor</source>
+        <translation>Монитор ввода</translation>
+    </message>
+    <message>
+        <source>Joystick input</source>
+        <translation>Вход джойстика</translation>
+    </message>
+    <message>
         <source>Video details</source>
         <translation>Параметры видео</translation>
     </message>
@@ -699,6 +711,37 @@
     <message>
         <source>No base data</source>
         <translation>Нет данных о базе</translation>
+    </message>
+</context>
+<context>
+    <name>JoystickStatus</name>
+    <message>
+        <source>Preview limited to 16 axes and 64 buttons.</source>
+        <translation>Показано не более 16 осей и 64 кнопок.</translation>
+    </message>
+    <message>
+        <source>Pressed buttons: %1</source>
+        <translation>Нажатые кнопки: %1</translation>
+    </message>
+    <message>
+        <source>No monitored buttons pressed.</source>
+        <translation>Ни одна отслеживаемая кнопка не нажата.</translation>
+    </message>
+    <message>
+        <source>No axis readings.</source>
+        <translation>Нет данных по осям.</translation>
+    </message>
+    <message>
+        <source>Axis %1: raw %2, processed %3</source>
+        <translation>Ось %1: сырое %2, обработанное %3</translation>
+    </message>
+    <message>
+        <source>Local readings only. Not permission to drive.</source>
+        <translation>Только локальные данные. Не разрешение на движение.</translation>
+    </message>
+    <message>
+        <source>No current joystick input.</source>
+        <translation>Нет свежих данных от джойстика.</translation>
     </message>
 </context>
 </TS>

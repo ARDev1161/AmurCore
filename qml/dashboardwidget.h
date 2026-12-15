@@ -46,6 +46,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QString draftRedoRevision READ draftRedoRevision NOTIFY draftHistoryChanged)
     Q_PROPERTY(QString navigationStatus READ navigationStatus NOTIFY navigationStatusChanged)
     Q_PROPERTY(QString joystickStatus READ joystickStatus NOTIFY joystickStatusChanged)
+    Q_PROPERTY(QString joystickInputDetails READ joystickInputDetails NOTIFY joystickInputDetailsChanged)
     Q_PROPERTY(QString savedJoystickProfiles READ savedJoystickProfiles NOTIFY savedJoystickProfilesChanged)
 
 public:
@@ -91,6 +92,10 @@ public:
     void setNavigationStatus(const QString &status);
     QString joystickStatus() const { return joystickStatus_; }
     void setJoystickStatus(const QString &status);
+    QString joystickInputDetails() const { return joystickInputDetails_; }
+    bool monitoringJoystickInput() const { return monitoringJoystickInput_; }
+    void setJoystickInputDetails(const QString &details);
+    Q_INVOKABLE void setJoystickInputVisible(bool visible);
     QString savedJoystickProfiles() const { return savedJoystickProfiles_; }
     void setSavedJoystickProfiles(const QString &summary);
     void setMapPreview(const MapPreview::Grid &grid,const MapPreview::Pose &pose,
@@ -154,6 +159,7 @@ signals:
     void savedRobotsRefreshRequested();
     void discoveryInviteRequested(const QString &endpoint);
     void joystickStatusChanged();
+    void joystickInputDetailsChanged();
     void savedJoystickProfilesChanged();
     void savedJoystickProfilesRequested();
     void joystickRequested();
@@ -173,7 +179,8 @@ private:
                              {QStringLiteral("more"), false},
                              {QStringLiteral("rows"), QStringList{}}};
     QString batteryDetails_, robotDetails_, videoFormat_, videoEncoderTarget_, navigationStatus_;
-    QString joystickStatus_, savedJoystickProfiles_;
+    QString joystickStatus_, savedJoystickProfiles_, joystickInputDetails_;
+    bool monitoringJoystickInput_ = false;
     QStringList videoSources_;
     int activeVideoSource_ = -1;
     enum class CameraReception { Unconfigured, Waiting, Recent, Stale };
