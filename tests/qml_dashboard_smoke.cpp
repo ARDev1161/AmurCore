@@ -500,6 +500,53 @@ private slots:
         QCOMPARE(requests.count(),0);
     }
 
+    void locateRobotCentersOnceWithoutSendingCommands()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(860,540);
+        dashboard.show();
+        auto *scene = dashboard.rootObject();
+        auto *open = scene->findChild<QObject *>("navigationButton");
+        auto *dialog = scene->findChild<QObject *>("mapPreviewDialog");
+        QVERIFY(open && dialog && QMetaObject::invokeMethod(open,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *locate = dialog->findChild<QQuickItem *>("locateRobotButton");
+        auto *viewport = dialog->findChild<QQuickItem *>("mapViewport");
+        auto *marker = dialog->findChild<QQuickItem *>("mapPoseMarker");
+        QVERIFY(locate && viewport && marker);
+        QVERIFY(!locate->isEnabled());
+        QSignalSpy commands(&dashboard,&DashboardWidget::navigationRequested);
+        QSignalSpy clear(&dashboard,&DashboardWidget::draftClearRequested);
+        MapPreview::Grid grid{160,40,.05,10.,20.,M_PI_2,QByteArray(6400,char(0))};
+        dashboard.setMapPreview(grid,{true,9.,25.});
+        QTRY_VERIFY(locate->isEnabled() && marker->isVisible());
+        const auto click=[&] {
+            const auto at=locate->mapToScene(QPointF(locate->width()/2,locate->height()/2));
+            QTest::mouseClick(&dashboard,Qt::LeftButton,Qt::NoModifier,at.toPoint());
+        };
+        click();
+        QTRY_COMPARE(dialog->property("zoom").toDouble(),2.8);
+        QTRY_VERIFY(std::abs(marker->x()+marker->width()/2-viewport->width()/2)<.1);
+        QTRY_VERIFY(std::abs(marker->y()+marker->height()/2-viewport->height()/2)<.1);
+        const double x=viewport->property("contentX").toDouble();
+        const double y=viewport->property("contentY").toDouble();
+        dashboard.setMapPreview(grid,{true,8.8,26.});
+        QCOMPARE(viewport->property("contentX").toDouble(),x);
+        QCOMPARE(viewport->property("contentY").toDouble(),y);
+        QVERIFY(std::abs(marker->x()+marker->width()/2-viewport->width()/2)>1.);
+        QVERIFY(dialog->setProperty("zoom",4.));
+        dashboard.setMapPreview(grid,{true,9.,20.001});
+        click();
+        QCOMPARE(dialog->property("zoom").toDouble(),4.);
+        QTRY_VERIFY(std::abs(viewport->property("contentX").toDouble())<.1);
+        dashboard.setMapPreview(grid,{true,99.,99.});
+        QTRY_VERIFY(!locate->isEnabled());
+        dashboard.setMapPreview({},{});
+        QVERIFY(!locate->isEnabled());
+        QCOMPARE(commands.count(),0);
+        QCOMPARE(clear.count(),0);
+    }
+
     void nativeDraftWaypointsShowAndSelectWithoutCommands()
     {
         DashboardWidget dashboard;

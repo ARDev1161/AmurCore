@@ -1987,3 +1987,14 @@ default stay unchanged. Real offscreen Quick: red on the empty fields
 pan/zoom, raster invalidation and one local Apply signal. V2 CTests,
 both launch modes and translation checked locally. Physical robot and
 simulator NOT RUN. Check exact GitHub CI before handoff.
+
+### QML migration branch: one-shot locate robot (2026-12-15)
+
+Map click-to-fill passed all three exact-commit CI jobs at eb4987d
+(run 49475336192). The new Locate robot action uses the painted raster
+and existing projected pose, enlarges from Fit or retains operator zoom,
+and pans once with viewport bounds. It does not follow later poses or
+send robot requests. The strict Quick test covers actual clicks,
+rotated map and letterboxing, edge clamping and lost pose/map. Existing
+Widgets, motion, session and transport paths unchanged. Hardware and
+simulator NOT RUN. Check exact Actions result before handoff.

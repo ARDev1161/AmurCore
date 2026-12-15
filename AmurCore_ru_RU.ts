@@ -539,6 +539,10 @@
 <context>
     <name>MapPreview</name>
     <message>
+        <source>Locate robot</source>
+        <translation>Найти робота</translation>
+    </message>
+    <message>
         <source>%1 km</source>
         <translation>%1 км</translation>
     </message>

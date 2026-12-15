@@ -157,3 +157,10 @@ status, measured velocity and odometry metadata when available. The
 dialog updates in place when telemetry goes stale, no odometry is
 reported, or a connection ends. Reported base state is not permission to
 drive; this dialog does not issue any requests.
+
+### Locate the robot on the map
+
+**Locate robot** pans once to the current plotted pose, preserving an existing zoom
+or using 2.8× from Fit. It stops at the map viewport bounds and is disabled
+without a valid plotted pose. Later pose messages never move the viewport.
+It doesn't send a command, change the draft, or enable a follow mode.
