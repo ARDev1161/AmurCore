@@ -319,6 +319,20 @@ bool DashboardWidget::allowsDraftWaypointAppend(double x, double y, const QStrin
         MapPreview::project(grid_, {true,x,y}).value(QStringLiteral("valid")).toBool();
 }
 
+QVariantMap DashboardWidget::draftPointFromMap(double u, double v, const QString &revision) const
+{
+    // v grows toward the bottom of the vertically flipped occupancy raster.
+    if (!grid_.valid() || revision.isEmpty() || revision != draftAppendRevision_ ||
+        !(u >= 0. && u < 1. && v > 0. && v <= 1.)) return {};
+    const double east = u * grid_.width * grid_.resolution;
+    const double north = (1. - v) * grid_.height * grid_.resolution;
+    const double c = std::cos(grid_.yaw), s = std::sin(grid_.yaw);
+    const double x = grid_.x + c*east - s*north;
+    const double y = grid_.y + s*east + c*north;
+    if (!allowsDraftWaypointAppend(x,y,revision)) return {};
+    return {{QStringLiteral("x"),x},{QStringLiteral("y"),y}};
+}
+
 bool DashboardWidget::requestDraftWaypointAppend(double x, double y, const QString &revision)
 {
     if (!allowsDraftWaypointAppend(x,y,revision)) return false;

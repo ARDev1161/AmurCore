@@ -623,6 +623,10 @@
         <translation>Координата Y на карте</translation>
     </message>
     <message>
+        <source>Right-click the map to fill X and Y.</source>
+        <translation>Щёлкните по карте правой кнопкой мыши, чтобы заполнить X и Y.</translation>
+    </message>
+    <message>
         <source>Enter coordinates within the visible map.</source>
         <translation>Введите координаты в пределах карты.</translation>
     </message>

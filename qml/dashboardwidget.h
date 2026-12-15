@@ -108,6 +108,7 @@ public:
 
     Q_INVOKABLE void requestDraftClear(const QString &revision);
     Q_INVOKABLE void requestDraftHistory(bool redo, const QString &revision);
+    Q_INVOKABLE QVariantMap draftPointFromMap(double u, double v, const QString &revision) const;
     Q_INVOKABLE bool requestDraftWaypointAppend(double x, double y, const QString &revision);
     bool allowsDraftWaypointAppend(double x, double y, const QString &revision) const;
     Q_INVOKABLE void requestDraftWaypointRemove(int ordinal, const QString &revision);
