@@ -21,6 +21,25 @@ Dialog {
     property bool coordinateError: false
     property string pendingClearRevision: ""
 
+    readonly property var selectedDraftPoint: selectedDraftWaypoint >= 0 &&
+        selectedDraftWaypoint < dashboard.mapWaypoints.points.length ?
+        dashboard.mapWaypoints.points[selectedDraftWaypoint] : null
+
+    function centerOnMapPoint(point) {
+        if (!preview.visible || !point || !point.valid || occupancy.status !== Image.Ready ||
+                occupancy.paintedWidth <= 0 || occupancy.paintedHeight <= 0)
+            return
+        viewport.cancelFlick()
+        if (preview.zoom === 1)
+            preview.zoom = 2.8
+        const x = (occupancy.width - occupancy.paintedWidth) / 2 + occupancy.paintedWidth * point.u
+        const y = (occupancy.height - occupancy.paintedHeight) / 2 + occupancy.paintedHeight * point.v
+        viewport.contentX = Math.max(0, Math.min(viewport.contentWidth - viewport.width,
+                                                x - viewport.width / 2))
+        viewport.contentY = Math.max(0, Math.min(viewport.contentHeight - viewport.height,
+                                                y - viewport.height / 2))
+    }
+
     function cancelCoordinateEdit() {
         coordinateOrdinal = 0
         coordinateRevision = ""
@@ -319,22 +338,7 @@ Dialog {
                 enabled: preview.visible && occupancy.status === Image.Ready &&
                          occupancy.paintedWidth > 0 && occupancy.paintedHeight > 0 &&
                          dashboard.mapPose.valid
-                onClicked: {
-                    if (!enabled)
-                        return
-                    const pose = dashboard.mapPose
-                    viewport.cancelFlick()
-                    if (preview.zoom === 1)
-                        preview.zoom = 2.8
-                    const atX = (occupancy.width - occupancy.paintedWidth) / 2 +
-                                occupancy.paintedWidth * pose.u
-                    const atY = (occupancy.height - occupancy.paintedHeight) / 2 +
-                                occupancy.paintedHeight * pose.v
-                    viewport.contentX = Math.max(0, Math.min(viewport.contentWidth - viewport.width,
-                                                            atX - viewport.width / 2))
-                    viewport.contentY = Math.max(0, Math.min(viewport.contentHeight - viewport.height,
-                                                            atY - viewport.height / 2))
-                }
+                onClicked: preview.centerOnMapPoint(dashboard.mapPose)
             }
             // A passive scale uses the actual painted raster width (not the viewport
             // or the underlying grid resolution alone), including aspect-fit and zoom.
@@ -418,7 +422,25 @@ Dialog {
                 ColumnLayout {
                     width: parent.width
                     spacing: 4
-                    Label { text: qsTr("Local route draft") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: qsTr("Local route draft")
+                        }
+                        Button {
+                            objectName: "locateDraftPointButton"
+                            text: qsTr("Locate point")
+                            enabled: preview.visible && draftPanel.visible &&
+                                     preview.selectedDraftPoint !== null && preview.selectedDraftPoint.valid &&
+                                     occupancy.status === Image.Ready
+                            onClicked: {
+                                if (enabled)
+                                    preview.centerOnMapPoint(preview.selectedDraftPoint)
+                            }
+                        }
+                    }
                     RowLayout {
                         Button {
                             objectName: "undoDraftEdit"

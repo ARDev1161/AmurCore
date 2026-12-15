@@ -180,3 +180,10 @@ The purple lines connect consecutive visible-on-map entries of the local
 draft. If a point is missing or outside the map, the line breaks there.
 The lines are only a visual ordering aid; they show neither a planned
 path nor whether the robot can travel between those points.
+
+### Locate a selected draft point
+
+Select a row and press **Locate point** to center the map once on that
+waypoint, bounded by the map viewport. It preserves an existing zoom;
+from Fit it uses 2.8×. The button is disabled for off-map or missing
+points. This never changes the draft, follows the robot, or sends a goal.

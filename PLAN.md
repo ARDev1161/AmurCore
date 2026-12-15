@@ -2023,3 +2023,16 @@ Offscreen Quick: new test fails for missing overlay, then 32/32 pass;
 10/10 v2 CTests and both startups pass. No physical robot or simulator
 run. Next: verify CI on the final head before handoff and continue
 with a distinct Widgets parity gap rather than duplicating this overlay.
+
+### 2026-12-15 Locate a selected QML draft point
+
+Base 04b943d4f78e46fb838b9ac6c7f20c0efcb0e558, all three jobs on CI
+49567722189 passed. The draft panel's Locate point centers once on its
+currently selected valid on-map waypoint using the same clamped map
+geometry as Locate robot. From Fit it zooms to 2.8x, otherwise it
+keeps the selected zoom; it never follows pose or edits a route.
+Disabled with no selection, off-map row or no raster, including stale
+click. Strict offscreen real clicks on rotated map: new test red, then
+33/33 Quick checks and 10/10 v2 CTests, both launch modes green.
+Widgets remains default, no wire or command changes and no live test.
+Next verify exact CI and pick a distinct parity gap, not another pan control.
