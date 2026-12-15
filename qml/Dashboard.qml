@@ -46,6 +46,18 @@ Rectangle {
         onAboutToShow: dashboard.savedJoystickProfilesRequested()
     }
 
+    StatusDetails {
+        id: videoDialog
+        objectName: "videoDetailsDialog"
+        title: qsTr("Video details")
+        details: {
+            var advertised = dashboard.videoFormat || qsTr("No camera format reported")
+            if (dashboard.videoFormat && dashboard.videoEncoderTarget)
+                advertised += "\n" + dashboard.videoEncoderTarget
+            return advertised + "\n\n" + (dashboard.cameraReception || qsTr("Camera frames are arriving"))
+        }
+    }
+
     ConnectionDialog {
         id: discovery
         objectName: "connectionDialog"
@@ -146,6 +158,11 @@ Rectangle {
                 text: dashboard.videoFormat
                 color: "#ced7e3"
                 elide: Text.ElideRight
+            }
+            Button {
+                objectName: "videoDetailsButton"
+                text: qsTr("Video details")
+                onClicked: videoDialog.open()
             }
         }
 

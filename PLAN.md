@@ -1957,3 +1957,18 @@ The QML-only readout uses the existing capture worker and doesn't
 change source selection, the pipeline, Widgets, protocol or robot
 commands. Simulator/physical camera NOT RUN. Check exact branch CI
 before handoff as verified.
+
+### QML migration branch: video details (2026-12-15)
+
+The prior camera-receipt branch passed all three exact-commit Actions
+jobs on bee3d5d (run 49423401782). The QML video row now exposes a
+read-only Video details dialog. The confirmed format and encoder target
+reuse the same status strings as Widgets, and are distinct from local
+decoded frame receipt. The encoder target is not measured throughput.
+The dialog follows encoder-only updates, stopped frames, recovery and
+stream reset, and does not request a source or modify any pipeline.
+Strict offscreen Quick: red on missing button/dialog (27 passed/1 failed);
+green 28 passed, v2 CTest 10/10, Widgets and --qml startup passed.
+Simulator/physical camera NOT RUN; transport and default UI unchanged.
+Check exact branch CI before handoff; next prefer an existing operator
+workflow gap rather than adding more camera readouts.

@@ -4,6 +4,14 @@
 <context>
     <name>AmurCore</name>
     <message>
+        <source>Video: %1×%2 @ %3 fps</source>
+        <translation>Видео: %1×%2, %3 кадр/с</translation>
+    </message>
+    <message>
+        <source>Encoder target: %1 kbps. This is not measured network throughput.</source>
+        <translation>Целевой битрейт кодера: %1 кбит/с. Это не измеренная пропускная способность сети.</translation>
+    </message>
+    <message>
         <location filename="AmurCore.ui" line="26"/>
         <source>AmurCore</source>
         <translation type="unfinished"></translation>
@@ -644,6 +652,18 @@
 </context>
 <context>
     <name>Dashboard</name>
+    <message>
+        <source>Video details</source>
+        <translation>Параметры видео</translation>
+    </message>
+    <message>
+        <source>No camera format reported</source>
+        <translation>Нет данных о формате видео</translation>
+    </message>
+    <message>
+        <source>Camera frames are arriving</source>
+        <translation>Кадры камеры поступают</translation>
+    </message>
     <message>
         <source>No camera stream</source>
         <translation>Поток камеры не настроен</translation>
