@@ -240,6 +240,23 @@ Categories=${APPIMG_DESKTOP_CATEGORIES}
         endif()
     endforeach()
 
+    # The bundled libxkbcommon must parse Compose tables from the same
+    # build distribution. Newer host libX11 locale data can contain keysyms
+    # unknown to this older library (e.g. dead_hamza).
+    set(X11_LOCALE_DIR "/usr/share/X11/locale" CACHE PATH "X11 locale data matching the build Qt/XKB stack")
+    if(NOT EXISTS "${X11_LOCALE_DIR}/en_US.UTF-8/Compose" OR
+       NOT EXISTS "${X11_LOCALE_DIR}/compose.dir" OR
+       NOT EXISTS "${X11_LOCALE_DIR}/locale.alias")
+        message(FATAL_ERROR "Missing X11 Compose data: ${X11_LOCALE_DIR}")
+    endif()
+    file(MAKE_DIRECTORY "${APPDIR}/usr/share/X11/locale")
+    file(COPY "${X11_LOCALE_DIR}/" DESTINATION "${APPDIR}/usr/share/X11/locale")
+    if(EXISTS "/usr/share/doc/libx11-data/copyright")
+        file(MAKE_DIRECTORY "${APPDIR}/usr/share/doc/libx11-data")
+        file(COPY "/usr/share/doc/libx11-data/copyright"
+            DESTINATION "${APPDIR}/usr/share/doc/libx11-data")
+    endif()
+
     # Only ship the public config template, never the machine-local config
     # (which may contain TLS paths). Keep application data outside the mount.
     file(MAKE_DIRECTORY "${APPDIR}/usr/share/amurcore")

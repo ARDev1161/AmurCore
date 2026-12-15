@@ -9,6 +9,10 @@ export QT_PLUGIN_PATH="$APPDIR/usr/plugins"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$APPDIR/usr/plugins/platforms"
 export QML2_IMPORT_PATH="$APPDIR/usr/qml"
 
+# Keep system Compose tables compatible with the bundled libxkbcommon.
+# Explicit user Compose customizations remain supported.
+export XLOCALEDIR="$APPDIR/usr/share/X11/locale"
+
 # OpenCV imgcodecs links GDAL on the build distro. Its external driver ABI
 # is not portable: never load the host GDAL/OGR shared-object plugins.
 export GDAL_DRIVER_PATH=disable

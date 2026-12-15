@@ -53,6 +53,9 @@ done < <(find "$root/usr/plugins" -type f -name '*.so' -print0)
 
 test -s "$root/usr/share/amurcore/data/images/no_picture.jpeg"
 test -s "$root/usr/share/amurcore/AmurCore.cfg"
+test -s "$root/usr/share/X11/locale/en_US.UTF-8/Compose"
+test -s "$root/usr/share/X11/locale/compose.dir"
+test -s "$root/usr/share/X11/locale/locale.alias"
 
 # Use the actual AppImage runtime, with a fresh working directory and DB
 # for every platform. Wait for a genuinely exposed window, not merely a
@@ -64,8 +67,9 @@ cwd = pathlib.Path(platform)
 cwd.mkdir()
 env = dict(os.environ, QT_QPA_PLATFORM=platform, QT_DEBUG_PLUGINS="1",
            APPIMAGE_EXTRACT_AND_RUN="1",
-           GDAL_DRIVER_PATH="/usr/lib/gdalplugins", OGR_DRIVER_PATH="/usr/lib/gdalplugins")
-for key in ("QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH", "LD_LIBRARY_PATH"):
+           GDAL_DRIVER_PATH="/usr/lib/gdalplugins", OGR_DRIVER_PATH="/usr/lib/gdalplugins",
+           XLOCALEDIR="/usr/share/X11/locale", LC_ALL="C.UTF-8")
+for key in ("QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH", "LD_LIBRARY_PATH", "XCOMPOSEFILE"):
     env.pop(key, None)
 log = cwd / "startup.log"
 with log.open("w") as output:
@@ -88,7 +92,7 @@ with log.open("w") as output:
         for error in ("Driver not loaded", "Database not open", "Database is not open",
                       "Failed to open database", "Loading shell integration failed",
                       "Cannot open myRobots.db", "undefined symbol",
-                      "Could not load the Qt platform plugin"):
+                      "Could not load the Qt platform plugin", "xkbcommon: ERROR:"):
             if error in contents:
                 raise RuntimeError(error)
         if re.search(r"(?m)^ERROR [0-9]+:", contents):
@@ -106,11 +110,15 @@ with log.open("w") as output:
                 process_env = (proc / "environ").read_bytes().split(b"\0")
                 assert b"GDAL_DRIVER_PATH=disable" in process_env
                 assert b"OGR_DRIVER_PATH=disable" in process_env
+                appdir = pathlib.Path(os.readlink(proc / "exe")).parents[2]
+                locale_dir = appdir / "usr/share/X11/locale"
+                assert os.fsencode("XLOCALEDIR=" + str(locale_dir)) in process_env
+                assert (locale_dir / "en_US.UTF-8/Compose").is_file()
                 found = True
             except (FileNotFoundError, ProcessLookupError, PermissionError):
                 continue
         if not found:
-            raise RuntimeError("Cannot verify GDAL isolation in AmurCore process")
+            raise RuntimeError("Cannot verify GDAL and XKB data isolation in AmurCore process")
         if "loaded library" not in contents or "/usr/plugins/sqldrivers/libqsqlite.so" not in contents:
             raise RuntimeError("No bundled SQLite plugin diagnostics")
         db = cwd / "myRobots.db"
