@@ -257,6 +257,33 @@ Dialog {
                 anchors.fill: viewport
                 clip: true
                 visible: draftToggle.checked && occupancy.status === Image.Ready
+                Item {
+                    objectName: "draftOrderOverlay"
+                    anchors.fill: parent
+                    // Only connect adjacent draft entries, not a Nav2 path.
+                    Repeater {
+                        model: dashboard.mapWaypoints.points
+                        delegate: Rectangle {
+                            objectName: "draftOrderLeg" + modelData.ordinal
+                            readonly property var points: dashboard.mapWaypoints.points
+                            readonly property var nextPoint: index + 1 < points.length ? points[index + 1] : null
+                            readonly property bool adjacent: modelData.valid && nextPoint !== null &&
+                                nextPoint.valid && nextPoint.ordinal === modelData.ordinal + 1
+                            readonly property real dx: adjacent ? zoneOverlay.mapRect.width *
+                                (nextPoint.u - modelData.u) : 0
+                            readonly property real dy: adjacent ? zoneOverlay.mapRect.height *
+                                (nextPoint.v - modelData.v) : 0
+                            visible: adjacent && width > 0
+                            x: adjacent ? zoneOverlay.mapRect.x + zoneOverlay.mapRect.width * modelData.u : 0
+                            y: adjacent ? zoneOverlay.mapRect.y + zoneOverlay.mapRect.height * modelData.v - height/2 : 0
+                            width: Math.sqrt(dx*dx + dy*dy)
+                            height: 3
+                            color: "#9468c8"
+                            transformOrigin: Item.Left
+                            rotation: adjacent ? Math.atan2(dy, dx) * 180 / Math.PI : 0
+                        }
+                    }
+                }
                 Repeater {
                     id: draftMarkers
                     objectName: "draftWaypointMarkers"
@@ -636,7 +663,9 @@ Dialog {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Changes here only affect the local draft. Use Waypoints and tasks to send.")
+            text: draftToggle.checked ?
+                qsTr("Lines show draft order, not a planned path. Use Waypoints and tasks to send.") :
+                qsTr("Changes here only affect the local draft. Use Waypoints and tasks to send.")
         }
     }
 }

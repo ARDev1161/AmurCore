@@ -2010,3 +2010,16 @@ Widgets edits, session and motion paths are unchanged. Strict actual
 Quick input red 30/1 then green 31/31, ten v2 CTests plus Widgets and QML
 startup passed. No physical robot or simulator run. Check exact GitHub
 CI before verified handoff.
+
+### 2026-12-15 QML route draft ordering overlay
+
+Base 085e11b61bce13c02d57ee0a66382ca9709803af, all three jobs on CI
+49534176239 passed. On the opt-in QML map, purple lines connect consecutive
+draft entries only; off-map and omitted nonfinite points break the line.
+The legend explicitly distinguishes this from a planned path. The
+presentation is passive, shares the marker map transform and preserves
+Widgets, all C++/protocol code, and the motion/command path unchanged.
+Offscreen Quick: new test fails for missing overlay, then 32/32 pass;
+10/10 v2 CTests and both startups pass. No physical robot or simulator
+run. Next: verify CI on the final head before handoff and continue
+with a distinct Widgets parity gap rather than duplicating this overlay.
