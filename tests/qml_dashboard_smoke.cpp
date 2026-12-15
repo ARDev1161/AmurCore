@@ -621,6 +621,55 @@ private slots:
         QCOMPARE(video.size(),0);
     }
 
+    void locateSelectedDraftPointDoesNotSendOrFollow()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(896,580);
+        dashboard.show();
+        auto *root=dashboard.rootObject();
+        auto *dialog=root->findChild<QObject *>("mapPreviewDialog");
+        auto *open=root->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && open && QMetaObject::invokeMethod(open,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *toggle=dialog->findChild<QObject *>("draftWaypointsToggle");
+        auto *button=dialog->findChild<QQuickItem *>("locateDraftPointButton");
+        auto *view=dialog->findChild<QQuickItem *>("mapViewport");
+        auto *image=dialog->findChild<QQuickItem *>("occupancyImage");
+        QVERIFY(toggle && button && view && image);
+        QSignalSpy nav(&dashboard,&DashboardWidget::navigationRequested);
+        QSignalSpy drafts(&dashboard,&DashboardWidget::mapWaypointsChanged);
+        const MapPreview::Grid grid{10,10,1.,10.,20.,M_PI_2,QByteArray(100,'0')};
+        const QVector<QPointF> draft{{5.,25.},{99.,99.}};
+        dashboard.setMapPreview(grid,{},{},draft);
+        QVERIFY(toggle->setProperty("checked",true));
+        QVERIFY(!button->isEnabled());
+        QVERIFY(dialog->setProperty("selectedDraftWaypoint",0));
+        QTRY_VERIFY(button->isEnabled());
+        const auto click=[&] {
+            const auto p=button->mapToScene(QPointF(button->width()/2,button->height()/2));
+            QTest::mouseClick(&dashboard,Qt::LeftButton,Qt::NoModifier,p.toPoint());
+        };
+        click();
+        QTRY_COMPARE(dialog->property("zoom").toDouble(),2.8);
+        QTRY_VERIFY(std::abs(view->property("contentX").toDouble()-(image->width()-view->width())*.5)<.15);
+        QTRY_VERIFY(std::abs(view->property("contentY").toDouble()-(image->height()-view->height())*.5)<.15);
+        QVERIFY(dialog->setProperty("zoom",3.5));
+        click();
+        QCOMPARE(dialog->property("zoom").toDouble(),3.5);
+        QTRY_VERIFY(std::abs(view->property("contentX").toDouble()-(image->width()-view->width())*.5)<.15);
+        QVERIFY(view->setProperty("contentX",50.));
+        dashboard.setMapPreview(grid,{true,7.,22.},{},draft);
+        QCOMPARE(view->property("contentX").toDouble(),50.);
+        QVERIFY(dialog->setProperty("selectedDraftWaypoint",1));
+        QTRY_VERIFY(!button->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(button,"clicked"));
+        QCOMPARE(view->property("contentX").toDouble(),50.);
+        QCOMPARE(drafts.size(),1);
+        QCOMPARE(nav.size(),0);
+        dashboard.setMapPreview({}, {}, {},draft);
+        QTRY_VERIFY(!button->isEnabled());
+    }
+
     void nativeDraftOrderDoesNotBridgeHiddenPoints()
     {
         DashboardWidget dashboard;
