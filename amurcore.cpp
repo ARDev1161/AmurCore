@@ -181,7 +181,11 @@ void AmurCore::connectDialogOpen()
 //       tcpThread->addThread();
 //    }
 
-    connectDialog->exec();
+    // Non-modal: on Wayland a modal dialog can end up minimized or behind the main
+    // window (no QWindow::requestActivate), and the main window then ignores the mouse.
+    connectDialog->show();
+    connectDialog->raise();
+    connectDialog->activateWindow();
 }
 
 void AmurCore::calibDialogOpen()
