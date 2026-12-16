@@ -22,6 +22,7 @@
 #undef main
 #include "pch.h"
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include <thread>
 #include <QTimer>
@@ -37,6 +38,9 @@
 using namespace Robot;
 
 class BatteryIndicator;
+#ifdef AMURCORE_QML_UI
+class DashboardWidget;
+#endif
 
 namespace Ui {
     class AmurCore;
@@ -107,6 +111,9 @@ class AmurCore : public QMainWindow
         std::mutex mutex;
         std::atomic<bool> stop{false};
         Mat latest;
+#ifdef AMURCORE_QML_UI
+        std::chrono::steady_clock::time_point receivedAt; // Under mutex, never refreshed by rendering.
+#endif
     };
     std::shared_ptr<CaptureState> captureState;
 
@@ -115,8 +122,14 @@ class AmurCore : public QMainWindow
     Mat outputMat;
 
     int loopTime = 50;
+#ifdef AMURCORE_QML_UI
+    DashboardWidget *dashboard_ = nullptr;
+    void setupDashboard();
+    void syncDashboard();
+    void syncDashboardVideoSources();
+#endif
 public:
-    explicit AmurCore(QWidget *parent = nullptr);
+    explicit AmurCore(QWidget *parent = nullptr, bool qml = false);
     ~AmurCore();
 
 protected:
@@ -138,6 +151,7 @@ private slots:
     void onSensorsUpdated();
 
 private:
+    rc::api::v2::RobotInfo robotInfoSnapshot() const;
     void fillFieldsByConfig();
     void startCap();
     void startTimer();

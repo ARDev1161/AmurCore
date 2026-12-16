@@ -185,16 +185,21 @@ int main() {
             oldContext.set_deadline(deadline);
             currentContext.set_deadline(deadline);
             auto oldStream = stub->DataStreamExchange(&oldContext);
-            auto currentStream = stub->DataStreamExchange(&currentContext);
             Robot::Sensors sample;
             sample.mutable_batterystate()->set_present(true);
             sample.mutable_batterystate()->set_percentage(0.5);
             Robot::Controls reply;
             require(oldStream && oldStream->Write(sample) && oldStream->Read(&reply),
                     "Old battery stream did not deliver");
+            // Start the second RPC after the first snapshot is acknowledged, while
+            // the older stream remains open. Test disconnect order, not admission timing.
+            auto currentStream = stub->DataStreamExchange(&currentContext);
             sample.mutable_batterystate()->set_percentage(0.75);
-            require(currentStream && currentStream->Write(sample) && currentStream->Read(&reply),
-                    "Current battery stream did not deliver");
+            if (!(currentStream && currentStream->Write(sample) && currentStream->Read(&reply))) {
+                const auto failure = currentStream->Finish();
+                throw std::runtime_error("Current battery stream did not deliver: " +
+                                         std::to_string(failure.error_code()) + " " + failure.error_message());
+            }
             oldStream->WritesDone();
             require(oldStream->Finish().ok(), "Old battery stream did not finish");
             {

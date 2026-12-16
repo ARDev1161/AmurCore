@@ -17,6 +17,7 @@
 #include <QHideEvent>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QVector>
 #include <cstdint>
 #include "mapwidget.h"
 #include "network/networkcontroller.h"
@@ -53,6 +54,26 @@ public:
                        std::mutex &mapMutex,
                        QWidget *parent = nullptr);
     ~NavDialog();
+    /** Copy the prefix of the existing local route draft on the GUI thread. */
+    QVector<QPointF> waypointsForPreview(int limit) const;
+    /** Opaque GUI-thread revision for editing the local draft, or empty when locked. */
+    QString draftEditRevision() const;
+    /** Local append is allowed when the existing draft is empty and idle. */
+    QString draftAppendRevision() const;
+    bool appendDraftWaypoint(const QPointF &point, const QString &revision);
+    /** Snapshot the adjacent entry (possibly empty) and return a local, direction-bound revision. */
+    QString draftHistoryTarget(bool redo, QVector<QPointF> &points) const;
+    bool applyDraftHistory(bool redo, const QString &revision);
+    /** Swap a one-based draft ordinal with its neighbour, never touching the active command. */
+    bool reorderDraftWaypoint(int ordinal, int direction, const QString &revision);
+    /** Remove a one-based local draft ordinal, never touching the active command. */
+    bool removeDraftWaypoint(int ordinal, const QString &revision);
+    /** Clear one visible local draft as one undoable edit without sending a command. */
+    bool clearDraftWaypoints(const QString &revision);
+    /** Edit one local map-frame point through the existing Widgets undo history. */
+    bool editDraftWaypoint(int ordinal, const QPointF &point, const QString &revision);
+    /** Display status for this workstation's navigation command; does not consume the reply. */
+    QString navigationStatusForPreview() const;
 
 signals:
     void mouseMoved(double x, double y);
@@ -73,6 +94,7 @@ protected:
     void hideEvent(QHideEvent *event) override;
 
 private:
+    bool removeGoalAt(int row);
     Ui::NavDialog *ui;
     QWidget *navContainer; ///< Главный контейнер всего интерфейса
     std::shared_ptr<MapWidget> mapWidget;
@@ -102,6 +124,15 @@ private:
     static constexpr qint64 kNavReplyTimeoutMs = 5000;
     QElapsedTimer navCommandSent;
     bool navReplySeen {false};
+    QString lastNavOutcome;
+    enum class NavReplyPhase { Missing, NoReply, SessionLost, InProgress, Succeeded, Failed, Canceled };
+    struct NavReply {
+        NavReplyPhase phase;
+        std::optional<quint64> waypoint;
+        QString detail{};
+    };
+    NavReply readNavReplyLocked() const;
+    QString describeNavReply(const NavReply &reply) const;
 
     // Предыдущие данные карты для проверки изменений
     std::vector<int8_t> previousData;
@@ -136,6 +167,7 @@ private:
     void stopUpdates();
 
     std::shared_ptr<std::vector<QPointF>> navigationGoalsList;
+    quint64 draftRevision_{0};
     NavTaskState navTaskState {NavTaskState::Idle};
 };
 

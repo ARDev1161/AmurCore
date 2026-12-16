@@ -1237,10 +1237,14 @@ void JoystickDialog::accept()
 {
     const bool connected = joyAdapter->isConnected();
     if (connected) commitEditors();
+    const auto named = std::find_if(catalog.cbegin(), catalog.cend(),
+        [this](const joystick::Profile &p) { return p.id == selectedProfileId; });
     {
         std::lock_guard<std::mutex> lock(*joyState->mutex);
         joyState->joyId = connected ? joyAdapter->getJoystickId() : -1;
         joyState->profileId = connected ? selectedProfileId : QString{};
+        joyState->appliedDeviceName = connected ? deviceIdentity.name.left(48) : QString{};
+        joyState->appliedProfileName = connected && named != catalog.cend() ? named->name.left(48) : QString{};
         joyState->axisResponses = connected ? draft : QVector<joystick::AxisResponse>{};
         joyState->deadman = connected ? draftDeadman : joystick::DeadmanBinding{};
         // An incomplete custom mapping drives nothing; it never falls back to another layout.

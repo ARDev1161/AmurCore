@@ -5,6 +5,7 @@
 #include <QTimer>
 #include <QWindow>
 #include <exception>
+#include <QStringList>
 
 int main(int argc, char *argv[])
 {
@@ -14,8 +15,15 @@ int main(int argc, char *argv[])
                     << QSqlDatabase::drivers();
         return 1;
     }
+    const bool qml = a.arguments().contains(QStringLiteral("--qml"));
+#ifndef AMURCORE_QML_UI
+    if (qml) {
+        qCritical() << "Qt Quick was not enabled in this build. Configure AMURCORE_QML_UI=ON.";
+        return 2;
+    }
+#endif
     try {
-        AmurCore w;
+        AmurCore w(nullptr, qml);
         w.show();
 
         // CI exercises the actual GUI event loop and waits for a mapped window.
