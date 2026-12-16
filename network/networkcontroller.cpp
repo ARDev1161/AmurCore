@@ -139,12 +139,42 @@ int NetworkController::runArpingService(int arpPort, int gRPCPort, QString &arpH
                 // "AMUR:<id>:<port>:insecure": robot without TLS certificates
                 const bool insecure = parsed.size() > 3 && parsed.at(3) == QLatin1String("insecure");
 
-                // Check if the client is already in the list
+                // Check if the client is already in the list. The machine ID identifies the
+                // robot; its address changes after a reboot (DHCP, another Wi-Fi network),
+                // and a second entry for the same robot left the UI and the data on the
+                // stale address.
                 std::shared_ptr<RobotEntry> robot;
-                for (int i = 0; i < robots.size(); ++i) {
-                    if (robots[i]->address() == senderAddress) {
-                        robot = robots[i];
-                        break;
+                if (!machineID.isEmpty()) {
+                    for (int i = 0; i < robots.size(); ++i) {
+                        if (robots[i]->machineID() == machineID) {
+                            robot = robots[i];
+                            break;
+                        }
+                    }
+                }
+                if (!robot) {
+                    for (int i = 0; i < robots.size(); ++i) {
+                        if (robots[i]->address() == senderAddress) {
+                            robot = robots[i];
+                            break;
+                        }
+                    }
+                }
+                if (robot && robot->address() != senderAddress) {
+                    qInfo() << "Robot" << machineID << "moved from" << robot->address().toString()
+                            << "to" << senderAddress.toString();
+                    robot->setAddress(senderAddress);
+                    robot->setPort(arpingPort > 0 ? arpingPort : senderBCastPort);
+                }
+                // Drop other entries that still claim this machine ID or this address
+                // (another robot was there before).
+                if (robot) {
+                    for (int i = robots.size() - 1; i >= 0; --i) {
+                        if (robots[i] != robot &&
+                            ((!machineID.isEmpty() && robots[i]->machineID() == machineID) ||
+                             robots[i]->address() == senderAddress)) {
+                            robots.removeAt(i);
+                        }
                     }
                 }
 
