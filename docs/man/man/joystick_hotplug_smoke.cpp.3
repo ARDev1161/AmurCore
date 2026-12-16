@@ -1,0 +1,86 @@
+.TH "tests/joystick_hotplug_smoke.cpp" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+tests/joystick_hotplug_smoke.cpp
+.SH SYNOPSIS
+.br
+.PP
+\fC#include 'joystick/joystickdialog\&.h'\fP
+.br
+\fC#include 'joystick/joystick\&.h'\fP
+.br
+\fC#include <QApplication>\fP
+.br
+\fC#include <QComboBox>\fP
+.br
+\fC#include <QElapsedTimer>\fP
+.br
+\fC#include <QPushButton>\fP
+.br
+\fC#include <QThread>\fP
+.br
+\fC#include <QTemporaryDir>\fP
+.br
+\fC#include <QSettings>\fP
+.br
+\fC#include <QSpinBox>\fP
+.br
+\fC#include <QTableWidget>\fP
+.br
+\fC#include <QToolButton>\fP
+.br
+\fC#include <QLabel>\fP
+.br
+\fC#include <QHBoxLayout>\fP
+.br
+\fC#include <QPixmap>\fP
+.br
+\fC#include <QInputDialog>\fP
+.br
+\fC#include <QTimer>\fP
+.br
+\fC#include 'joystick/joystickprofile\&.h'\fP
+.br
+\fC#include <functional>\fP
+.br
+
+.SS "Functions"
+
+.in +1c
+.ti -1c
+.RI "static void \fBrequire\fP (bool ok, const char *message)"
+.br
+.ti -1c
+.RI "static void \fBwaitFor\fP (const std::function< bool()> &condition, const char *message)"
+.br
+.ti -1c
+.RI "static int \fBindexFor\fP (SDL_JoystickID id)"
+.br
+.ti -1c
+.RI "static SDL_JoystickID \fBattach\fP ()"
+.br
+.ti -1c
+.RI "static void \fBdetach\fP (SDL_JoystickID id)"
+.br
+.ti -1c
+.RI "int \fBmain\fP (int argc, char **argv)"
+.br
+.in -1c
+.SH "Function Documentation"
+.PP 
+.SS "static SDL_JoystickID attach ()\fC [static]\fP"
+
+.SS "static void detach (SDL_JoystickID id)\fC [static]\fP"
+
+.SS "static int indexFor (SDL_JoystickID id)\fC [static]\fP"
+
+.SS "int main (int argc, char ** argv)"
+
+.SS "static void require (bool ok, const char * message)\fC [static]\fP"
+
+.SS "static void waitFor (const std::function< bool()> & condition, const char * message)\fC [static]\fP"
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

@@ -1,0 +1,56 @@
+.TH "Telemetry::Receipt" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+Telemetry::Receipt
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <telemetry_receipt\&.h>\fP
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "bool \fBreceived\fP () const"
+.br
+.ti -1c
+.RI "bool \fBstale\fP (Clock::time_point now) const"
+.br
+.in -1c
+.SS "Public Attributes"
+
+.in +1c
+.ti -1c
+.RI "Clock::time_point \fBupdated\fP {}"
+.br
+.ti -1c
+.RI "std::string \fBpeer\fP"
+.br
+.ti -1c
+.RI "bool \fBauthenticated\fP = false"
+.br
+.ti -1c
+.RI "bool \fBtls\fP = false"
+.br
+.in -1c
+.SH "Member Function Documentation"
+.PP 
+.SS "bool Telemetry::Receipt::received () const\fC [inline]\fP"
+
+.SS "bool Telemetry::Receipt::stale (Clock::time_point now) const\fC [inline]\fP"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "bool Telemetry::Receipt::authenticated = false"
+
+.SS "std::string Telemetry::Receipt::peer"
+
+.SS "bool Telemetry::Receipt::tls = false"
+
+.SS "Clock::time_point Telemetry::Receipt::updated {}"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

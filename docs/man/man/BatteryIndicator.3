@@ -1,0 +1,108 @@
+.TH "BatteryIndicator" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+BatteryIndicator
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <batteryindicator\&.h>\fP
+.PP
+Inherits QToolButton\&.
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBBatteryIndicator\fP (QWidget *parent=nullptr)"
+.br
+.ti -1c
+.RI "void \fBsetReading\fP (\fBBatteryReading\fP state, const Power::BatteryState &sample={})"
+.br
+.in -1c
+.SS "Private Member Functions"
+
+.in +1c
+.ti -1c
+.RI "void \fBopenDetails\fP ()"
+.br
+.in -1c
+.SS "Static Private Member Functions"
+
+.in +1c
+.ti -1c
+.RI "static QIcon \fBiconFor\fP (double fraction, bool charging, const QColor &ink)"
+.br
+.ti -1c
+.RI "static QString \fBstatusName\fP (Power::BatteryState::PowerSupplyStatus value)"
+.br
+.ti -1c
+.RI "static QString \fBhealthName\fP (Power::BatteryState::PowerSupplyHealth value)"
+.br
+.ti -1c
+.RI "static QString \fBtechnologyName\fP (Power::BatteryState::PowerSupplyTechnology value)"
+.br
+.ti -1c
+.RI "static QString \fBdetails\fP (const Power::BatteryState &b, const QString &level)"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "QString \fBsummary_\fP"
+.br
+.ti -1c
+.RI "double \fBlastFraction_\fP = \-2\&.0"
+.br
+.ti -1c
+.RI "bool \fBlastCharging_\fP = false"
+.br
+.ti -1c
+.RI "QColor \fBlastInk_\fP"
+.br
+.ti -1c
+.RI "QDialog * \fBdetails_\fP = nullptr"
+.br
+.ti -1c
+.RI "QPlainTextEdit * \fBdetailsText_\fP = nullptr"
+.br
+.in -1c
+.SH "Constructor & Destructor Documentation"
+.PP 
+.SS "BatteryIndicator::BatteryIndicator (QWidget * parent = \fCnullptr\fP)\fC [inline]\fP, \fC [explicit]\fP"
+
+.SH "Member Function Documentation"
+.PP 
+.SS "static QString BatteryIndicator::details (const Power::BatteryState & b, const QString & level)\fC [inline]\fP, \fC [static]\fP, \fC [private]\fP"
+
+.SS "static QString BatteryIndicator::healthName (Power::BatteryState::PowerSupplyHealth value)\fC [inline]\fP, \fC [static]\fP, \fC [private]\fP"
+
+.SS "static QIcon BatteryIndicator::iconFor (double fraction, bool charging, const QColor & ink)\fC [inline]\fP, \fC [static]\fP, \fC [private]\fP"
+
+.SS "void BatteryIndicator::openDetails ()\fC [inline]\fP, \fC [private]\fP"
+
+.SS "void BatteryIndicator::setReading (\fBBatteryReading\fP state, const Power::BatteryState & sample = \fC{}\fP)\fC [inline]\fP"
+
+.SS "static QString BatteryIndicator::statusName (Power::BatteryState::PowerSupplyStatus value)\fC [inline]\fP, \fC [static]\fP, \fC [private]\fP"
+
+.SS "static QString BatteryIndicator::technologyName (Power::BatteryState::PowerSupplyTechnology value)\fC [inline]\fP, \fC [static]\fP, \fC [private]\fP"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "QDialog* BatteryIndicator::details_ = nullptr\fC [private]\fP"
+
+.SS "QPlainTextEdit* BatteryIndicator::detailsText_ = nullptr\fC [private]\fP"
+
+.SS "bool BatteryIndicator::lastCharging_ = false\fC [private]\fP"
+
+.SS "double BatteryIndicator::lastFraction_ = \-2\&.0\fC [private]\fP"
+
+.SS "QColor BatteryIndicator::lastInk_\fC [private]\fP"
+
+.SS "QString BatteryIndicator::summary_\fC [private]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

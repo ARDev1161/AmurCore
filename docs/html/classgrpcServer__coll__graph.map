@@ -1,0 +1,7 @@
+<map id="grpcServer" name="grpcServer">
+<area shape="rect" id="node1" title=" " alt="" coords="233,219,440,707"/>
+<area shape="rect" id="node2" title=" " alt="" coords="5,42,161,119"/>
+<area shape="rect" id="node3" href="$structTeleopIntent.html" title=" " alt="" coords="185,27,328,134"/>
+<area shape="rect" id="node4" href="$structTelemetry_1_1Receipt.html" title=" " alt="" coords="352,13,481,149"/>
+<area shape="rect" id="node5" href="$classTelemetry_1_1LegacyBatteryCache.html" title=" " alt="" coords="506,5,674,156"/>
+</map>

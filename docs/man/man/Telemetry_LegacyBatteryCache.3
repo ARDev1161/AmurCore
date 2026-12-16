@@ -1,0 +1,60 @@
+.TH "Telemetry::LegacyBatteryCache" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+Telemetry::LegacyBatteryCache
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <telemetry_receipt\&.h>\fP
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "void \fBrecord\fP (const \fBReceipt\fP &receipt, const Robot::Sensors &sensors, const void *stream)"
+.br
+.ti -1c
+.RI "const \fBBatterySnapshot\fP * \fBfind\fP (const std::string &address) const"
+.br
+.ti -1c
+.RI "bool \fBdisconnect\fP (const void *stream)"
+.br
+.ti -1c
+.RI "void \fBclear\fP ()"
+.br
+.in -1c
+.SS "Static Public Attributes"
+
+.in +1c
+.ti -1c
+.RI "static constexpr std::size_t \fBmaxPeers\fP = 32"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "std::unordered_map< std::string, \fBBatterySnapshot\fP > \fBentries_\fP"
+.br
+.in -1c
+.SH "Member Function Documentation"
+.PP 
+.SS "void Telemetry::LegacyBatteryCache::clear ()\fC [inline]\fP"
+
+.SS "bool Telemetry::LegacyBatteryCache::disconnect (const void * stream)\fC [inline]\fP"
+
+.SS "const \fBBatterySnapshot\fP* Telemetry::LegacyBatteryCache::find (const std::string & address) const\fC [inline]\fP"
+
+.SS "void Telemetry::LegacyBatteryCache::record (const \fBReceipt\fP & receipt, const Robot::Sensors & sensors, const void * stream)\fC [inline]\fP"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "std::unordered_map<std::string, \fBBatterySnapshot\fP> Telemetry::LegacyBatteryCache::entries_\fC [private]\fP"
+
+.SS "constexpr std::size_t Telemetry::LegacyBatteryCache::maxPeers = 32\fC [static]\fP, \fC [constexpr]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

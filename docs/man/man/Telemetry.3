@@ -1,0 +1,57 @@
+.TH "Telemetry" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+Telemetry
+.SH SYNOPSIS
+.br
+.PP
+.SS "Classes"
+
+.in +1c
+.ti -1c
+.RI "struct \fBReceipt\fP"
+.br
+.ti -1c
+.RI "struct \fBBatterySnapshot\fP"
+.br
+.ti -1c
+.RI "class \fBLegacyBatteryCache\fP"
+.br
+.in -1c
+.SS "Typedefs"
+
+.in +1c
+.ti -1c
+.RI "using \fBClock\fP = std::chrono::steady_clock"
+.br
+.in -1c
+.SS "Functions"
+
+.in +1c
+.ti -1c
+.RI "std::string \fBdiscoveryAddress\fP (const std::string &peer)"
+.br
+.in -1c
+.SS "Variables"
+
+.in +1c
+.ti -1c
+.RI "constexpr auto \fBmaxReceiptAge\fP = std::chrono::seconds(3)"
+.br
+.in -1c
+.SH "Typedef Documentation"
+.PP 
+.SS "using \fBTelemetry::Clock\fP = typedef std::chrono::steady_clock"
+
+.SH "Function Documentation"
+.PP 
+.SS "std::string Telemetry::discoveryAddress (const std::string & peer)\fC [inline]\fP"
+
+.SH "Variable Documentation"
+.PP 
+.SS "constexpr auto Telemetry::maxReceiptAge = std::chrono::seconds(3)\fC [inline]\fP, \fC [constexpr]\fP"
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

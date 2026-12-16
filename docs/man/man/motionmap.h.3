@@ -1,0 +1,66 @@
+.TH "joystick/motionmap.h" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+joystick/motionmap.h
+.SH SYNOPSIS
+.br
+.PP
+\fC#include <QString>\fP
+.br
+\fC#include <QVector>\fP
+.br
+\fC#include <array>\fP
+.br
+\fC#include <cstdlib>\fP
+.br
+
+.SS "Classes"
+
+.in +1c
+.ti -1c
+.RI "struct \fBjoystick::MotionAxisBinding\fP"
+.br
+.ti -1c
+.RI "struct \fBjoystick::MotionMapping\fP"
+.br
+.in -1c
+.SS "Namespaces"
+
+.in +1c
+.ti -1c
+.RI " \fBjoystick\fP"
+.br
+.in -1c
+.SS "Enumerations"
+
+.in +1c
+.ti -1c
+.RI "enum \fBjoystick::MotionDof\fP { \fBjoystick::LinearX\fP, \fBjoystick::LinearY\fP, \fBjoystick::LinearZ\fP, \fBjoystick::AngularX\fP, \fBjoystick::AngularY\fP, \fBjoystick::AngularZ\fP, \fBjoystick::MotionDofCount\fP }"
+.br
+.in -1c
+.SS "Functions"
+
+.in +1c
+.ti -1c
+.RI "QString \fBjoystick::motionDofKey\fP (int dof)"
+.br
+.ti -1c
+.RI "int \fBjoystick::motionDofFromKey\fP (const QString &key)"
+.br
+.ti -1c
+.RI "MotionMapping \fBjoystick::defaultCustomMapping\fP ()"
+.br
+.ti -1c
+.RI "bool \fBjoystick::motionValid\fP (const MotionMapping &m, int axes)"
+.br
+.ti -1c
+.RI "int \fBjoystick::motionValue\fP (const MotionAxisBinding &b, const QVector< int > &processedAxes)"
+.br
+.ti -1c
+.RI "bool \fBjoystick::motionDeflected\fP (const MotionMapping &m, const QVector< int > &processedAxes)"
+.br
+.in -1c
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

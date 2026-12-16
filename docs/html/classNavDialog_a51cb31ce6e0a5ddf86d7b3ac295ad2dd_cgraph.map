@@ -1,0 +1,25 @@
+<map id="NavDialog::NavDialog" name="NavDialog::NavDialog">
+<area shape="rect" id="node1" title=" " alt="" coords="5,389,153,416"/>
+<area shape="rect" id="node2" href="$classMapWidget.html#af3a2367f392f330defab953d64787eb8" title=" " alt="" coords="227,5,407,32"/>
+<area shape="rect" id="node4" href="$classNavDialog.html#a82488cf40232962790474558e3b43ec2" title=" " alt="" coords="241,56,392,83"/>
+<area shape="rect" id="node6" href="$classNavDialog.html#a72681ba5b00990df5dd82235b87ee514" title=" " alt="" coords="498,157,675,184"/>
+<area shape="rect" id="node7" href="$classNavDialog.html#a920686cfeda7ddb311775218f7f8aabc" title=" " alt="" coords="493,230,681,271"/>
+<area shape="rect" id="node9" href="$classNavDialog.html#ac0971a44daef15c560f8e5f4f3b6502f" title="Слот для обновления отображаемой карты." alt="" coords="229,477,405,504"/>
+<area shape="rect" id="node13" href="$classNavDialog.html#a6045395590e1c4856154d14cc1544982" title=" " alt="" coords="243,208,390,235"/>
+<area shape="rect" id="node14" href="$classNavDialog.html#a4ced85840f88589bf511e9b41d28582a" title=" " alt="" coords="212,107,421,133"/>
+<area shape="rect" id="node15" href="$classNavDialog.html#ae40ff07bb678d20549b24c582da68251" title=" " alt="" coords="511,360,662,387"/>
+<area shape="rect" id="node16" href="$classMapWidget.html#a1909565052ad72d7fd261bba3e38ae4f" title=" " alt="" coords="232,528,401,555"/>
+<area shape="rect" id="node17" href="$classMapWidget.html#ab02719eb8968c3dcadd112e81117c186" title=" " alt="" coords="233,579,401,605"/>
+<area shape="rect" id="node18" href="$classMapWidget.html#a8861b452163714b081eb50d197304f7e" title=" " alt="" coords="209,629,424,656"/>
+<area shape="rect" id="node19" href="$classMapWidget.html#acfb2fe1f4c9669b8ffab2c1f873eeb51" title=" " alt="" coords="206,680,427,707"/>
+<area shape="rect" id="node20" href="$classMapWidget.html#a7341d21188219abef314eeba9698a918" title=" " alt="" coords="201,731,432,757"/>
+<area shape="rect" id="node21" href="$classNavDialog.html#a37744d6dac15fe92584e05478535da2c" title=" " alt="" coords="235,781,398,808"/>
+<area shape="rect" id="node22" href="$classNavDialog.html#aa879876f3a0ed941a2541f01e5f03314" title=" " alt="" coords="241,259,392,285"/>
+<area shape="rect" id="node23" href="$classNavDialog.html#adf7860f546a167237c594dbf1fd8a99a" title=" " alt="" coords="223,411,411,453"/>
+<area shape="rect" id="node3" href="$classMapWidget.html#a25d1fe9daf239fe16458cb354a987719" title=" " alt="" coords="505,5,669,32"/>
+<area shape="rect" id="node5" href="$classNavDialog.html#aa2c60e3c389feb95151377953cfb4309" title=" " alt="" coords="480,81,693,108"/>
+<area shape="rect" id="node8" href="$classNavDialog.html#a8f62728ff184778674a4b2f45dcaf758" title=" " alt="" coords="755,360,922,387"/>
+<area shape="rect" id="node10" href="$classNavDialog.html#aec120c5c4c400531b613d746db9427f1" title="Проверяет, изменились ли данные карты." alt="" coords="494,461,679,488"/>
+<area shape="rect" id="node11" href="$classNavDialog.html#a3aae034aa4042b6ed5ac94138749968a" title=" " alt="" coords="491,512,682,539"/>
+<area shape="rect" id="node12" href="$classNavDialog.html#a7959552180ec32557fc39b3e6beb16d0" title=" " alt="" coords="741,537,936,564"/>
+</map>

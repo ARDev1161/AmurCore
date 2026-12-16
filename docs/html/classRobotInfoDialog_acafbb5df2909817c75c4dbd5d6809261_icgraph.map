@@ -1,0 +1,8 @@
+<map id="RobotInfoDialog::setRobotInfo" name="RobotInfoDialog::setRobotInfo">
+<area shape="rect" id="node1" title="Display advertised capabilities without exposing ROS endpoint details." alt="" coords="824,31,1019,57"/>
+<area shape="rect" id="node2" href="$robot__info__dialog__smoke_8cpp.html#a3c04138a5bfe5d72780bb7e82a18e627" title=" " alt="" coords="649,5,699,32"/>
+<area shape="rect" id="node3" href="$classAmurCore.html#aab1d888b4744ceaabec8e992169a110c" title=" " alt="" coords="572,56,776,83"/>
+<area shape="rect" id="node4" href="$classAmurCore.html#a42954feb4ad56a845c7e3a8a227d4997" title=" " alt="" coords="377,56,524,83"/>
+<area shape="rect" id="node5" href="$classAmurCore.html#a7951f8dc057c9ee3bde1ae46a2f8f1b9" title=" " alt="" coords="197,56,329,83"/>
+<area shape="rect" id="node6" href="$classAmurCore.html#a4e35374d6f2faa1bdcc57b2fcfb0d651" title=" " alt="" coords="5,56,149,83"/>
+</map>

@@ -1,0 +1,50 @@
+.TH "TeleopIntent" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+TeleopIntent
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <teleop_intent\&.h>\fP
+.SS "Public Types"
+
+.in +1c
+.ti -1c
+.RI "using \fBClock\fP = std::chrono::steady_clock"
+.br
+.in -1c
+.SS "Public Attributes"
+
+.in +1c
+.ti -1c
+.RI "Clock::time_point \fBsample_time\fP {}"
+.br
+.ti -1c
+.RI "bool \fBdeadman_released\fP = false"
+.br
+.in -1c
+.SS "Static Public Attributes"
+
+.in +1c
+.ti -1c
+.RI "static constexpr auto \fBmax_age\fP = std::chrono::milliseconds(500)"
+.br
+.in -1c
+.SH "Member Typedef Documentation"
+.PP 
+.SS "using \fBTeleopIntent::Clock\fP =  std::chrono::steady_clock"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "bool TeleopIntent::deadman_released = false"
+
+.SS "constexpr auto TeleopIntent::max_age = std::chrono::milliseconds(500)\fC [static]\fP, \fC [constexpr]\fP"
+
+.SS "Clock::time_point TeleopIntent::sample_time {}"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

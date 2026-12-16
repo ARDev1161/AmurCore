@@ -1,0 +1,192 @@
+.TH "NetworkController" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+NetworkController
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <networkcontroller\&.h>\fP
+.PP
+Inherits QObject\&.
+.SS "Public Types"
+
+.in +1c
+.ti -1c
+.RI "using \fBListener\fP = std::pair< std::string, std::shared_ptr< grpc::ServerCredentials > >"
+.br
+.in -1c
+.SS "Signals"
+
+.in +1c
+.ti -1c
+.RI "void \fBsensorsUpdated\fP ()"
+.br
+.ti -1c
+.RI "void \fBmapUpdated\fP ()"
+.br
+.in -1c
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBNetworkController\fP (std::shared_ptr< Controls > controlsPtr, std::shared_ptr< Sensors > sensorsPtr, std::shared_ptr< map_service::GetMapResponse > mapPtr)"
+.br
+.ti -1c
+.RI "\fB~NetworkController\fP ()"
+.br
+.ti -1c
+.RI "int \fBrunClient\fP (std::string &server_address)"
+.br
+.ti -1c
+.RI "int \fBrunServer\fP (std::string &address_mask, std::shared_ptr< grpc::ServerCredentials > credentials=grpc::InsecureServerCredentials())"
+.br
+.ti -1c
+.RI "int \fBrunServer\fP (const std::vector< \fBListener\fP > &listeners)"
+.br
+.ti -1c
+.RI "void \fBsetInsecurePort\fP (int port)"
+.br
+.ti -1c
+.RI "int \fBrunArpingService\fP (int arpPort, int gRPCPort, QString &arpHeader)"
+.br
+.ti -1c
+.RI "bool \fBinviteRobot\fP (const QString &host, quint16 robotPort, QString *error=nullptr)"
+.br
+.RI "Invites a robot by address: sends the discovery reply 'OK:<grpc port>' directly to it, as if it had answered the robot's announcement\&. "
+.ti -1c
+.RI "QList< std::shared_ptr< \fBRobotEntry\fP > > \fBgetRobots\fP () const"
+.br
+.ti -1c
+.RI "std::shared_ptr< \fBgrpcClient\fP > & \fBgetClientInstance\fP ()"
+.br
+.ti -1c
+.RI "std::shared_ptr< \fBgrpcServer\fP > & \fBgetServerInstance\fP ()"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "std::shared_ptr< Controls > \fBcontrols\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< Sensors > \fBsensors\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< map_service::GetMapResponse > \fBmap\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< \fBgrpcServer\fP > \fBserverPtr\fP"
+.br
+.ti -1c
+.RI "std::unique_ptr< grpc::Server > \fBserver_\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< \fBgrpcClient\fP > \fBclientPtr\fP"
+.br
+.ti -1c
+.RI "int \fBmessageNo\fP = 1"
+.br
+.ti -1c
+.RI "QUdpSocket * \fBudpSocket\fP = nullptr"
+.br
+.ti -1c
+.RI "QList< std::shared_ptr< \fBRobotEntry\fP > > \fBrobots\fP"
+.br
+.ti -1c
+.RI "int \fBgrpcPort_\fP = 0"
+.br
+.RI "gRPC port announced to robots in discovery replies ('OK:<port>') "
+.ti -1c
+.RI "int \fBinsecurePort_\fP = 0"
+.br
+.ti -1c
+.RI "QMap< quint16, QUdpSocket * > \fBclientSockets\fP"
+.br
+.in -1c
+.SH "Member Typedef Documentation"
+.PP 
+.SS "using \fBNetworkController::Listener\fP =  std::pair<std::string, std::shared_ptr<grpc::ServerCredentials> >"
+One server on several ports (e\&.g\&. mutual TLS on 7777 and plaintext on 7778): robots with and without certificates in one fleet\&. 
+.SH "Constructor & Destructor Documentation"
+.PP 
+.SS "NetworkController::NetworkController (std::shared_ptr< Controls > controlsPtr, std::shared_ptr< Sensors > sensorsPtr, std::shared_ptr< map_service::GetMapResponse > mapPtr)"
+
+.SS "NetworkController::~NetworkController ()"
+
+.SH "Member Function Documentation"
+.PP 
+.SS "std::shared_ptr<\fBgrpcClient\fP>& NetworkController::getClientInstance ()\fC [inline]\fP"
+
+.SS "QList< std::shared_ptr< \fBRobotEntry\fP > > NetworkController::getRobots () const"
+
+.SS "std::shared_ptr<\fBgrpcServer\fP>& NetworkController::getServerInstance ()\fC [inline]\fP"
+
+.SS "bool NetworkController::inviteRobot (const QString & host, quint16 robotPort, QString * error = \fCnullptr\fP)"
+
+.PP
+Invites a robot by address: sends the discovery reply 'OK:<grpc port>' directly to it, as if it had answered the robot's announcement\&. Reaches robots whose broadcast announcements do not arrive (VPN, other subnet)\&. The robot connects only while it is still looking for an operator\&.
+.PP
+\fBParameters\fP
+.RS 4
+\fIhost\fP Robot IP address or host name\&. 
+.br
+\fIrobotPort\fP UDP port the robot listens on for replies (rc_agent network\&.arping_port)\&. 
+.br
+\fIerror\fP Filled with a reason when false is returned\&. 
+.RE
+.PP
+\fBReturns\fP
+.RS 4
+true if the reply was sent\&. 
+.RE
+.PP
+
+.SS "void NetworkController::mapUpdated ()\fC [signal]\fP"
+
+.SS "int NetworkController::runArpingService (int arpPort, int gRPCPort, QString & arpHeader)"
+
+.SS "int NetworkController::runClient (std::string & server_address)"
+
+.SS "int NetworkController::runServer (const std::vector< \fBListener\fP > & listeners)"
+
+.SS "int NetworkController::runServer (std::string & address_mask, std::shared_ptr< grpc::ServerCredentials > credentials = \fCgrpc::InsecureServerCredentials()\fP)"
+
+.SS "void NetworkController::sensorsUpdated ()\fC [signal]\fP"
+
+.SS "void NetworkController::setInsecurePort (int port)\fC [inline]\fP"
+Port of the plaintext listener while a TLS one is the main port (0 = none): robots that announce 'insecure' are answered with it\&. 
+.SH "Member Data Documentation"
+.PP 
+.SS "std::shared_ptr<\fBgrpcClient\fP> NetworkController::clientPtr\fC [private]\fP"
+
+.SS "QMap<quint16, QUdpSocket*> NetworkController::clientSockets\fC [private]\fP"
+
+.SS "std::shared_ptr<Controls> NetworkController::controls\fC [private]\fP"
+
+.SS "int NetworkController::grpcPort_ = 0\fC [private]\fP"
+
+.PP
+gRPC port announced to robots in discovery replies ('OK:<port>') 
+.SS "int NetworkController::insecurePort_ = 0\fC [private]\fP"
+
+.SS "std::shared_ptr<map_service::GetMapResponse> NetworkController::map\fC [private]\fP"
+
+.SS "int NetworkController::messageNo = 1\fC [private]\fP"
+
+.SS "QList< std::shared_ptr<\fBRobotEntry\fP> > NetworkController::robots\fC [private]\fP"
+
+.SS "std::shared_ptr<Sensors> NetworkController::sensors\fC [private]\fP"
+
+.SS "std::unique_ptr<grpc::Server> NetworkController::server_\fC [private]\fP"
+Running gRPC server; shut down in the destructor before serverPtr (its registered service) goes away, so no handler thread outlives it\&. 
+.SS "std::shared_ptr<\fBgrpcServer\fP> NetworkController::serverPtr\fC [private]\fP"
+
+.SS "QUdpSocket* NetworkController::udpSocket = nullptr\fC [private]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

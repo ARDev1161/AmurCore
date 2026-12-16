@@ -1,0 +1,37 @@
+.TH "md_README" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+md_README \- Amur Core 
+This is application for communicate with robot on RPi base with \fCAmurClient\fP\&.
+.SH "Requirements:"
+.PP
+1) Qt 5\&.12\&.2 + qmake 2) OpenCV 4\&.0\&.1 3) Protobuf 3\&.7\&.0 4) SDL 2\&.0 5) PocketSphinx+SphinxBase 5prealpha-2 6) qt5-speech 5\&.12\&.2-1
+.SH "Sensors of robot:"
+.PP
+1) Camera - OV5647 2) Accelerometer & Gyroscope & Magnitometer - MPU-9250 3) Barometer - BMP-280 4) Encoders: left wheel, right wheel & hands 5) Gas sensor - MQ-7 6) Battery voltage
+.SH "Controls of Robot:"
+.PP
+1) Camera servoX, servoY - MG90S 2) Motors: left wheel, right wheel & hand
+.SH "Experimental RC API v2 capability discovery (feature branch)"
+.PP
+This branch \fBpreserves the legacy gRPC services and all existing map/Navigation/GStreamer messages\fP\&. \fCSensors\&.robot_info = 9\fP is an optional additive field\&. When a v2-aware \fCrc_agent\fP sends it, open \fBRobot → Robot Info\fP to inspect the advertised robot ID, API version, capabilities and supported velocity axes\&. This is currently single-session inspection; multi-robot session isolation is P3 in \fBPLAN\&.md\fP\&. No dynamic UI factory or new motion command transport has been enabled\&.
+.PP
+See \fCrc_agent/robot\&.cfg\&.in\fP for capability declaration\&. Empty \fCAmur\&.API\&.robot_id\fP leaves v2 advertisement disabled to preserve existing deployments\&. For a robot with a configured ID, legacy controls, Nav2 map and video continue to use the old wire fields\&.
+.SH "Linux AppImage"
+.PP
+Build locally in Release mode with Qt5 (including SQLite and Wayland plugins), GStreamer, patchelf and the other development dependencies:
+.PP
+.PP
+.nf
+cmake -S \&. -B build -DCMAKE_BUILD_TYPE=Release -DGRPC_FETCHCONTENT=OFF -DBUILD_APPIMAGE=ON
+cmake --build build --target appimage --parallel 2
+\&./build/AmurCore-*\&.AppImage
+.fi
+.PP
+.PP
+The AppImage bundles Qt5 runtime plugins and default assets\&. It keeps \fCAmurCore\&.cfg\fP and \fCmyRobots\&.db\fP in the working directory as before; if the config is absent, AppRun creates it from the public template\&. Existing files are not replaced\&. Configure TLS before using robots on an untrusted network\&.
+.PP
+The \fBLinux AppImage\fP GitHub Actions workflow builds the x86_64 package on Ubuntu 22\&.04 and verifies GUI exposure under X11 and Wayland plus creation of the SQLite database\&. Pull requests and branch pushes produce an Actions artifact\&. Pushing a tag publishes that same tested AppImage and SHA256SUMS to the corresponding GitHub Release (e\&.g\&. \fCgit tag v1\&.2\&.3 && git push origin v1\&.2\&.3\fP)\&.
+.PP
+The runtime checks also reject host Qt5 dependencies and run the same artifact in clean Arch Linux and Ubuntu 24\&.04 environments\&. Release publication requires all runtime checks to pass\&. 

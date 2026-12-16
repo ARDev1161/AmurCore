@@ -1,0 +1,60 @@
+.TH "Joystick" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+Joystick
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <joystick\&.h>\fP
+.PP
+Inherits QObject\&.
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBJoystick\fP (const std::shared_ptr< \fBJoyState\fP > state, QObject *parent=nullptr)"
+.br
+.ti -1c
+.RI "\fB~Joystick\fP ()"
+.br
+.ti -1c
+.RI "void \fBstart\fP ()"
+.br
+.ti -1c
+.RI "void \fBstop\fP ()"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "std::shared_ptr< \fBJoyState\fP > \fBjoyState\fP"
+.br
+.ti -1c
+.RI "std::unique_ptr< \fBGetStateByJoystick\fP > \fBcontroller_\fP"
+.br
+.in -1c
+.SH "Constructor & Destructor Documentation"
+.PP 
+.SS "Joystick::Joystick (const std::shared_ptr< \fBJoyState\fP > state, QObject * parent = \fCnullptr\fP)\fC [explicit]\fP"
+
+.SS "Joystick::~Joystick ()"
+
+.SH "Member Function Documentation"
+.PP 
+.SS "void Joystick::start ()"
+
+.SS "void Joystick::stop ()"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "std::unique_ptr<\fBGetStateByJoystick\fP> Joystick::controller_\fC [private]\fP"
+
+.SS "std::shared_ptr<\fBJoyState\fP> Joystick::joyState\fC [private]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

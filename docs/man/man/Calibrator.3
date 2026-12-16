@@ -1,0 +1,64 @@
+.TH "Calibrator" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+Calibrator
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <calibrator\&.h>\fP
+.PP
+Inherits QObject\&.
+.SS "Signals"
+
+.in +1c
+.ti -1c
+.RI "void \fBstopAll\fP ()"
+.br
+.in -1c
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBCalibrator\fP (std::shared_ptr< \fBCamSettingsHolder\fP > holder, QObject *parent=nullptr)"
+.br
+.ti -1c
+.RI "\fB~Calibrator\fP ()"
+.br
+.ti -1c
+.RI "void \fBaddThread\fP ()"
+.br
+.ti -1c
+.RI "void \fBstopThreads\fP ()"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "std::shared_ptr< \fBCamSettingsHolder\fP > \fBcamHolder\fP"
+.br
+.in -1c
+.SH "Constructor & Destructor Documentation"
+.PP 
+.SS "Calibrator::Calibrator (std::shared_ptr< \fBCamSettingsHolder\fP > holder, QObject * parent = \fCnullptr\fP)\fC [explicit]\fP"
+
+.SS "Calibrator::~Calibrator ()"
+
+.SH "Member Function Documentation"
+.PP 
+.SS "void Calibrator::addThread ()"
+
+.SS "void Calibrator::stopAll ()\fC [signal]\fP"
+
+.SS "void Calibrator::stopThreads ()"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "std::shared_ptr<\fBCamSettingsHolder\fP> Calibrator::camHolder\fC [private]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

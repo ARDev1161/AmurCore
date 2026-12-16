@@ -1,0 +1,89 @@
+.TH "joystick::DeadmanBinding" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+joystick::DeadmanBinding
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <deadman\&.h>\fP
+.SS "Public Types"
+
+.in +1c
+.ti -1c
+.RI "enum class \fBMode\fP { \fBDisabled\fP, \fBButton\fP, \fBAxisRange\fP, \fBDriveStick\fP }"
+.br
+.in -1c
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "bool \fBoperator==\fP (const \fBDeadmanBinding\fP &o) const"
+.br
+.ti -1c
+.RI "bool \fBoperator!=\fP (const \fBDeadmanBinding\fP &o) const"
+.br
+.in -1c
+.SS "Public Attributes"
+
+.in +1c
+.ti -1c
+.RI "\fBMode\fP \fBmode\fP = \fBMode::Disabled\fP"
+.br
+.ti -1c
+.RI "int \fBindex\fP = \-1"
+.br
+.RI "Button index (Button) or SDL axis index (AxisRange)\&. "
+.ti -1c
+.RI "int \fBmin\fP = 16384"
+.br
+.RI "Inclusive raw SDL range that counts as held (AxisRange)\&. "
+.ti -1c
+.RI "int \fBmax\fP = \fBrawMax\fP"
+.br
+.in -1c
+.SH "Detailed Description"
+.PP 
+Operator enable ('deadman') source for robot base motion, stored per joystick profile\&.
+.PP
+The binding only decides whether the operator currently holds the enable input\&. All transport gates stay in force: a release must be observed before a velocity lease is requested, leases exist only on the authenticated stream, commands carry a TTL and the robot-side watchdog stops on silence\&. Disabled means no motion from this profile\&. 
+.SH "Member Enumeration Documentation"
+.PP 
+.SS "enum \fBjoystick::DeadmanBinding::Mode\fP\fC [strong]\fP"
+
+.PP
+\fBEnumerator\fP
+.in +1c
+.TP
+\fB\fIDisabled \fP\fP
+.TP
+\fB\fIButton \fP\fP
+.TP
+\fB\fIAxisRange \fP\fP
+.TP
+\fB\fIDriveStick \fP\fP
+.SH "Member Function Documentation"
+.PP 
+.SS "bool joystick::DeadmanBinding::operator!= (const \fBDeadmanBinding\fP & o) const\fC [inline]\fP"
+
+.SS "bool joystick::DeadmanBinding::operator== (const \fBDeadmanBinding\fP & o) const\fC [inline]\fP"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "int joystick::DeadmanBinding::index = \-1"
+
+.PP
+Button index (Button) or SDL axis index (AxisRange)\&. 
+.SS "int joystick::DeadmanBinding::max = \fBrawMax\fP"
+
+.SS "int joystick::DeadmanBinding::min = 16384"
+
+.PP
+Inclusive raw SDL range that counts as held (AxisRange)\&. 
+.SS "\fBMode\fP joystick::DeadmanBinding::mode = \fBMode::Disabled\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

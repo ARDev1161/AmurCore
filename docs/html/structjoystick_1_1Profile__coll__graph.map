@@ -1,0 +1,6 @@
+<map id="joystick::Profile" name="joystick::Profile">
+<area shape="rect" id="node1" title=" " alt="" coords="223,307,331,413"/>
+<area shape="rect" id="node2" href="$structjoystick_1_1DeadmanBinding.html" title=" " alt="" coords="5,57,176,193"/>
+<area shape="rect" id="node3" href="$structjoystick_1_1DeviceIdentity.html" title=" " alt="" coords="200,5,355,244"/>
+<area shape="rect" id="node4" href="$structjoystick_1_1MotionMapping.html" title=" " alt="" coords="379,71,539,178"/>
+</map>

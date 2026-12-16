@@ -1,0 +1,9 @@
+<map id="AmurCore::calibDialogOpen" name="AmurCore::calibDialogOpen">
+<area shape="rect" id="node1" title=" " alt="" coords="5,42,185,69"/>
+<area shape="rect" id="node2" href="$classCamCalibrate.html#a089551de9ffe28b0a0c0f25299ce5aad" title="A calibration run was started (the worker will publish its result)." alt="" coords="241,5,407,47"/>
+<area shape="rect" id="node3" href="$classCamCalibrate.html#ad2a0800c6d7b855d1753255e6ea8dfbe" title=" " alt="" coords="233,71,415,98"/>
+<area shape="rect" id="node4" href="$classCamCalibrate.html#ae2f55b8c8599bba172589a2e6925209d" title=" " alt="" coords="463,46,637,73"/>
+<area shape="rect" id="node7" href="$classCamCalibrate.html#aef403e16f2f6f6f47b0887de7135e858" title=" " alt="" coords="477,97,623,123"/>
+<area shape="rect" id="node5" href="$classCamCalibrate.html#afe712017aab14f2552aed3b270b400a5" title=" " alt="" coords="685,39,871,80"/>
+<area shape="rect" id="node6" href="$classCalibrator.html#af2f2148de93fe59cc8e63919160fcee5" title=" " alt="" coords="919,46,1063,73"/>
+</map>

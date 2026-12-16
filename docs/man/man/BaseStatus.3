@@ -1,0 +1,58 @@
+.TH "BaseStatus" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+BaseStatus
+.SH SYNOPSIS
+.br
+.PP
+.SS "Classes"
+
+.in +1c
+.ti -1c
+.RI "struct \fBPresentation\fP"
+.br
+.in -1c
+.SS "Enumerations"
+
+.in +1c
+.ti -1c
+.RI "enum class \fBAvailability\fP { \fBDisconnected\fP, \fBStaleTransport\fP, \fBNoBase\fP, \fBNoOdometry\fP, \fBLive\fP }"
+.br
+.in -1c
+.SS "Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBAvailability\fP \fBclassify\fP (bool authenticatedNetwork, const \fBTelemetry::Receipt\fP &receipt, const Robot::Sensors &sensors, Telemetry::Clock::time_point now)"
+.br
+.ti -1c
+.RI "\fBPresentation\fP \fBpresent\fP (\fBAvailability\fP availability, const rc::api::v2::BaseState &state={})"
+.br
+.in -1c
+.SH "Enumeration Type Documentation"
+.PP 
+.SS "enum \fBBaseStatus::Availability\fP\fC [strong]\fP"
+
+.PP
+\fBEnumerator\fP
+.in +1c
+.TP
+\fB\fIDisconnected \fP\fP
+.TP
+\fB\fIStaleTransport \fP\fP
+.TP
+\fB\fINoBase \fP\fP
+.TP
+\fB\fINoOdometry \fP\fP
+.TP
+\fB\fILive \fP\fP
+.SH "Function Documentation"
+.PP 
+.SS "\fBAvailability\fP BaseStatus::classify (bool authenticatedNetwork, const \fBTelemetry::Receipt\fP & receipt, const Robot::Sensors & sensors, Telemetry::Clock::time_point now)\fC [inline]\fP"
+
+.SS "\fBPresentation\fP BaseStatus::present (\fBAvailability\fP availability, const rc::api::v2::BaseState & state = \fC{}\fP)\fC [inline]\fP"
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

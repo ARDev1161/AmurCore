@@ -1,0 +1,65 @@
+.TH "network/telemetry_receipt.h" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+network/telemetry_receipt.h
+.SH SYNOPSIS
+.br
+.PP
+\fC#include <chrono>\fP
+.br
+\fC#include <string>\fP
+.br
+\fC#include <unordered_map>\fP
+.br
+\fC#include <algorithm>\fP
+.br
+\fC#include <cstddef>\fP
+.br
+\fC#include 'network/protobuf/robot\&.pb\&.h'\fP
+.br
+
+.SS "Classes"
+
+.in +1c
+.ti -1c
+.RI "struct \fBTelemetry::Receipt\fP"
+.br
+.ti -1c
+.RI "struct \fBTelemetry::BatterySnapshot\fP"
+.br
+.ti -1c
+.RI "class \fBTelemetry::LegacyBatteryCache\fP"
+.br
+.in -1c
+.SS "Namespaces"
+
+.in +1c
+.ti -1c
+.RI " \fBTelemetry\fP"
+.br
+.in -1c
+.SS "Typedefs"
+
+.in +1c
+.ti -1c
+.RI "using \fBTelemetry::Clock\fP = std::chrono::steady_clock"
+.br
+.in -1c
+.SS "Functions"
+
+.in +1c
+.ti -1c
+.RI "std::string \fBTelemetry::discoveryAddress\fP (const std::string &peer)"
+.br
+.in -1c
+.SS "Variables"
+
+.in +1c
+.ti -1c
+.RI "constexpr auto \fBTelemetry::maxReceiptAge\fP = std::chrono::seconds(3)"
+.br
+.in -1c
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

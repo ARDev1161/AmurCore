@@ -1,0 +1,49 @@
+<map id="joystick::sanitized" name="joystick::sanitized">
+<area shape="rect" id="node1" title=" " alt="" coords="2789,419,2912,446"/>
+<area shape="rect" id="node2" href="$namespacejoystick.html#aafdda28c25068d0c7ece25025d1e1454" title=" " alt="" coords="2591,74,2741,100"/>
+<area shape="rect" id="node5" href="$namespacejoystick.html#afbf08c1e6fc2380d06787cfb40f365c8" title=" " alt="" coords="2185,251,2310,278"/>
+<area shape="rect" id="node26" href="$classJoystickDialog.html#a6755d037d2589b894c36a48d7bac47c1" title=" " alt="" coords="1425,208,1624,235"/>
+<area shape="rect" id="node31" href="$classAxisCurveWidget.html#a9e168be76bab3cf1fce98c2e24ecfc1a" title=" " alt="" coords="1927,368,2115,395"/>
+<area shape="rect" id="node32" href="$classjoystick_1_1ProfileStore.html#ae0b858d066507ce33f6f65d2c20c2f27" title=" " alt="" coords="2178,693,2317,734"/>
+<area shape="rect" id="node39" href="$classjoystick_1_1ProfileStore.html#a88fb8b4ec37444678fb207b353035275" title=" " alt="" coords="1706,1025,1845,1066"/>
+<area shape="rect" id="node41" href="$namespacejoystick.html#a2e4dfbc0e657f80732d70b3356a359a4" title=" " alt="" coords="2163,550,2332,576"/>
+<area shape="rect" id="node3" href="$axis__response__smoke_8cpp.html#ae66f6b31b5ad750f1fe042a706a4e3d4" title=" " alt="" coords="1750,91,1801,118"/>
+<area shape="rect" id="node4" href="$namespacejoystick.html#ab4b1cbd02015e766bfd5f09d67571b6a" title=" " alt="" coords="2380,99,2543,126"/>
+<area shape="rect" id="node6" href="$classNetworkController.html#aa5249487e126a65ec78219568e67e11d" title="Invites a robot by address: sends the discovery reply &quot;OK:&lt;grpc port&gt;&quot; directly to it,..." alt="" coords="1955,302,2087,344"/>
+<area shape="rect" id="node7" href="$classgrpcServer.html#a273ec0e03b66d16435a26d96d8c4c6a0" title=" " alt="" coords="1941,251,2100,278"/>
+<area shape="rect" id="node8" href="$namespacejoystick.html#adad0b896a235e4e8b95552010f519a6c" title=" " alt="" coords="1967,200,2075,227"/>
+<area shape="rect" id="node9" href="$classGetStateByJoystick.html#a25b376a018215ebfc3449309b189e6d9" title=" " alt="" coords="1707,142,1844,184"/>
+<area shape="rect" id="node11" href="$classJoystickDialog.html#aff5673f2586d3b3d946d85611b938266" title=" " alt="" coords="1672,310,1879,352"/>
+<area shape="rect" id="node29" href="$classJoystickDialog.html#a529a44a901555ed41b2cea770f1eab87" title=" " alt="" coords="1680,376,1871,417"/>
+<area shape="rect" id="node10" href="$classGetStateByJoystick.html#ac0d114fd9fe895f711ed5ca117b59e7b" title=" " alt="" coords="1453,142,1596,184"/>
+<area shape="rect" id="node12" href="$classJoystickDialog.html#adf0393cf42f55e13adcb178253c328b5" title=" " alt="" coords="685,338,876,380"/>
+<area shape="rect" id="node20" href="$classJoystickDialog.html#af58ba3c907fa23319fa6f3eeece0d5ae" title=" " alt="" coords="1427,419,1623,446"/>
+<area shape="rect" id="node25" href="$classJoystickDialog.html#a9c10690891acc2e9d4b7e9f5ab9dba69" title=" " alt="" coords="1435,318,1615,344"/>
+<area shape="rect" id="node13" href="$classJoystickDialog.html#a06414a93f888fd2efc940ad005f0d267" title=" " alt="" coords="445,309,618,350"/>
+<area shape="rect" id="node16" href="$classJoystickDialog.html#ac8f1e130269dcd340da46ab288c5d3d0" title=" " alt="" coords="444,404,619,445"/>
+<area shape="rect" id="node17" href="$classJoystickDialog.html#ad6a726f783c5e976d1e26f83005c3604" title=" " alt="" coords="453,622,609,648"/>
+<area shape="rect" id="node19" href="$classJoystickDialog.html#a949a6ed018e99f8e4528bcaaea4f109c" title=" " alt="" coords="440,571,623,598"/>
+<area shape="rect" id="node14" href="$classJoystickDialog.html#a95b93c7304ef366378ad5e5dcb2d18b5" title=" " alt="" coords="225,571,377,598"/>
+<area shape="rect" id="node15" href="$classJoystickDialog.html#ac4209b1e480616bb18d9959cdcd6b630" title=" " alt="" coords="5,646,165,688"/>
+<area shape="rect" id="node18" href="$classJoystickDialog.html#afccb6e9038da7ed1e97bd0eefce061da" title=" " alt="" coords="213,694,389,720"/>
+<area shape="rect" id="node21" href="$classJoystickDialog.html#a5afa93d09cdc2bacf878021e66693d07" title=" " alt="" coords="936,571,1131,598"/>
+<area shape="rect" id="node22" href="$classJoystickDialog.html#ad86930a0911430a65ad957c923cf925c" title=" " alt="" coords="681,520,880,547"/>
+<area shape="rect" id="node23" href="$classJoystickDialog.html#ae9bcded22638edc80bba1eec67c20f4d" title=" " alt="" coords="443,672,619,699"/>
+<area shape="rect" id="node24" href="$classJoystickDialog.html#a8fe3c6a36d08e2107ea7c87b19e8c21c" title=" " alt="" coords="446,825,617,866"/>
+<area shape="rect" id="node27" href="$classJoystickDialog.html#ac23f48d23c486033e08329817c50a9cc" title=" " alt="" coords="1179,84,1377,111"/>
+<area shape="rect" id="node28" href="$classJoystickDialog.html#ac2a208a47d1798a9a069a2f2d03dde66" title=" " alt="" coords="1191,135,1365,162"/>
+<area shape="rect" id="node30" href="$classJoystickDialog.html#a446a4ec2af7db5e2efae716149777126" title=" " alt="" coords="693,404,868,445"/>
+<area shape="rect" id="node33" href="$classjoystick_1_1ProfileStore.html#a61ec1df1a71ef07fcfc02cb2ccd64211" title=" " alt="" coords="1951,638,2090,680"/>
+<area shape="rect" id="node35" href="$joystick__profile__smoke_8cpp.html#a3c04138a5bfe5d72780bb7e82a18e627" title=" " alt="" coords="1499,806,1550,832"/>
+<area shape="rect" id="node36" href="$classjoystick_1_1ProfileStore.html#ab203fd2943b03bac796daac91580e700" title=" " alt="" coords="1951,849,2090,890"/>
+<area shape="rect" id="node34" href="$classJoystickDialog.html#a7298deaaf481643c77f5885291642fc6" title=" " alt="" coords="1684,603,1867,630"/>
+<area shape="rect" id="node37" href="$classjoystick_1_1ProfileStore.html#a153345ed1e281e915d3a0565d75fcd4c" title=" " alt="" coords="1706,908,1845,949"/>
+<area shape="rect" id="node38" href="$classJoystickDialog.html#ab928f8304ff0d72e46e280c9f2b2c13a" title=" " alt="" coords="439,774,623,800"/>
+<area shape="rect" id="node40" href="$classJoystickDialog.html#ad5ccd9aa901826b3f835060762c26793" title=" " alt="" coords="947,774,1119,800"/>
+<area shape="rect" id="node42" href="$classJoystickDialog.html#a10db4ce8437bbbeec6698361144b5448" title=" " alt="" coords="1928,542,2113,584"/>
+<area shape="rect" id="node43" href="$classJoystickDialog.html#a2bf144afdad65d5abc45269c0e50953e" title=" " alt="" coords="1682,454,1869,496"/>
+<area shape="rect" id="node44" href="$classJoystickDialog.html#ac55b089d6f42e4d36bd196cc4c80fc96" title=" " alt="" coords="673,824,888,851"/>
+<area shape="rect" id="node47" href="$classJoystickDialog.html#aa78fb9e4ab096283f4eea3987f37dd12" title=" " alt="" coords="675,774,886,800"/>
+<area shape="rect" id="node45" href="$classJoystickDialog.html#a1e94fa5538ffd2015d2000f8de11a65e" title=" " alt="" coords="440,723,623,750"/>
+<area shape="rect" id="node46" href="$classJoystickDialog.html#a6f950b60d8d32104598000c2b6416847" title=" " alt="" coords="437,890,625,932"/>
+</map>

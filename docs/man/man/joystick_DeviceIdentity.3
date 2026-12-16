@@ -1,0 +1,91 @@
+.TH "joystick::DeviceIdentity" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+joystick::DeviceIdentity
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <joystickprofile\&.h>\fP
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "bool \fBvalid\fP () const"
+.br
+.ti -1c
+.RI "QString \fBkey\fP () const"
+.br
+.ti -1c
+.RI "QString \fBlegacyKey\fP () const"
+.br
+.ti -1c
+.RI "bool \fBsameDevice\fP (const \fBDeviceIdentity\fP &other) const"
+.br
+.ti -1c
+.RI "bool \fBsameLayout\fP (const \fBDeviceIdentity\fP &other) const"
+.br
+.in -1c
+.SS "Public Attributes"
+
+.in +1c
+.ti -1c
+.RI "QString \fBname\fP"
+.br
+.ti -1c
+.RI "QString \fBguid\fP"
+.br
+.ti -1c
+.RI "int \fBvendorId\fP = 0"
+.br
+.ti -1c
+.RI "int \fBproductId\fP = 0"
+.br
+.ti -1c
+.RI "QString \fBserial\fP"
+.br
+.ti -1c
+.RI "int \fBaxes\fP = \-1"
+.br
+.ti -1c
+.RI "int \fBbuttons\fP = \-1"
+.br
+.ti -1c
+.RI "int \fBhats\fP = \-1"
+.br
+.in -1c
+.SH "Member Function Documentation"
+.PP 
+.SS "QString joystick::DeviceIdentity::key () const"
+
+.SS "QString joystick::DeviceIdentity::legacyKey () const"
+
+.SS "bool joystick::DeviceIdentity::sameDevice (const \fBDeviceIdentity\fP & other) const"
+
+.SS "bool joystick::DeviceIdentity::sameLayout (const \fBDeviceIdentity\fP & other) const"
+
+.SS "bool joystick::DeviceIdentity::valid () const"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "int joystick::DeviceIdentity::axes = \-1"
+
+.SS "int joystick::DeviceIdentity::buttons = \-1"
+
+.SS "QString joystick::DeviceIdentity::guid"
+
+.SS "int joystick::DeviceIdentity::hats = \-1"
+
+.SS "QString joystick::DeviceIdentity::name"
+
+.SS "int joystick::DeviceIdentity::productId = 0"
+
+.SS "QString joystick::DeviceIdentity::serial"
+
+.SS "int joystick::DeviceIdentity::vendorId = 0"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

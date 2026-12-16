@@ -1,0 +1,55 @@
+.TH "logic/basestatus.h" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+logic/basestatus.h
+.SH SYNOPSIS
+.br
+.PP
+\fC#include <QCoreApplication>\fP
+.br
+\fC#include <QString>\fP
+.br
+\fC#include <QStringList>\fP
+.br
+\fC#include <cmath>\fP
+.br
+\fC#include 'network/telemetry_receipt\&.h'\fP
+.br
+\fC#include 'network/protobuf/rc_api_v2\&.pb\&.h'\fP
+.br
+
+.SS "Classes"
+
+.in +1c
+.ti -1c
+.RI "struct \fBBaseStatus::Presentation\fP"
+.br
+.in -1c
+.SS "Namespaces"
+
+.in +1c
+.ti -1c
+.RI " \fBBaseStatus\fP"
+.br
+.in -1c
+.SS "Enumerations"
+
+.in +1c
+.ti -1c
+.RI "enum class \fBBaseStatus::Availability\fP { \fBBaseStatus::Disconnected\fP, \fBBaseStatus::StaleTransport\fP, \fBBaseStatus::NoBase\fP, \fBBaseStatus::NoOdometry\fP, \fBBaseStatus::Live\fP }"
+.br
+.in -1c
+.SS "Functions"
+
+.in +1c
+.ti -1c
+.RI "Availability \fBBaseStatus::classify\fP (bool authenticatedNetwork, const \fBTelemetry::Receipt\fP &receipt, const Robot::Sensors &sensors, Telemetry::Clock::time_point now)"
+.br
+.ti -1c
+.RI "Presentation \fBBaseStatus::present\fP (Availability availability, const rc::api::v2::BaseState &state={})"
+.br
+.in -1c
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

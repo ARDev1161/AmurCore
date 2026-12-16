@@ -1,0 +1,44 @@
+.TH "rc::transport" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+rc::transport
+.SH SYNOPSIS
+.br
+.PP
+.SS "Classes"
+
+.in +1c
+.ti -1c
+.RI "struct \fBTlsMaterial\fP"
+.br
+.in -1c
+.SS "Functions"
+
+.in +1c
+.ti -1c
+.RI "std::string \fBreadPem\fP (const std::string &path)"
+.br
+.ti -1c
+.RI "std::optional< \fBTlsMaterial\fP > \fBloadTlsMaterial\fP (\fBConfigProcessor\fP &config)"
+.br
+.ti -1c
+.RI "std::shared_ptr< grpc::ServerCredentials > \fBmakeTlsServerCredentials\fP (const \fBTlsMaterial\fP &tls)"
+.br
+.ti -1c
+.RI "std::shared_ptr< grpc::ChannelCredentials > \fBmakeTlsChannelCredentials\fP (const \fBTlsMaterial\fP &tls)"
+.br
+.in -1c
+.SH "Function Documentation"
+.PP 
+.SS "std::optional<\fBTlsMaterial\fP> rc::transport::loadTlsMaterial (\fBConfigProcessor\fP & config)\fC [inline]\fP"
+
+.SS "std::shared_ptr<grpc::ChannelCredentials> rc::transport::makeTlsChannelCredentials (const \fBTlsMaterial\fP & tls)\fC [inline]\fP"
+
+.SS "std::shared_ptr<grpc::ServerCredentials> rc::transport::makeTlsServerCredentials (const \fBTlsMaterial\fP & tls)\fC [inline]\fP"
+
+.SS "std::string rc::transport::readPem (const std::string & path)\fC [inline]\fP"
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

@@ -1,0 +1,471 @@
+.TH "JoystickDialog" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+JoystickDialog
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <joystickdialog\&.h>\fP
+.PP
+Inherits QDialog\&.
+.SS "Public Slots"
+
+.in +1c
+.ti -1c
+.RI "void \fBaccept\fP () override"
+.br
+.ti -1c
+.RI "void \fBreject\fP () override"
+.br
+.in -1c
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBJoystickDialog\fP (const std::shared_ptr< \fBJoyState\fP > state, QWidget *parent=nullptr)"
+.br
+.ti -1c
+.RI "\fB~JoystickDialog\fP () override=default"
+.br
+.in -1c
+.SS "Protected Member Functions"
+
+.in +1c
+.ti -1c
+.RI "void \fBshowEvent\fP (QShowEvent *event) override"
+.br
+.in -1c
+.SS "Private Slots"
+
+.in +1c
+.ti -1c
+.RI "void \fBconnectToJoystick\fP ()"
+.br
+.ti -1c
+.RI "void \fBdisconnectFromJoystick\fP ()"
+.br
+.ti -1c
+.RI "void \fBscanJoystickDevice\fP ()"
+.br
+.ti -1c
+.RI "void \fBrefreshDeviceList\fP ()"
+.br
+.ti -1c
+.RI "void \fBupdatePreview\fP ()"
+.br
+.ti -1c
+.RI "void \fBselectRateAxis\fP (int index)"
+.br
+.ti -1c
+.RI "void \fBstoreRates\fP ()"
+.br
+.in -1c
+.SS "Private Member Functions"
+
+.in +1c
+.ti -1c
+.RI "void \fBbuildUi\fP ()"
+.br
+.ti -1c
+.RI "QWidget * \fBbuildRobotControlTab\fP ()"
+.br
+.ti -1c
+.RI "void \fBloadDeadmanEditors\fP ()"
+.br
+.ti -1c
+.RI "void \fBstoreDeadman\fP ()"
+.br
+.ti -1c
+.RI "void \fBupdateDeadmanPreview\fP ()"
+.br
+.ti -1c
+.RI "void \fBloadMotionEditors\fP ()"
+.br
+.ti -1c
+.RI "void \fBstoreMotion\fP ()"
+.br
+.ti -1c
+.RI "void \fBupdateMotionPreview\fP ()"
+.br
+.ti -1c
+.RI "void \fBsetDialog\fP ()"
+.br
+.ti -1c
+.RI "bool \fBloadJoy\fP (int id)"
+.br
+.ti -1c
+.RI "void \fBbuildAxisRows\fP ()"
+.br
+.ti -1c
+.RI "void \fBupdateRatesLegend\fP ()"
+.br
+.ti -1c
+.RI "void \fBloadProfile\fP ()"
+.br
+.ti -1c
+.RI "void \fBrefreshProfileList\fP ()"
+.br
+.ti -1c
+.RI "void \fBupdateProfileStatus\fP ()"
+.br
+.ti -1c
+.RI "void \fBcommitEditors\fP ()"
+.br
+.ti -1c
+.RI "bool \fBhasUnsavedChanges\fP () const"
+.br
+.ti -1c
+.RI "bool \fBconfirmDiscard\fP ()"
+.br
+.ti -1c
+.RI "void \fBselectProfile\fP (int index)"
+.br
+.ti -1c
+.RI "void \fBsaveProfile\fP (bool asNew)"
+.br
+.ti -1c
+.RI "void \fBdeleteProfile\fP ()"
+.br
+.ti -1c
+.RI "void \fBimportProfile\fP ()"
+.br
+.ti -1c
+.RI "void \fBexportProfile\fP ()"
+.br
+.ti -1c
+.RI "void \fBsetDefaultProfile\fP ()"
+.br
+.ti -1c
+.RI "void \fBshowProfileError\fP (const QString &error)"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "std::shared_ptr< \fBJoyState\fP > \fBjoyState\fP"
+.br
+.ti -1c
+.RI "\fBVJoystickAdapter\fP * \fBjoyAdapter\fP = nullptr"
+.br
+.ti -1c
+.RI "QVector< \fBjoystick::AxisResponse\fP > \fBdraft\fP"
+.br
+.ti -1c
+.RI "\fBjoystick::ProfileStore\fP \fBprofileStore\fP"
+.br
+.ti -1c
+.RI "\fBjoystick::DeviceIdentity\fP \fBdeviceIdentity\fP"
+.br
+.ti -1c
+.RI "QVector< \fBjoystick::Profile\fP > \fBcatalog\fP"
+.br
+.ti -1c
+.RI "QString \fBselectedProfileId\fP"
+.br
+.ti -1c
+.RI "QString \fBdefaultProfileId\fP"
+.br
+.ti -1c
+.RI "QVector< \fBjoystick::AxisResponse\fP > \fBsavedResponses\fP"
+.br
+.ti -1c
+.RI "\fBjoystick::DeadmanBinding\fP \fBdraftDeadman\fP"
+.br
+.ti -1c
+.RI "\fBjoystick::DeadmanBinding\fP \fBsavedDeadman\fP"
+.br
+.ti -1c
+.RI "\fBjoystick::MotionMapping\fP \fBdraftMotion\fP"
+.br
+.ti -1c
+.RI "\fBjoystick::MotionMapping\fP \fBsavedMotion\fP"
+.br
+.ti -1c
+.RI "QComboBox * \fBdeviceCombo\fP = nullptr"
+.br
+.ti -1c
+.RI "QPushButton * \fBconnectButton\fP = nullptr"
+.br
+.ti -1c
+.RI "QPushButton * \fBdisconnectButton\fP = nullptr"
+.br
+.ti -1c
+.RI "QPushButton * \fBrescanButton\fP = nullptr"
+.br
+.ti -1c
+.RI "QLabel * \fBdeviceInfo\fP = nullptr"
+.br
+.ti -1c
+.RI "QComboBox * \fBprofileCombo\fP = nullptr"
+.br
+.ti -1c
+.RI "QPushButton * \fBsaveButton\fP = nullptr"
+.br
+.ti -1c
+.RI "QPushButton * \fBsaveAsButton\fP = nullptr"
+.br
+.ti -1c
+.RI "QPushButton * \fBdeleteButton\fP = nullptr"
+.br
+.ti -1c
+.RI "QPushButton * \fBexportButton\fP = nullptr"
+.br
+.ti -1c
+.RI "QPushButton * \fBdefaultButton\fP = nullptr"
+.br
+.ti -1c
+.RI "QLabel * \fBbuttonsInfo\fP = nullptr"
+.br
+.ti -1c
+.RI "QTableWidget * \fBaxesTable\fP = nullptr"
+.br
+.ti -1c
+.RI "QComboBox * \fBrateAxis\fP = nullptr"
+.br
+.ti -1c
+.RI "QSpinBox * \fBcenterRate\fP = nullptr"
+.br
+.ti -1c
+.RI "QSpinBox * \fBmaxRate\fP = nullptr"
+.br
+.ti -1c
+.RI "QSpinBox * \fBexpo\fP = nullptr"
+.br
+.ti -1c
+.RI "\fBAxisCurveWidget\fP * \fBcurve\fP = nullptr"
+.br
+.ti -1c
+.RI "QLabel * \fBratesLegend\fP = nullptr"
+.br
+.ti -1c
+.RI "QTabWidget * \fBtabs\fP = nullptr"
+.br
+.ti -1c
+.RI "QComboBox * \fBdeadmanMode\fP = nullptr"
+.br
+.ti -1c
+.RI "QLabel * \fBdeadmanIndexLabel\fP = nullptr"
+.br
+.ti -1c
+.RI "QSpinBox * \fBdeadmanIndex\fP = nullptr"
+.br
+.ti -1c
+.RI "QSpinBox * \fBdeadmanMin\fP = nullptr"
+.br
+.ti -1c
+.RI "QSpinBox * \fBdeadmanMax\fP = nullptr"
+.br
+.ti -1c
+.RI "QPushButton * \fBdeadmanCapture\fP = nullptr"
+.br
+.ti -1c
+.RI "QLabel * \fBdeadmanRangeLabel\fP = nullptr"
+.br
+.ti -1c
+.RI "QWidget * \fBdeadmanRangeBox\fP = nullptr"
+.br
+.ti -1c
+.RI "QLabel * \fBdeadmanHint\fP = nullptr"
+.br
+.ti -1c
+.RI "QLabel * \fBdeadmanStatus\fP = nullptr"
+.br
+.ti -1c
+.RI "QCheckBox * \fBmotionCustom\fP = nullptr"
+.br
+.ti -1c
+.RI "QPushButton * \fBmotionReset\fP = nullptr"
+.br
+.ti -1c
+.RI "QTableWidget * \fBmotionTable\fP = nullptr"
+.br
+.ti -1c
+.RI "QLabel * \fBmotionHint\fP = nullptr"
+.br
+.ti -1c
+.RI "QTimer * \fBpreviewTimer\fP = nullptr"
+.br
+.in -1c
+.SH "Constructor & Destructor Documentation"
+.PP 
+.SS "JoystickDialog::JoystickDialog (const std::shared_ptr< \fBJoyState\fP > state, QWidget * parent = \fCnullptr\fP)\fC [explicit]\fP"
+
+.SS "JoystickDialog::~JoystickDialog ()\fC [override]\fP, \fC [default]\fP"
+
+.SH "Member Function Documentation"
+.PP 
+.SS "void JoystickDialog::accept ()\fC [override]\fP, \fC [slot]\fP"
+
+.SS "void JoystickDialog::buildAxisRows ()\fC [private]\fP"
+
+.SS "QWidget * JoystickDialog::buildRobotControlTab ()\fC [private]\fP"
+
+.SS "void JoystickDialog::buildUi ()\fC [private]\fP"
+
+.SS "void JoystickDialog::commitEditors ()\fC [private]\fP"
+
+.SS "bool JoystickDialog::confirmDiscard ()\fC [private]\fP"
+
+.SS "void JoystickDialog::connectToJoystick ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void JoystickDialog::deleteProfile ()\fC [private]\fP"
+
+.SS "void JoystickDialog::disconnectFromJoystick ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void JoystickDialog::exportProfile ()\fC [private]\fP"
+
+.SS "bool JoystickDialog::hasUnsavedChanges () const\fC [private]\fP"
+
+.SS "void JoystickDialog::importProfile ()\fC [private]\fP"
+
+.SS "void JoystickDialog::loadDeadmanEditors ()\fC [private]\fP"
+
+.SS "bool JoystickDialog::loadJoy (int id)\fC [private]\fP"
+
+.SS "void JoystickDialog::loadMotionEditors ()\fC [private]\fP"
+
+.SS "void JoystickDialog::loadProfile ()\fC [private]\fP"
+
+.SS "void JoystickDialog::refreshDeviceList ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void JoystickDialog::refreshProfileList ()\fC [private]\fP"
+
+.SS "void JoystickDialog::reject ()\fC [override]\fP, \fC [slot]\fP"
+
+.SS "void JoystickDialog::saveProfile (bool asNew)\fC [private]\fP"
+
+.SS "void JoystickDialog::scanJoystickDevice ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void JoystickDialog::selectProfile (int index)\fC [private]\fP"
+
+.SS "void JoystickDialog::selectRateAxis (int index)\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void JoystickDialog::setDefaultProfile ()\fC [private]\fP"
+
+.SS "void JoystickDialog::setDialog ()\fC [private]\fP"
+
+.SS "void JoystickDialog::showEvent (QShowEvent * event)\fC [override]\fP, \fC [protected]\fP"
+
+.SS "void JoystickDialog::showProfileError (const QString & error)\fC [private]\fP"
+
+.SS "void JoystickDialog::storeDeadman ()\fC [private]\fP"
+
+.SS "void JoystickDialog::storeMotion ()\fC [private]\fP"
+
+.SS "void JoystickDialog::storeRates ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void JoystickDialog::updateDeadmanPreview ()\fC [private]\fP"
+
+.SS "void JoystickDialog::updateMotionPreview ()\fC [private]\fP"
+
+.SS "void JoystickDialog::updatePreview ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void JoystickDialog::updateProfileStatus ()\fC [private]\fP"
+
+.SS "void JoystickDialog::updateRatesLegend ()\fC [private]\fP"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "QTableWidget* JoystickDialog::axesTable = nullptr\fC [private]\fP"
+
+.SS "QLabel* JoystickDialog::buttonsInfo = nullptr\fC [private]\fP"
+
+.SS "QVector<\fBjoystick::Profile\fP> JoystickDialog::catalog\fC [private]\fP"
+
+.SS "QSpinBox* JoystickDialog::centerRate = nullptr\fC [private]\fP"
+
+.SS "QPushButton* JoystickDialog::connectButton = nullptr\fC [private]\fP"
+
+.SS "\fBAxisCurveWidget\fP* JoystickDialog::curve = nullptr\fC [private]\fP"
+
+.SS "QPushButton* JoystickDialog::deadmanCapture = nullptr\fC [private]\fP"
+
+.SS "QLabel* JoystickDialog::deadmanHint = nullptr\fC [private]\fP"
+
+.SS "QSpinBox* JoystickDialog::deadmanIndex = nullptr\fC [private]\fP"
+
+.SS "QLabel* JoystickDialog::deadmanIndexLabel = nullptr\fC [private]\fP"
+
+.SS "QSpinBox* JoystickDialog::deadmanMax = nullptr\fC [private]\fP"
+
+.SS "QSpinBox* JoystickDialog::deadmanMin = nullptr\fC [private]\fP"
+
+.SS "QComboBox* JoystickDialog::deadmanMode = nullptr\fC [private]\fP"
+
+.SS "QWidget* JoystickDialog::deadmanRangeBox = nullptr\fC [private]\fP"
+
+.SS "QLabel* JoystickDialog::deadmanRangeLabel = nullptr\fC [private]\fP"
+
+.SS "QLabel* JoystickDialog::deadmanStatus = nullptr\fC [private]\fP"
+
+.SS "QPushButton* JoystickDialog::defaultButton = nullptr\fC [private]\fP"
+
+.SS "QString JoystickDialog::defaultProfileId\fC [private]\fP"
+
+.SS "QPushButton* JoystickDialog::deleteButton = nullptr\fC [private]\fP"
+
+.SS "QComboBox* JoystickDialog::deviceCombo = nullptr\fC [private]\fP"
+
+.SS "\fBjoystick::DeviceIdentity\fP JoystickDialog::deviceIdentity\fC [private]\fP"
+
+.SS "QLabel* JoystickDialog::deviceInfo = nullptr\fC [private]\fP"
+
+.SS "QPushButton* JoystickDialog::disconnectButton = nullptr\fC [private]\fP"
+
+.SS "QVector<\fBjoystick::AxisResponse\fP> JoystickDialog::draft\fC [private]\fP"
+
+.SS "\fBjoystick::DeadmanBinding\fP JoystickDialog::draftDeadman\fC [private]\fP"
+
+.SS "\fBjoystick::MotionMapping\fP JoystickDialog::draftMotion\fC [private]\fP"
+
+.SS "QSpinBox* JoystickDialog::expo = nullptr\fC [private]\fP"
+
+.SS "QPushButton* JoystickDialog::exportButton = nullptr\fC [private]\fP"
+
+.SS "\fBVJoystickAdapter\fP* JoystickDialog::joyAdapter = nullptr\fC [private]\fP"
+
+.SS "std::shared_ptr<\fBJoyState\fP> JoystickDialog::joyState\fC [private]\fP"
+
+.SS "QSpinBox* JoystickDialog::maxRate = nullptr\fC [private]\fP"
+
+.SS "QCheckBox* JoystickDialog::motionCustom = nullptr\fC [private]\fP"
+
+.SS "QLabel* JoystickDialog::motionHint = nullptr\fC [private]\fP"
+
+.SS "QPushButton* JoystickDialog::motionReset = nullptr\fC [private]\fP"
+
+.SS "QTableWidget* JoystickDialog::motionTable = nullptr\fC [private]\fP"
+
+.SS "QTimer* JoystickDialog::previewTimer = nullptr\fC [private]\fP"
+
+.SS "QComboBox* JoystickDialog::profileCombo = nullptr\fC [private]\fP"
+
+.SS "\fBjoystick::ProfileStore\fP JoystickDialog::profileStore\fC [private]\fP"
+
+.SS "QComboBox* JoystickDialog::rateAxis = nullptr\fC [private]\fP"
+
+.SS "QLabel* JoystickDialog::ratesLegend = nullptr\fC [private]\fP"
+
+.SS "QPushButton* JoystickDialog::rescanButton = nullptr\fC [private]\fP"
+
+.SS "QPushButton* JoystickDialog::saveAsButton = nullptr\fC [private]\fP"
+
+.SS "QPushButton* JoystickDialog::saveButton = nullptr\fC [private]\fP"
+
+.SS "\fBjoystick::DeadmanBinding\fP JoystickDialog::savedDeadman\fC [private]\fP"
+
+.SS "\fBjoystick::MotionMapping\fP JoystickDialog::savedMotion\fC [private]\fP"
+
+.SS "QVector<\fBjoystick::AxisResponse\fP> JoystickDialog::savedResponses\fC [private]\fP"
+
+.SS "QString JoystickDialog::selectedProfileId\fC [private]\fP"
+
+.SS "QTabWidget* JoystickDialog::tabs = nullptr\fC [private]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

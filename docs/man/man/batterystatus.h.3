@@ -1,0 +1,34 @@
+.TH "logic/batterystatus.h" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+logic/batterystatus.h
+.SH SYNOPSIS
+.br
+.PP
+\fC#include <cmath>\fP
+.br
+\fC#include <QString>\fP
+.br
+\fC#include 'network/protobuf/power\&.pb\&.h'\fP
+.br
+
+.SS "Functions"
+
+.in +1c
+.ti -1c
+.RI "double \fBbatteryChargeFraction\fP (const Power::BatteryState &battery)"
+.br
+.ti -1c
+.RI "QString \fBbatteryStatusText\fP (const Power::BatteryState &battery)"
+.br
+.in -1c
+.SH "Function Documentation"
+.PP 
+.SS "double batteryChargeFraction (const Power::BatteryState & battery)\fC [inline]\fP"
+
+.SS "QString batteryStatusText (const Power::BatteryState & battery)\fC [inline]\fP"
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

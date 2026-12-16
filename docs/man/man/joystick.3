@@ -1,0 +1,188 @@
+.TH "joystick" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+joystick
+.SH SYNOPSIS
+.br
+.PP
+.SS "Classes"
+
+.in +1c
+.ti -1c
+.RI "struct \fBAxisResponse\fP"
+.br
+.ti -1c
+.RI "struct \fBCenteredInput\fP"
+.br
+.ti -1c
+.RI "struct \fBDeadmanBinding\fP"
+.br
+.ti -1c
+.RI "struct \fBDeviceIdentity\fP"
+.br
+.ti -1c
+.RI "struct \fBProfile\fP"
+.br
+.ti -1c
+.RI "class \fBProfileStore\fP"
+.br
+.ti -1c
+.RI "struct \fBMotionAxisBinding\fP"
+.br
+.ti -1c
+.RI "struct \fBMotionMapping\fP"
+.br
+.in -1c
+.SS "Enumerations"
+
+.in +1c
+.ti -1c
+.RI "enum \fBMotionDof\fP { \fBLinearX\fP, \fBLinearY\fP, \fBLinearZ\fP, \fBAngularX\fP, \fBAngularY\fP, \fBAngularZ\fP, \fBMotionDofCount\fP }"
+.br
+.in -1c
+.SS "Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBAxisResponse\fP \fBdefaultResponse\fP (int axis)"
+.br
+.ti -1c
+.RI "\fBAxisResponse\fP \fBsanitized\fP (\fBAxisResponse\fP c)"
+.br
+.ti -1c
+.RI "\fBCenteredInput\fP \fBcenteredInput\fP (int raw, \fBAxisResponse\fP c)"
+.br
+.ti -1c
+.RI "double \fBnormalizedInput\fP (int raw, \fBAxisResponse\fP c)"
+.br
+.ti -1c
+.RI "double \fBresponse\fP (int raw, \fBAxisResponse\fP c)"
+.br
+.ti -1c
+.RI "int \fBoutput\fP (int raw, \fBAxisResponse\fP c)"
+.br
+.ti -1c
+.RI "QString \fBdeadmanModeKey\fP (\fBDeadmanBinding::Mode\fP mode)"
+.br
+.ti -1c
+.RI "bool \fBdeadmanModeFromKey\fP (const QString &key, \fBDeadmanBinding::Mode\fP &mode)"
+.br
+.ti -1c
+.RI "bool \fBdeadmanValid\fP (const \fBDeadmanBinding\fP &b, int axes, int buttons)"
+.br
+.ti -1c
+.RI "bool \fBdeadmanHeld\fP (const \fBDeadmanBinding\fP &b, const QVector< bool > &buttons, const QVector< int > &rawAxes, bool driveDeflected)"
+.br
+.ti -1c
+.RI "bool \fBsameResponses\fP (const QVector< \fBAxisResponse\fP > &a, const QVector< \fBAxisResponse\fP > &b)"
+.br
+.ti -1c
+.RI "QVector< \fBAxisResponse\fP > \fBdefaultResponses\fP (int count)"
+.br
+.ti -1c
+.RI "QString \fBmotionDofKey\fP (int dof)"
+.br
+.ti -1c
+.RI "int \fBmotionDofFromKey\fP (const QString &key)"
+.br
+.ti -1c
+.RI "\fBMotionMapping\fP \fBdefaultCustomMapping\fP ()"
+.br
+.ti -1c
+.RI "bool \fBmotionValid\fP (const \fBMotionMapping\fP &m, int axes)"
+.br
+.ti -1c
+.RI "int \fBmotionValue\fP (const \fBMotionAxisBinding\fP &b, const QVector< int > &processedAxes)"
+.br
+.ti -1c
+.RI "bool \fBmotionDeflected\fP (const \fBMotionMapping\fP &m, const QVector< int > &processedAxes)"
+.br
+.in -1c
+.SS "Variables"
+
+.in +1c
+.ti -1c
+.RI "constexpr int \fBrawMin\fP = \-32768"
+.br
+.ti -1c
+.RI "constexpr int \fBrawMax\fP = 32767"
+.br
+.ti -1c
+.RI "constexpr int \fBoutputMax\fP = 32767"
+.br
+.in -1c
+.SH "Enumeration Type Documentation"
+.PP 
+.SS "enum \fBjoystick::MotionDof\fP"
+Joystick-to-robot velocity mapping, stored per joystick profile\&.
+.PP
+Six robot DoF in rc_api_v2 VelocityAxis order (LINEAR_X\&.\&.ANGULAR_Z = 1\&.\&.6)\&. Each one takes a processed (calibrated, dead-zoned, rate-shaped) SDL axis, optionally inverted, or is off\&. Only the axes the robot advertises in robot_info\&.base\&.axis_limits are ever commanded; the rest stay zero\&. The mapping changes no safety gate: deadman, lease, TTL and watchdog apply unchanged\&.
+.PP
+custom == false keeps the built-in automatic mapping (left stick Y -> linear\&.x, left stick X -> angular\&.z; on bases with linear\&.y: left X -> linear\&.y, right X -> angular\&.z)\&. 
+.PP
+\fBEnumerator\fP
+.in +1c
+.TP
+\fB\fILinearX \fP\fP
+.TP
+\fB\fILinearY \fP\fP
+.TP
+\fB\fILinearZ \fP\fP
+.TP
+\fB\fIAngularX \fP\fP
+.TP
+\fB\fIAngularY \fP\fP
+.TP
+\fB\fIAngularZ \fP\fP
+.TP
+\fB\fIMotionDofCount \fP\fP
+.SH "Function Documentation"
+.PP 
+.SS "\fBCenteredInput\fP joystick::centeredInput (int raw, \fBAxisResponse\fP c)\fC [inline]\fP"
+
+.SS "bool joystick::deadmanHeld (const \fBDeadmanBinding\fP & b, const QVector< bool > & buttons, const QVector< int > & rawAxes, bool driveDeflected)\fC [inline]\fP"
+Whether the operator holds the enable input in this sample\&. AxisRange uses the raw (uncalibrated) axis so a switch reported as an axis keeps its physical positions\&. DriveStick: any processed drive-axis deflection (after the profile dead zone) is held\&. 
+.SS "bool joystick::deadmanModeFromKey (const QString & key, \fBDeadmanBinding::Mode\fP & mode)\fC [inline]\fP"
+
+.SS "QString joystick::deadmanModeKey (\fBDeadmanBinding::Mode\fP mode)\fC [inline]\fP"
+
+.SS "bool joystick::deadmanValid (const \fBDeadmanBinding\fP & b, int axes, int buttons)\fC [inline]\fP"
+True when the binding is complete for a device with the given input counts\&. 
+.SS "\fBMotionMapping\fP joystick::defaultCustomMapping ()\fC [inline]\fP"
+Starting point for a custom mapping: the automatic differential-drive layout made explicit\&. 
+.SS "\fBAxisResponse\fP joystick::defaultResponse (int axis)\fC [inline]\fP"
+
+.SS "QVector< \fBAxisResponse\fP > joystick::defaultResponses (int count)"
+
+.SS "bool joystick::motionDeflected (const \fBMotionMapping\fP & m, const QVector< int > & processedAxes)\fC [inline]\fP"
+Any enabled DoF deflected beyond its dead zone (custom mappings only)\&. 
+.SS "int joystick::motionDofFromKey (const QString & key)\fC [inline]\fP"
+
+.SS "QString joystick::motionDofKey (int dof)\fC [inline]\fP"
+
+.SS "bool joystick::motionValid (const \fBMotionMapping\fP & m, int axes)\fC [inline]\fP"
+True when every enabled DoF names an existing axis of a device with \fCaxes\fP axes\&. 
+.SS "int joystick::motionValue (const \fBMotionAxisBinding\fP & b, const QVector< int > & processedAxes)\fC [inline]\fP"
+Signed processed value (−32767\&.\&.32767) for one DoF, or 0 when off / out of range\&. 
+.SS "double joystick::normalizedInput (int raw, \fBAxisResponse\fP c)\fC [inline]\fP"
+
+.SS "int joystick::output (int raw, \fBAxisResponse\fP c)\fC [inline]\fP"
+
+.SS "double joystick::response (int raw, \fBAxisResponse\fP c)\fC [inline]\fP"
+
+.SS "bool joystick::sameResponses (const QVector< \fBAxisResponse\fP > & a, const QVector< \fBAxisResponse\fP > & b)"
+
+.SS "\fBAxisResponse\fP joystick::sanitized (\fBAxisResponse\fP c)\fC [inline]\fP"
+
+.SH "Variable Documentation"
+.PP 
+.SS "constexpr int joystick::outputMax = 32767\fC [constexpr]\fP"
+
+.SS "constexpr int joystick::rawMax = 32767\fC [constexpr]\fP"
+
+.SS "constexpr int joystick::rawMin = \-32768\fC [constexpr]\fP"
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

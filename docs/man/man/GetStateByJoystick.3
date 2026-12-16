@@ -1,0 +1,104 @@
+.TH "GetStateByJoystick" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+GetStateByJoystick
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <getstatebyjoy\&.h>\fP
+.PP
+Inherits QObject\&.
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBGetStateByJoystick\fP (const std::shared_ptr< \fBJoyState\fP > state, std::uint64_t generation, QObject *parent=nullptr)"
+.br
+.ti -1c
+.RI "\fB~GetStateByJoystick\fP ()"
+.br
+.ti -1c
+.RI "void \fBstop\fP ()"
+.br
+.in -1c
+.SS "Private Types"
+
+.in +1c
+.ti -1c
+.RI "enum { \fBMAX_JOYSTICK_BUTTONS\fP = 30 }"
+.br
+.in -1c
+.SS "Private Slots"
+
+.in +1c
+.ti -1c
+.RI "void \fBpoll\fP ()"
+.br
+.in -1c
+.SS "Private Member Functions"
+
+.in +1c
+.ti -1c
+.RI "void \fBinvalidate\fP (bool clearSelection=false)"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "std::unique_ptr< \fBVJoystickAdapter\fP > \fBjoyAdapter\fP"
+.br
+.ti -1c
+.RI "int \fBLoopTime\fP =50"
+.br
+.ti -1c
+.RI "QTimer * \fBpollTimer\fP = nullptr"
+.br
+.ti -1c
+.RI "std::uint64_t \fBgeneration_\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< \fBJoyState\fP > \fBjoyState\fP"
+.br
+.in -1c
+.SH "Member Enumeration Documentation"
+.PP 
+.SS "anonymous enum\fC [private]\fP"
+
+.PP
+\fBEnumerator\fP
+.in +1c
+.TP
+\fB\fIMAX_JOYSTICK_BUTTONS \fP\fP
+.SH "Constructor & Destructor Documentation"
+.PP 
+.SS "GetStateByJoystick::GetStateByJoystick (const std::shared_ptr< \fBJoyState\fP > state, std::uint64_t generation, QObject * parent = \fCnullptr\fP)"
+
+.SS "GetStateByJoystick::~GetStateByJoystick ()"
+
+.SH "Member Function Documentation"
+.PP 
+.SS "void GetStateByJoystick::invalidate (bool clearSelection = \fCfalse\fP)\fC [private]\fP"
+
+.SS "void GetStateByJoystick::poll ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void GetStateByJoystick::stop ()"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "std::uint64_t GetStateByJoystick::generation_\fC [private]\fP"
+
+.SS "std::unique_ptr<\fBVJoystickAdapter\fP> GetStateByJoystick::joyAdapter\fC [private]\fP"
+
+.SS "std::shared_ptr<\fBJoyState\fP> GetStateByJoystick::joyState\fC [private]\fP"
+
+.SS "int GetStateByJoystick::LoopTime =50\fC [private]\fP"
+
+.SS "QTimer* GetStateByJoystick::pollTimer = nullptr\fC [private]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

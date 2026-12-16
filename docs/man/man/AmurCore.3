@@ -1,0 +1,453 @@
+.TH "AmurCore" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+AmurCore
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <amurcore\&.h>\fP
+.PP
+Inherits QMainWindow\&.
+.SS "Classes"
+
+.in +1c
+.ti -1c
+.RI "struct \fBCaptureState\fP"
+.br
+.in -1c
+.SS "Signals"
+
+.in +1c
+.ti -1c
+.RI "void \fBtimeout\fP ()"
+.br
+.in -1c
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBAmurCore\fP (QWidget *parent=nullptr)"
+.br
+.ti -1c
+.RI "\fB~AmurCore\fP ()"
+.br
+.in -1c
+.SS "Protected Member Functions"
+
+.in +1c
+.ti -1c
+.RI "void \fBresizeEvent\fP (QResizeEvent *e) override"
+.br
+.in -1c
+.SS "Private Slots"
+
+.in +1c
+.ti -1c
+.RI "void \fBframeUpdate\fP ()"
+.br
+.ti -1c
+.RI "void \fBconnectDialogOpen\fP ()"
+.br
+.ti -1c
+.RI "void \fBjoystickDialogOpen\fP ()"
+.br
+.ti -1c
+.RI "void \fBcalibDialogOpen\fP ()"
+.br
+.ti -1c
+.RI "void \fBmapDialogOpen\fP ()"
+.br
+.ti -1c
+.RI "void \fBrobotInfoDialogOpen\fP ()"
+.br
+.ti -1c
+.RI "void \fBfetchJoystickId\fP ()"
+.br
+.ti -1c
+.RI "void \fBrobotHalt\fP ()"
+.br
+.ti -1c
+.RI "void \fBrobotReboot\fP ()"
+.br
+.ti -1c
+.RI "void \fBonSensorsUpdated\fP ()"
+.br
+.in -1c
+.SS "Private Member Functions"
+
+.in +1c
+.ti -1c
+.RI "void \fBfillFieldsByConfig\fP ()"
+.br
+.ti -1c
+.RI "void \fBstartCap\fP ()"
+.br
+.ti -1c
+.RI "void \fBstartTimer\fP ()"
+.br
+.ti -1c
+.RI "void \fBinitialize\fP ()"
+.br
+.ti -1c
+.RI "void \fBconnMenu\fP ()"
+.br
+.ti -1c
+.RI "void \fBworker\fP ()"
+.br
+.ti -1c
+.RI "void \fBupdateStatusMessage\fP ()"
+.br
+.ti -1c
+.RI "void \fBupdateBatteryStatus\fP ()"
+.br
+.ti -1c
+.RI "void \fBupdateBaseStatus\fP ()"
+.br
+.ti -1c
+.RI "void \fBoutMat\fP (Mat &toOut)"
+.br
+.ti -1c
+.RI "void \fBundistortMat\fP (Mat &inMat, Mat &\fBoutMat\fP)"
+.br
+.ti -1c
+.RI "void \fBsetupVideoControls\fP ()"
+.br
+.ti -1c
+.RI "void \fBupdateVideoSources\fP ()"
+.br
+.ti -1c
+.RI "void \fBapplyVideoSelection\fP ()"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "Ui::AmurCore * \fBui\fP"
+.br
+.ti -1c
+.RI "QTimer * \fBtmrTimer\fP"
+.br
+.ti -1c
+.RI "QTimer * \fBsensorsUpdateTimer\fP = nullptr"
+.br
+.ti -1c
+.RI "QString * \fBhostName\fP"
+.br
+.ti -1c
+.RI "QString \fBstatusMessage\fP = 'No robot connected'"
+.br
+.ti -1c
+.RI "QString \fBcurrentRobotId\fP"
+.br
+.ti -1c
+.RI "QString \fBcurrentRobotAddress\fP"
+.br
+.ti -1c
+.RI "const char * \fBconfigName\fP = 'AmurCore\&.cfg'"
+.br
+.ti -1c
+.RI "std::unique_ptr< \fBConfigProcessor\fP > \fBconfig\fP"
+.br
+.ti -1c
+.RI "int \fBarpPort\fP = 11111"
+.br
+.ti -1c
+.RI "int \fBgrpcPort\fP = 7777"
+.br
+.ti -1c
+.RI "QString \fBarpHeader\fP = 'AMUR'"
+.br
+.ti -1c
+.RI "std::string \fBaddress_mask\fP = '0\&.0\&.0\&.0:' + std::to_string(\fBgrpcPort\fP)"
+.br
+.ti -1c
+.RI "std::shared_ptr< \fBNetworkController\fP > \fBnetwork\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< \fBRobotRepository\fP > \fBrepo\fP"
+.br
+.ti -1c
+.RI "\fBConnectDialog\fP * \fBconnectDialog\fP"
+.br
+.ti -1c
+.RI "\fBJoystickDialog\fP * \fBjoystickDialog\fP"
+.br
+.ti -1c
+.RI "\fBNavDialog\fP * \fBnavigationDialog\fP"
+.br
+.ti -1c
+.RI "\fBRobotInfoDialog\fP * \fBrobotInfoDialog\fP = nullptr"
+.br
+.ti -1c
+.RI "QLabel * \fBstatusLabel\fP"
+.br
+.ti -1c
+.RI "\fBBatteryIndicator\fP * \fBbatteryIndicator\fP = nullptr"
+.br
+.ti -1c
+.RI "QLabel * \fBbaseStatusLabel\fP = nullptr"
+.br
+.ti -1c
+.RI "QLabel * \fBvideoFormatLabel\fP = nullptr"
+.br
+.ti -1c
+.RI "bool \fBauthenticatedNetwork_\fP = false"
+.br
+.ti -1c
+.RI "bool \fBinsecureControl_\fP = false"
+.br
+.ti -1c
+.RI "QComboBox * \fBvideoSourceCombo\fP = nullptr"
+.br
+.ti -1c
+.RI "bool \fBupdatingVideoSources\fP = false"
+.br
+.ti -1c
+.RI "int \fBvideoBitrateKbps\fP = 800"
+.br
+.ti -1c
+.RI "int \fBlastVideoWidth\fP = 0"
+.br
+.ti -1c
+.RI "int \fBlastVideoHeight\fP = 0"
+.br
+.ti -1c
+.RI "int \fBlastVideoSourceType\fP = 0"
+.br
+.ti -1c
+.RI "QString \fBlastVideoSourceName\fP"
+.br
+.ti -1c
+.RI "QString \fBlastVideoSourcesSignature\fP"
+.br
+.ti -1c
+.RI "int \fBlastVideoActiveType\fP = 0"
+.br
+.ti -1c
+.RI "QString \fBlastVideoActiveName\fP"
+.br
+.ti -1c
+.RI "QTimer * \fBvideoConfigTimer\fP = nullptr"
+.br
+.ti -1c
+.RI "std::atomic< bool > \fBsensorsUpdatePending\fP {false}"
+.br
+.ti -1c
+.RI "std::shared_ptr< Controls > \fBcontrols\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< Sensors > \fBsensors\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< map_service::GetMapResponse > \fBmap\fP"
+.br
+.ti -1c
+.RI "std::mutex * \fBgrpcMutex\fP = nullptr"
+.br
+.ti -1c
+.RI "\fBJoystick\fP * \fBjoystickController\fP = nullptr"
+.br
+.ti -1c
+.RI "std::shared_ptr< \fBJoyState\fP > \fBjoyState\fP"
+.br
+.ti -1c
+.RI "\fBLogic\fP * \fBamurLogic\fP = nullptr"
+.br
+.ti -1c
+.RI "std::shared_ptr< \fBCamSettingsHolder\fP > \fBcamHolder\fP"
+.br
+.ti -1c
+.RI "VideoCapture \fBcapture\fP"
+.br
+.ti -1c
+.RI "std::string \fBvideoStreamPipeline\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< \fBCaptureState\fP > \fBcaptureState\fP"
+.br
+.ti -1c
+.RI "Mat \fBsourceMat\fP"
+.br
+.ti -1c
+.RI "Mat \fBundistortedMat\fP"
+.br
+.ti -1c
+.RI "Mat \fBoutputMat\fP"
+.br
+.ti -1c
+.RI "int \fBloopTime\fP = 50"
+.br
+.in -1c
+.SH "Constructor & Destructor Documentation"
+.PP 
+.SS "AmurCore::AmurCore (QWidget * parent = \fCnullptr\fP)\fC [explicit]\fP"
+
+.SS "AmurCore::~AmurCore ()"
+
+.SH "Member Function Documentation"
+.PP 
+.SS "void AmurCore::applyVideoSelection ()\fC [private]\fP"
+
+.SS "void AmurCore::calibDialogOpen ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void AmurCore::connectDialogOpen ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void AmurCore::connMenu ()\fC [private]\fP"
+
+.SS "void AmurCore::fetchJoystickId ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void AmurCore::fillFieldsByConfig ()\fC [private]\fP"
+
+.SS "void AmurCore::frameUpdate ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void AmurCore::initialize ()\fC [private]\fP"
+
+.SS "void AmurCore::joystickDialogOpen ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void AmurCore::mapDialogOpen ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void AmurCore::onSensorsUpdated ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void AmurCore::outMat (Mat & toOut)\fC [private]\fP"
+
+.SS "void AmurCore::resizeEvent (QResizeEvent * e)\fC [override]\fP, \fC [protected]\fP"
+
+.SS "void AmurCore::robotHalt ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void AmurCore::robotInfoDialogOpen ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void AmurCore::robotReboot ()\fC [private]\fP, \fC [slot]\fP"
+
+.SS "void AmurCore::setupVideoControls ()\fC [private]\fP"
+
+.SS "void AmurCore::startCap ()\fC [private]\fP"
+
+.SS "void AmurCore::startTimer ()\fC [private]\fP"
+
+.SS "void AmurCore::timeout ()\fC [signal]\fP"
+
+.SS "void AmurCore::undistortMat (Mat & inMat, Mat & outMat)\fC [private]\fP"
+
+.SS "void AmurCore::updateBaseStatus ()\fC [private]\fP"
+
+.SS "void AmurCore::updateBatteryStatus ()\fC [private]\fP"
+
+.SS "void AmurCore::updateStatusMessage ()\fC [private]\fP"
+
+.SS "void AmurCore::updateVideoSources ()\fC [private]\fP"
+
+.SS "void AmurCore::worker ()\fC [private]\fP"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "std::string AmurCore::address_mask = '0\&.0\&.0\&.0:' + std::to_string(\fBgrpcPort\fP)\fC [private]\fP"
+
+.SS "\fBLogic\fP* AmurCore::amurLogic = nullptr\fC [private]\fP"
+
+.SS "QString AmurCore::arpHeader = 'AMUR'\fC [private]\fP"
+
+.SS "int AmurCore::arpPort = 11111\fC [private]\fP"
+
+.SS "bool AmurCore::authenticatedNetwork_ = false\fC [private]\fP"
+
+.SS "QLabel* AmurCore::baseStatusLabel = nullptr\fC [private]\fP"
+
+.SS "\fBBatteryIndicator\fP* AmurCore::batteryIndicator = nullptr\fC [private]\fP"
+
+.SS "std::shared_ptr<\fBCamSettingsHolder\fP> AmurCore::camHolder\fC [private]\fP"
+
+.SS "VideoCapture AmurCore::capture\fC [private]\fP"
+
+.SS "std::shared_ptr<\fBCaptureState\fP> AmurCore::captureState\fC [private]\fP"
+
+.SS "std::unique_ptr<\fBConfigProcessor\fP> AmurCore::config\fC [private]\fP"
+
+.SS "const char* AmurCore::configName = 'AmurCore\&.cfg'\fC [private]\fP"
+
+.SS "\fBConnectDialog\fP* AmurCore::connectDialog\fC [private]\fP"
+
+.SS "std::shared_ptr<Controls> AmurCore::controls\fC [private]\fP"
+
+.SS "QString AmurCore::currentRobotAddress\fC [private]\fP"
+
+.SS "QString AmurCore::currentRobotId\fC [private]\fP"
+
+.SS "std::mutex* AmurCore::grpcMutex = nullptr\fC [private]\fP"
+
+.SS "int AmurCore::grpcPort = 7777\fC [private]\fP"
+
+.SS "QString* AmurCore::hostName\fC [private]\fP"
+
+.SS "bool AmurCore::insecureControl_ = false\fC [private]\fP"
+
+.SS "std::shared_ptr<\fBJoyState\fP> AmurCore::joyState\fC [private]\fP"
+
+.SS "\fBJoystick\fP* AmurCore::joystickController = nullptr\fC [private]\fP"
+
+.SS "\fBJoystickDialog\fP* AmurCore::joystickDialog\fC [private]\fP"
+
+.SS "QString AmurCore::lastVideoActiveName\fC [private]\fP"
+
+.SS "int AmurCore::lastVideoActiveType = 0\fC [private]\fP"
+
+.SS "int AmurCore::lastVideoHeight = 0\fC [private]\fP"
+
+.SS "QString AmurCore::lastVideoSourceName\fC [private]\fP"
+
+.SS "QString AmurCore::lastVideoSourcesSignature\fC [private]\fP"
+
+.SS "int AmurCore::lastVideoSourceType = 0\fC [private]\fP"
+
+.SS "int AmurCore::lastVideoWidth = 0\fC [private]\fP"
+
+.SS "int AmurCore::loopTime = 50\fC [private]\fP"
+
+.SS "std::shared_ptr<map_service::GetMapResponse> AmurCore::map\fC [private]\fP"
+
+.SS "\fBNavDialog\fP* AmurCore::navigationDialog\fC [private]\fP"
+
+.SS "std::shared_ptr<\fBNetworkController\fP> AmurCore::network\fC [private]\fP"
+
+.SS "Mat AmurCore::outputMat\fC [private]\fP"
+
+.SS "std::shared_ptr<\fBRobotRepository\fP> AmurCore::repo\fC [private]\fP"
+
+.SS "\fBRobotInfoDialog\fP* AmurCore::robotInfoDialog = nullptr\fC [private]\fP"
+
+.SS "std::shared_ptr<Sensors> AmurCore::sensors\fC [private]\fP"
+
+.SS "std::atomic<bool> AmurCore::sensorsUpdatePending {false}\fC [private]\fP"
+
+.SS "QTimer* AmurCore::sensorsUpdateTimer = nullptr\fC [private]\fP"
+
+.SS "Mat AmurCore::sourceMat\fC [private]\fP"
+
+.SS "QLabel* AmurCore::statusLabel\fC [private]\fP"
+
+.SS "QString AmurCore::statusMessage = 'No robot connected'\fC [private]\fP"
+
+.SS "QTimer* AmurCore::tmrTimer\fC [private]\fP"
+
+.SS "Ui::AmurCore* AmurCore::ui\fC [private]\fP"
+
+.SS "Mat AmurCore::undistortedMat\fC [private]\fP"
+
+.SS "bool AmurCore::updatingVideoSources = false\fC [private]\fP"
+
+.SS "int AmurCore::videoBitrateKbps = 800\fC [private]\fP"
+
+.SS "QTimer* AmurCore::videoConfigTimer = nullptr\fC [private]\fP"
+
+.SS "QLabel* AmurCore::videoFormatLabel = nullptr\fC [private]\fP"
+
+.SS "QComboBox* AmurCore::videoSourceCombo = nullptr\fC [private]\fP"
+
+.SS "std::string AmurCore::videoStreamPipeline\fC [private]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

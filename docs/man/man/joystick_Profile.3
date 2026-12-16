@@ -1,0 +1,56 @@
+.TH "joystick::Profile" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+joystick::Profile
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <joystickprofile\&.h>\fP
+.SS "Public Attributes"
+
+.in +1c
+.ti -1c
+.RI "QString \fBid\fP"
+.br
+.ti -1c
+.RI "QString \fBname\fP"
+.br
+.ti -1c
+.RI "\fBDeviceIdentity\fP \fBdevice\fP"
+.br
+.ti -1c
+.RI "QVector< \fBAxisResponse\fP > \fBaxes\fP"
+.br
+.ti -1c
+.RI "\fBDeadmanBinding\fP \fBdeadman\fP"
+.br
+.RI "Optional 'deadman' JSON object; absent = Disabled\&. "
+.ti -1c
+.RI "\fBMotionMapping\fP \fBmotion\fP"
+.br
+.RI "Optional 'motion' JSON object; absent = automatic mapping\&. "
+.in -1c
+.SH "Member Data Documentation"
+.PP 
+.SS "QVector<\fBAxisResponse\fP> joystick::Profile::axes"
+
+.SS "\fBDeadmanBinding\fP joystick::Profile::deadman"
+
+.PP
+Optional 'deadman' JSON object; absent = Disabled\&. 
+.SS "\fBDeviceIdentity\fP joystick::Profile::device"
+
+.SS "QString joystick::Profile::id"
+
+.SS "\fBMotionMapping\fP joystick::Profile::motion"
+
+.PP
+Optional 'motion' JSON object; absent = automatic mapping\&. 
+.SS "QString joystick::Profile::name"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

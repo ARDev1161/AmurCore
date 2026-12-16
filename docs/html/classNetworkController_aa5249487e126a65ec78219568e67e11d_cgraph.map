@@ -1,0 +1,7 @@
+<map id="NetworkController::inviteRobot" name="NetworkController::inviteRobot">
+<area shape="rect" id="node1" title="Invites a robot by address: sends the discovery reply &quot;OK:&lt;grpc port&gt;&quot; directly to it,..." alt="" coords="5,23,137,65"/>
+<area shape="rect" id="node2" href="$namespacejoystick.html#afbf08c1e6fc2380d06787cfb40f365c8" title=" " alt="" coords="185,31,311,57"/>
+<area shape="rect" id="node3" href="$namespacejoystick.html#ab4b1cbd02015e766bfd5f09d67571b6a" title=" " alt="" coords="359,5,521,32"/>
+<area shape="rect" id="node5" href="$namespacejoystick.html#a704561884ce05d2f869b92a22d585bdc" title=" " alt="" coords="768,31,891,57"/>
+<area shape="rect" id="node4" href="$namespacejoystick.html#aafdda28c25068d0c7ece25025d1e1454" title=" " alt="" coords="569,5,720,32"/>
+</map>

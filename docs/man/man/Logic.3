@@ -1,0 +1,117 @@
+.TH "Logic" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+Logic
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <logic\&.h>\fP
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBLogic\fP (std::shared_ptr< \fBJoyState\fP > \fBjoyState\fP, std::shared_ptr< Controls > \fBcontrols\fP, std::shared_ptr< Sensors > \fBsensors\fP, std::mutex &grpcMutex, \fBTeleopIntent\fP &intent, int deadmanButton)"
+.br
+.ti -1c
+.RI "void \fBprocess\fP ()"
+.br
+.ti -1c
+.RI "Mat \fBgetOutMat\fP () const"
+.br
+.ti -1c
+.RI "void \fBsetOutMat\fP (Mat &value)"
+.br
+.ti -1c
+.RI "void \fBsetSrcMat\fP (Mat *const value)"
+.br
+.in -1c
+.SS "Private Member Functions"
+
+.in +1c
+.ti -1c
+.RI "void \fBinitLogic\fP ()"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "Mat \fBsrcStorage_\fP"
+.br
+.ti -1c
+.RI "Mat \fBoutStorage_\fP"
+.br
+.ti -1c
+.RI "Mat * \fBsrcMat\fP = &\fBsrcStorage_\fP"
+.br
+.ti -1c
+.RI "Mat * \fBoutMat\fP = &\fBoutStorage_\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< \fBJoyState\fP > \fBjoyState\fP"
+.br
+.ti -1c
+.RI "std::unique_ptr< \fBManualControl\fP > \fBmove\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< Controls > \fBcontrols\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< Sensors > \fBsensors\fP"
+.br
+.ti -1c
+.RI "std::mutex & \fBgrpcMutex_\fP"
+.br
+.ti -1c
+.RI "\fBTeleopIntent\fP & \fBintent_\fP"
+.br
+.ti -1c
+.RI "int \fBdeadmanButton_\fP"
+.br
+.in -1c
+.SH "Constructor & Destructor Documentation"
+.PP 
+.SS "Logic::Logic (std::shared_ptr< \fBJoyState\fP > joyState, std::shared_ptr< Controls > controls, std::shared_ptr< Sensors > sensors, std::mutex & grpcMutex, \fBTeleopIntent\fP & intent, int deadmanButton)"
+
+.SH "Member Function Documentation"
+.PP 
+.SS "Mat Logic::getOutMat () const"
+
+.SS "void Logic::initLogic ()\fC [private]\fP"
+
+.SS "void Logic::process ()"
+
+.SS "void Logic::setOutMat (Mat & value)"
+
+.SS "void Logic::setSrcMat (Mat *const value)"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "std::shared_ptr<Controls> Logic::controls\fC [private]\fP"
+
+.SS "int Logic::deadmanButton_\fC [private]\fP"
+
+.SS "std::mutex& Logic::grpcMutex_\fC [private]\fP"
+
+.SS "\fBTeleopIntent\fP& Logic::intent_\fC [private]\fP"
+
+.SS "std::shared_ptr<\fBJoyState\fP> Logic::joyState\fC [private]\fP"
+
+.SS "std::unique_ptr<\fBManualControl\fP> Logic::move\fC [private]\fP"
+
+.SS "Mat* Logic::outMat = &\fBoutStorage_\fP\fC [private]\fP"
+
+.SS "Mat Logic::outStorage_\fC [private]\fP"
+
+.SS "std::shared_ptr<Sensors> Logic::sensors\fC [private]\fP"
+
+.SS "Mat* Logic::srcMat = &\fBsrcStorage_\fP\fC [private]\fP"
+
+.SS "Mat Logic::srcStorage_\fC [private]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

@@ -1,0 +1,54 @@
+.TH "joystick::MotionAxisBinding" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+joystick::MotionAxisBinding
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <motionmap\&.h>\fP
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "bool \fBoperator==\fP (const \fBMotionAxisBinding\fP &o) const"
+.br
+.ti -1c
+.RI "bool \fBoperator!=\fP (const \fBMotionAxisBinding\fP &o) const"
+.br
+.in -1c
+.SS "Public Attributes"
+
+.in +1c
+.ti -1c
+.RI "bool \fBenabled\fP = false"
+.br
+.ti -1c
+.RI "int \fBsource\fP = \-1"
+.br
+.RI "SDL axis index; -1 = none\&. "
+.ti -1c
+.RI "bool \fBinverted\fP = false"
+.br
+.in -1c
+.SH "Member Function Documentation"
+.PP 
+.SS "bool joystick::MotionAxisBinding::operator!= (const \fBMotionAxisBinding\fP & o) const\fC [inline]\fP"
+
+.SS "bool joystick::MotionAxisBinding::operator== (const \fBMotionAxisBinding\fP & o) const\fC [inline]\fP"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "bool joystick::MotionAxisBinding::enabled = false"
+
+.SS "bool joystick::MotionAxisBinding::inverted = false"
+
+.SS "int joystick::MotionAxisBinding::source = \-1"
+
+.PP
+SDL axis index; -1 = none\&. 
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

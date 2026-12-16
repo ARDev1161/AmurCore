@@ -1,0 +1,88 @@
+.TH "SdlJoystickService" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+SdlJoystickService
+.SH SYNOPSIS
+.br
+.PP
+.PP
+Inherits QObject\&.
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBSdlJoystickService\fP (QObject *parent)"
+.br
+.ti -1c
+.RI "\fB~SdlJoystickService\fP () override"
+.br
+.ti -1c
+.RI "void \fBadd\fP (\fBVJoystickAdapter\fP *adapter)"
+.br
+.ti -1c
+.RI "void \fBremove\fP (\fBVJoystickAdapter\fP *adapter)"
+.br
+.ti -1c
+.RI "bool \fBready\fP () const"
+.br
+.ti -1c
+.RI "QVector< \fBJoystickDevice\fP > \fBdevices\fP () const"
+.br
+.ti -1c
+.RI "void \fBpump\fP ()"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "bool \fBready_\fP = false"
+.br
+.ti -1c
+.RI "bool \fBpumping_\fP = false"
+.br
+.ti -1c
+.RI "QTimer \fBtimer_\fP"
+.br
+.ti -1c
+.RI "QVector< QPointer< \fBVJoystickAdapter\fP > > \fBadapters_\fP"
+.br
+.ti -1c
+.RI "QVector< \fBJoystickDevice\fP > \fBdevices_\fP"
+.br
+.in -1c
+.SH "Constructor & Destructor Documentation"
+.PP 
+.SS "SdlJoystickService::SdlJoystickService (QObject * parent)\fC [inline]\fP, \fC [explicit]\fP"
+
+.SS "SdlJoystickService::~SdlJoystickService ()\fC [inline]\fP, \fC [override]\fP"
+
+.SH "Member Function Documentation"
+.PP 
+.SS "void SdlJoystickService::add (\fBVJoystickAdapter\fP * adapter)\fC [inline]\fP"
+
+.SS "QVector<\fBJoystickDevice\fP> SdlJoystickService::devices () const\fC [inline]\fP"
+
+.SS "void SdlJoystickService::pump ()\fC [inline]\fP"
+
+.SS "bool SdlJoystickService::ready () const\fC [inline]\fP"
+
+.SS "void SdlJoystickService::remove (\fBVJoystickAdapter\fP * adapter)\fC [inline]\fP"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "QVector<QPointer<\fBVJoystickAdapter\fP> > SdlJoystickService::adapters_\fC [private]\fP"
+
+.SS "QVector<\fBJoystickDevice\fP> SdlJoystickService::devices_\fC [private]\fP"
+
+.SS "bool SdlJoystickService::pumping_ = false\fC [private]\fP"
+
+.SS "bool SdlJoystickService::ready_ = false\fC [private]\fP"
+
+.SS "QTimer SdlJoystickService::timer_\fC [private]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

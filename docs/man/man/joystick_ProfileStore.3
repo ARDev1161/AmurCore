@@ -1,0 +1,121 @@
+.TH "joystick::ProfileStore" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+joystick::ProfileStore
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <joystickprofile\&.h>\fP
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBProfileStore\fP (const QString &\fBroot\fP={})"
+.br
+.ti -1c
+.RI "QString \fBroot\fP () const"
+.br
+.ti -1c
+.RI "QVector< \fBProfile\fP > \fBprofiles\fP () const"
+.br
+.ti -1c
+.RI "\fBProfile\fP \fBprofile\fP (const QString &id) const"
+.br
+.ti -1c
+.RI "\fBProfile\fP \fBdefaultProfile\fP (const \fBDeviceIdentity\fP &device) const"
+.br
+.ti -1c
+.RI "bool \fBsave\fP (\fBProfile\fP &\fBprofile\fP, QString *error=nullptr) const"
+.br
+.ti -1c
+.RI "bool \fBremove\fP (const QString &id, QString *error=nullptr) const"
+.br
+.ti -1c
+.RI "bool \fBsetDefault\fP (const \fBDeviceIdentity\fP &device, const QString &id, QString *error=nullptr) const"
+.br
+.ti -1c
+.RI "bool \fBimportFile\fP (const QString &path, \fBProfile\fP &\fBprofile\fP, QString *error=nullptr) const"
+.br
+.ti -1c
+.RI "bool \fBexportFile\fP (const \fBProfile\fP &\fBprofile\fP, const QString &path, QString *error=nullptr) const"
+.br
+.ti -1c
+.RI "bool \fBmigrateLegacy\fP (const \fBDeviceIdentity\fP &device, QString *error=nullptr) const"
+.br
+.in -1c
+.SS "Static Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "static QJsonObject \fBencode\fP (const \fBProfile\fP &\fBprofile\fP)"
+.br
+.ti -1c
+.RI "static bool \fBdecode\fP (const QJsonObject &json, \fBProfile\fP &\fBprofile\fP, QString *error=nullptr)"
+.br
+.in -1c
+.SS "Private Member Functions"
+
+.in +1c
+.ti -1c
+.RI "QString \fBprofilePath\fP (const QString &id) const"
+.br
+.ti -1c
+.RI "bool \fBreadBindings\fP (QJsonObject &bindings, QString *error) const"
+.br
+.ti -1c
+.RI "bool \fBwriteBindings\fP (const QJsonObject &bindings, QString *error) const"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "QString \fBroot_\fP"
+.br
+.in -1c
+.SH "Constructor & Destructor Documentation"
+.PP 
+.SS "joystick::ProfileStore::ProfileStore (const QString & root = \fC{}\fP)\fC [explicit]\fP"
+
+.SH "Member Function Documentation"
+.PP 
+.SS "bool joystick::ProfileStore::decode (const QJsonObject & json, \fBProfile\fP & profile, QString * error = \fCnullptr\fP)\fC [static]\fP"
+
+.SS "\fBProfile\fP joystick::ProfileStore::defaultProfile (const \fBDeviceIdentity\fP & device) const"
+
+.SS "QJsonObject joystick::ProfileStore::encode (const \fBProfile\fP & profile)\fC [static]\fP"
+
+.SS "bool joystick::ProfileStore::exportFile (const \fBProfile\fP & profile, const QString & path, QString * error = \fCnullptr\fP) const"
+
+.SS "bool joystick::ProfileStore::importFile (const QString & path, \fBProfile\fP & profile, QString * error = \fCnullptr\fP) const"
+
+.SS "bool joystick::ProfileStore::migrateLegacy (const \fBDeviceIdentity\fP & device, QString * error = \fCnullptr\fP) const"
+
+.SS "\fBProfile\fP joystick::ProfileStore::profile (const QString & id) const"
+
+.SS "QString joystick::ProfileStore::profilePath (const QString & id) const\fC [private]\fP"
+
+.SS "QVector< \fBProfile\fP > joystick::ProfileStore::profiles () const"
+
+.SS "bool joystick::ProfileStore::readBindings (QJsonObject & bindings, QString * error) const\fC [private]\fP"
+
+.SS "bool joystick::ProfileStore::remove (const QString & id, QString * error = \fCnullptr\fP) const"
+
+.SS "QString joystick::ProfileStore::root () const\fC [inline]\fP"
+
+.SS "bool joystick::ProfileStore::save (\fBProfile\fP & profile, QString * error = \fCnullptr\fP) const"
+
+.SS "bool joystick::ProfileStore::setDefault (const \fBDeviceIdentity\fP & device, const QString & id, QString * error = \fCnullptr\fP) const"
+
+.SS "bool joystick::ProfileStore::writeBindings (const QJsonObject & bindings, QString * error) const\fC [private]\fP"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "QString joystick::ProfileStore::root_\fC [private]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

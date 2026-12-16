@@ -1,0 +1,46 @@
+.TH "joystick::MotionMapping" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+joystick::MotionMapping
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <motionmap\&.h>\fP
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "bool \fBoperator==\fP (const \fBMotionMapping\fP &o) const"
+.br
+.ti -1c
+.RI "bool \fBoperator!=\fP (const \fBMotionMapping\fP &o) const"
+.br
+.in -1c
+.SS "Public Attributes"
+
+.in +1c
+.ti -1c
+.RI "bool \fBcustom\fP = false"
+.br
+.ti -1c
+.RI "std::array< \fBMotionAxisBinding\fP, \fBMotionDofCount\fP > \fBaxes\fP {}"
+.br
+.in -1c
+.SH "Member Function Documentation"
+.PP 
+.SS "bool joystick::MotionMapping::operator!= (const \fBMotionMapping\fP & o) const\fC [inline]\fP"
+
+.SS "bool joystick::MotionMapping::operator== (const \fBMotionMapping\fP & o) const\fC [inline]\fP"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "std::array<\fBMotionAxisBinding\fP, \fBMotionDofCount\fP> joystick::MotionMapping::axes {}"
+
+.SS "bool joystick::MotionMapping::custom = false"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

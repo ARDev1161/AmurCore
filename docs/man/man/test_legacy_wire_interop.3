@@ -1,0 +1,54 @@
+.TH "test_legacy_wire_interop" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+test_legacy_wire_interop
+.SH SYNOPSIS
+.br
+.PP
+.SS "Classes"
+
+.in +1c
+.ti -1c
+.RI "class \fBOldNewInterop\fP"
+.br
+.in -1c
+.SS "Functions"
+
+.in +1c
+.ti -1c
+.RI "def \fBold_wire\fP (mode, data=b'')"
+.br
+.in -1c
+.SS "Variables"
+
+.in +1c
+.ti -1c
+.RI "\fBOLD_PROTO\fP = Path(os\&.environ\&.get('LEGACY_PROTO_PY', 'legacy\-generated'))\&.resolve()"
+.br
+.in -1c
+.SH "Detailed Description"
+.PP 
+
+.PP
+.nf
+True old/new protobuf compatibility using two independent Python processes.
+
+Generated old (dev) and new (feature) message modules cannot coexist in one
+default protobuf descriptor pool. Subprocesses use distinct PYTHONPATHs to
+verify both directions across the actual serialized wire.
+
+.fi
+.PP
+ 
+.SH "Function Documentation"
+.PP 
+.SS "def test_legacy_wire_interop\&.old_wire ( mode,  data = \fCb''\fP)"
+
+.SH "Variable Documentation"
+.PP 
+.SS "test_legacy_wire_interop\&.OLD_PROTO = Path(os\&.environ\&.get('LEGACY_PROTO_PY', 'legacy\-generated'))\&.resolve()"
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

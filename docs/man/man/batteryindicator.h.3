@@ -1,0 +1,82 @@
+.TH "logic/batteryindicator.h" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+logic/batteryindicator.h
+.SH SYNOPSIS
+.br
+.PP
+\fC#include <QColor>\fP
+.br
+\fC#include <QCoreApplication>\fP
+.br
+\fC#include <QDialog>\fP
+.br
+\fC#include <QIcon>\fP
+.br
+\fC#include <QDialogButtonBox>\fP
+.br
+\fC#include <QPainter>\fP
+.br
+\fC#include <QPalette>\fP
+.br
+\fC#include <QPlainTextEdit>\fP
+.br
+\fC#include <QPixmap>\fP
+.br
+\fC#include <QStringList>\fP
+.br
+\fC#include <QToolButton>\fP
+.br
+\fC#include <QVBoxLayout>\fP
+.br
+\fC#include <cmath>\fP
+.br
+\fC#include 'batterystatus\&.h'\fP
+.br
+
+.SS "Classes"
+
+.in +1c
+.ti -1c
+.RI "class \fBBatteryIndicator\fP"
+.br
+.in -1c
+.SS "Enumerations"
+
+.in +1c
+.ti -1c
+.RI "enum class \fBBatteryReading\fP { \fBDisconnected\fP, \fBUnavailable\fP, \fBNoBattery\fP, \fBStale\fP, \fBLive\fP }"
+.br
+.in -1c
+.SS "Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBBatteryReading\fP \fBbatteryReadingState\fP (bool connected, bool stale, bool received, bool present)"
+.br
+.in -1c
+.SH "Enumeration Type Documentation"
+.PP 
+.SS "enum \fBBatteryReading\fP\fC [strong]\fP"
+
+.PP
+\fBEnumerator\fP
+.in +1c
+.TP
+\fB\fIDisconnected \fP\fP
+.TP
+\fB\fIUnavailable \fP\fP
+.TP
+\fB\fINoBattery \fP\fP
+.TP
+\fB\fIStale \fP\fP
+.TP
+\fB\fILive \fP\fP
+.SH "Function Documentation"
+.PP 
+.SS "\fBBatteryReading\fP batteryReadingState (bool connected, bool stale, bool received, bool present)\fC [inline]\fP"
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

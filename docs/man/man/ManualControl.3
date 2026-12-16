@@ -1,0 +1,119 @@
+.TH "ManualControl" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+ManualControl
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <movements\&.h>\fP
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBManualControl\fP (std::shared_ptr< \fBJoyState\fP > \fBjoyState\fP, std::shared_ptr< Controls > \fBcontrols\fP, std::shared_ptr< Sensors > \fBsensors\fP, std::mutex &grpcMutex, \fBTeleopIntent\fP &intent, int deadmanButton)"
+.br
+.ti -1c
+.RI "int \fBupdate\fP ()"
+.br
+.in -1c
+.SS "Private Member Functions"
+
+.in +1c
+.ti -1c
+.RI "void \fBcheckChangeRelayButton\fP (const \fBJoyState\fP &state, int buttonNumber)"
+.br
+.ti -1c
+.RI "void \fBcheckChangeLightButton\fP (const \fBJoyState\fP &state, int buttonNumber)"
+.br
+.ti -1c
+.RI "int \fBmoveCameraProcess\fP (int xAxis, int yAxis)"
+.br
+.ti -1c
+.RI "void \fBbaseControlProcess\fP (const \fBJoyState\fP &state)"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "std::shared_ptr< Controls > \fBcontrols\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< Sensors > \fBsensors\fP"
+.br
+.ti -1c
+.RI "std::mutex & \fBgrpcMutex_\fP"
+.br
+.ti -1c
+.RI "\fBTeleopIntent\fP & \fBintent_\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< \fBJoyState\fP > \fBjoyState\fP"
+.br
+.ti -1c
+.RI "\fBJoyState\fP \fBlastJoyState\fP"
+.br
+.ti -1c
+.RI "int \fBdeadmanButton_\fP"
+.br
+.ti -1c
+.RI "bool \fBreleaseSeen_\fP = false"
+.br
+.ti -1c
+.RI "std::string \fBrobotId_\fP"
+.br
+.in -1c
+.SS "Static Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "static constexpr int \fBkStickDeadman\fP = \-2"
+.br
+.RI "deadman_button value that makes the drive stick itself the deadman (opt-in)\&. "
+.in -1c
+.SH "Constructor & Destructor Documentation"
+.PP 
+.SS "ManualControl::ManualControl (std::shared_ptr< \fBJoyState\fP > joyState, std::shared_ptr< Controls > controls, std::shared_ptr< Sensors > sensors, std::mutex & grpcMutex, \fBTeleopIntent\fP & intent, int deadmanButton)"
+
+.SH "Member Function Documentation"
+.PP 
+.SS "void ManualControl::baseControlProcess (const \fBJoyState\fP & state)\fC [private]\fP"
+
+.SS "void ManualControl::checkChangeLightButton (const \fBJoyState\fP & state, int buttonNumber)\fC [private]\fP"
+
+.SS "void ManualControl::checkChangeRelayButton (const \fBJoyState\fP & state, int buttonNumber)\fC [private]\fP"
+
+.SS "int ManualControl::moveCameraProcess (int xAxis, int yAxis)\fC [private]\fP"
+
+.SS "int ManualControl::update ()"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "std::shared_ptr<Controls> ManualControl::controls\fC [private]\fP"
+
+.SS "int ManualControl::deadmanButton_\fC [private]\fP"
+
+.SS "std::mutex& ManualControl::grpcMutex_\fC [private]\fP"
+
+.SS "\fBTeleopIntent\fP& ManualControl::intent_\fC [private]\fP"
+
+.SS "std::shared_ptr<\fBJoyState\fP> ManualControl::joyState\fC [private]\fP"
+
+.SS "constexpr int ManualControl::kStickDeadman = \-2\fC [static]\fP, \fC [constexpr]\fP, \fC [private]\fP"
+
+.PP
+deadman_button value that makes the drive stick itself the deadman (opt-in)\&. 
+.SS "\fBJoyState\fP ManualControl::lastJoyState\fC [private]\fP"
+
+.SS "bool ManualControl::releaseSeen_ = false\fC [private]\fP"
+
+.SS "std::string ManualControl::robotId_\fC [private]\fP"
+
+.SS "std::shared_ptr<Sensors> ManualControl::sensors\fC [private]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

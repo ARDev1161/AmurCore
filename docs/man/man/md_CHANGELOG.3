@@ -1,0 +1,289 @@
+.TH "md_CHANGELOG" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+md_CHANGELOG \- 2\&.0\&.2 (2026-12-15) 
+
+.SS "Fix"
+.IP "\(bu" 2
+\fBappimage\fP: bundle compatible X11 Compose locale data
+.IP "\(bu" 2
+\fBappimage\fP: isolate GDAL driver discovery from host plugins
+.PP
+.SH "2\&.0\&.1 (2026-12-14)"
+.PP
+.SS "Fix"
+.IP "\(bu" 2
+\fBappimage\fP: avoid contaminating host shell with bundled readline
+.IP "\(bu" 2
+\fBci\fP: install host USB and graphics runtime dependencies and preserve loader diagnostics
+.IP "\(bu" 2
+\fBcmake\fP: keep dependency scan compatible with script mode policies
+.IP "\(bu" 2
+\fBappimage\fP: bundle Qt private ABI dependencies and test clean distros
+.PP
+.SH "2\&.0\&.0 (2026-12-14)"
+.PP
+.SS "Feat"
+.IP "\(bu" 2
+\fBnetwork\fP: plaintext robots can be controlled (shown INSECURE); navigation failure reasons
+.IP "\(bu" 2
+\fBnetwork\fP: Connect button invites a robot by IP
+.IP "\(bu" 2
+\fBjoystick\fP: per-profile deadman and 6-DoF axis mapping
+.IP "\(bu" 2
+\fBbase\fP: connect fresh joystick input to leased SI velocity
+.IP "\(bu" 2
+\fBbase\fP: show measured six-axis velocity and authenticated robot status
+.IP "\(bu" 2
+\fBnetwork\fP: configure mutual TLS and bind robot stream identity
+.IP "\(bu" 2
+\fBbase\fP: mirror stream lease negotiation and gate operator replies
+.IP "\(bu" 2
+\fBapi\fP: define universal base profile and feedback contract
+.IP "\(bu" 2
+\fBprotocol\fP: define fail-closed v2 velocity lease envelope
+.IP "\(bu" 2
+\fBui\fP: show optional ROS battery percentage and charging in status bar
+.IP "\(bu" 2
+\fBui\fP: reserve optional battery status label in operator workstation
+.IP "\(bu" 2
+\fBui\fP: inspect received robot info under stream mutex
+.IP "\(bu" 2
+\fBui\fP: display advertised robot capabilities
+.IP "\(bu" 2
+\fBui\fP: expose robot descriptor in robot info dialog
+.IP "\(bu" 2
+\fBprotocol\fP: attach optional robot info to legacy telemetry stream
+.IP "\(bu" 2
+\fBprotocol\fP: add minimal additive rc api v2 message contract
+.IP "\(bu" 2
+Add video source controls and status updates
+.IP "\(bu" 2
+\fBvideo\fP: added auto connection to robot gstreamer stream
+.IP "\(bu" 2
+added sending zones for drawing
+.IP "\(bu" 2
+\fBnav\fP: add patrol loop for navigation goals
+.IP "\(bu" 2
+add navigation goals history
+.PP
+.SS "Fix"
+.IP "\(bu" 2
+races, server lifetime, status and calibration bugs from two review passes
+.IP "\(bu" 2
+\fBserver\fP: no spurious rejection of concurrent plaintext streams
+.IP "\(bu" 2
+\fBui\fP: validate telemetry transitions and contain zone labels
+.IP "\(bu" 2
+\fBtelemetry\fP: use shared server handle and document validation
+.IP "\(bu" 2
+\fBbuild\fP: resolve OpenCV headers via the discovered include path
+.IP "\(bu" 2
+\fBui\fP: verify map waypoint behavior and display accepted video format
+.IP "\(bu" 2
+\fBnav\fP: correlate authenticated v2 waypoint status
+.IP "\(bu" 2
+\fBmap\fP: discard stale snapshots on authenticated reconnect
+.IP "\(bu" 2
+\fBvideo\fP: clear stale v2 stream state on authenticated disconnect
+.IP "\(bu" 2
+\fBmap\fP: reject nonpositive occupancy grid resolution
+.IP "\(bu" 2
+\fBmap\fP: reject non-finite occupancy grid resolution
+.IP "\(bu" 2
+\fBtest\fP: supply complete OccupancyGrid in real-peer smoke
+.IP "\(bu" 2
+\fBmap\fP: preserve explicit empty-grid reset while rejecting partial payloads
+.IP "\(bu" 2
+\fBmap\fP: reject incomplete OccupancyGrid payloads before publication
+.IP "\(bu" 2
+\fBstream\fP: preserve zones on absent zone payload
+.IP "\(bu" 2
+\fBmap\fP: ignore empty pose stream updates
+.IP "\(bu" 2
+\fBmap\fP: ignore incomplete streamed OccupancyGrid snapshots
+.IP "\(bu" 2
+\fBstream\fP: propagate zone revision with zone snapshot
+.IP "\(bu" 2
+\fBstream\fP: propagate zone revision with zone snapshot
+.IP "\(bu" 2
+\fBstream\fP: propagate zone revision with zone snapshot
+.IP "\(bu" 2
+\fBmap\fP: isolate map revision stream from pose and zone state
+.IP "\(bu" 2
+\fBmap\fP: reject stale map stream graceful EOF after robot replacement
+.IP "\(bu" 2
+\fBmap\fP: reject stale map pose and zone streams after rebinding
+.IP "\(bu" 2
+\fBmap\fP: track map state generation on robot rebinding
+.IP "\(bu" 2
+\fBgrpc\fP: track operator transport state generation
+.IP "\(bu" 2
+\fBgrpc\fP: reject stale operator control streams after state rebind
+.IP "\(bu" 2
+\fBjoystick\fP: clear cached motion on device disconnect
+.IP "\(bu" 2
+\fBcontrol\fP: block raw actuator commands on v2 generic exchange
+.IP "\(bu" 2
+\fBjoystick\fP: guard light button access for incomplete input states
+.IP "\(bu" 2
+\fBjoystick\fP: guard configured button indices against short device states
+.IP "\(bu" 2
+\fBjoystick\fP: restore base control method declaration
+.IP "\(bu" 2
+\fBjoystick\fP: restore generic linear and angular velocity updates
+.IP "\(bu" 2
+\fBnetwork\fP: suppress stale UI updates after failed streaming I/O
+.IP "\(bu" 2
+\fBnetwork\fP: propagate failed map pose and zone stream writes
+.IP "\(bu" 2
+\fBtest\fP: assert v2-only fail-closed streamed velocity
+.IP "\(bu" 2
+\fBgrpc\fP: report failed control stream writes
+.IP "\(bu" 2
+\fBtest\fP: assert fail-closed zero velocity on legacy and disconnected transport
+.IP "\(bu" 2
+\fBtest\fP: assert fail-closed zero velocity on legacy and disconnected transport
+.IP "\(bu" 2
+\fBnetwork\fP: enforce v2-only zero velocity on generic operator RPC
+.IP "\(bu" 2
+\fBnetwork\fP: propagate map and pose stream cancellation
+.IP "\(bu" 2
+\fBci\fP: assert fail-closed controls invalidation on disconnect
+.IP "\(bu" 2
+\fBjoystick\fP: stop sending unleased legacy velocity in generic controls
+.IP "\(bu" 2
+\fBnetwork\fP: report cancelled sensor stream instead of successful completion
+.IP "\(bu" 2
+\fBnetwork\fP: reject cancelled and unbound operator RPC state
+.IP "\(bu" 2
+\fBrobot-info\fP: reject whitespace-only robot identifiers
+.IP "\(bu" 2
+\fBui\fP: reject unsupported RobotInfo protocol major
+.IP "\(bu" 2
+\fBnetwork\fP: preserve independently streamed pose and zones on map updates
+.IP "\(bu" 2
+\fBgrpc\fP: stop map, pose and zone streams on failed acknowledgements
+.IP "\(bu" 2
+\fBci\fP: trigger P1 verification for Python and shell regression changes
+.IP "\(bu" 2
+\fBui\fP: guard battery refresh against disconnected robot snapshots
+.IP "\(bu" 2
+\fBui\fP: hide battery indicator when no robot is connected
+.IP "\(bu" 2
+\fBtest\fP: bind real-peer harness to correct transport headers
+.IP "\(bu" 2
+\fBci\fP: correct CTest selector quoting in transport workflow
+.IP "\(bu" 2
+\fBgrpc\fP: avoid blocking operator mutex during stream read/write
+.IP "\(bu" 2
+\fBui\fP: include generated v2 protobuf using build-root-relative path
+.IP "\(bu" 2
+\fBnav\fP: avoid Abseil type dependency for protobuf enum names
+.IP "\(bu" 2
+\fBbuild\fP: use system gRPC libraries when Ubuntu lacks gRPCConfig\&.cmake
+.IP "\(bu" 2
+\fBbuild\fP: support system protobuf via module fallback on Ubuntu 22\&.04
+.IP "\(bu" 2
+\fBbuild\fP: support proto3 optional with system protoc 3\&.12
+.IP "\(bu" 2
+\fBtest\fP: assert protobuf oneof discriminator instead of scalar has methods
+.IP "\(bu" 2
+\fBci\fP: support proto3 optional with Ubuntu 22 protoc 3\&.12
+.IP "\(bu" 2
+\fBtest\fP: use valid NUL char literal in protobuf C++ smoke
+.IP "\(bu" 2
+\fBprotocol\fP: use absolute v2 protobuf message name
+.IP "\(bu" 2
+improve joystick and grpc thread safety
+.IP "\(bu" 2
+\fBlogic\fP: draw axis at world origin
+.IP "\(bu" 2
+appimage gstreamer scanner
+.IP "\(bu" 2
+appimage build
+.IP "\(bu" 2
+appimage
+.IP "\(bu" 2
+\fBnav\fP: wait for nav ack and validate map data
+.IP "\(bu" 2
+navigation cancel and network updates
+.IP "\(bu" 2
+removed dot
+.IP "\(bu" 2
+\fBnav\fP: stop background map updates when hidden
+.IP "\(bu" 2
+\fBnav\fP: throttle map refresh to ease UI load
+.IP "\(bu" 2
+\fBnav\fP: enable send goals after adding waypoint
+.IP "\(bu" 2
+add qt network deps for navdialog
+.IP "\(bu" 2
+\fB\fBnavdialog\&.cpp\fP\fP: fix convert ‘absl::lts_20250512::string_view’ to ‘const std::string&’
+.PP
+.SS "Refactor"
+.IP "\(bu" 2
+\fBv2\fP: remove unreachable legacy velocity path
+.IP "\(bu" 2
+\fBv2\fP: remove unreachable legacy velocity path
+.IP "\(bu" 2
+\fBteleop\fP: remove obsolete raw wheel control declaration
+.IP "\(bu" 2
+\fBteleop\fP: stop emitting raw actuator power from operator joystick
+.IP "\(bu" 2
+\fBui\fP: share tested battery formatting with operator indicator
+.IP "\(bu" 2
+\fBui\fP: isolate battery presentation policy for deterministic testing
+.IP "\(bu" 2
+introduce nav command builder
+.IP "\(bu" 2
+apply strategy to base control
+.PP
+.SH "1\&.0\&.0 (2025-02-28)"
+.PP
+.SS "BREAKING CHANGE"
+.IP "\(bu" 2
+changed proto file
+.IP "\(bu" 2
+Many changes at \fBNetworkController\fP
+.PP
+.SS "Feat"
+.IP "\(bu" 2
+version with follow waypoints & show pose and map
+.IP "\(bu" 2
+\fBGUI\fP: added logo, removed speech from menu & added map, robot info entries
+.IP "\(bu" 2
+added dialog & widget for showing global map & robot\&. added robot info dialog
+.IP "\(bu" 2
+\fBprotos\fP: splitted proto files & added global map recieving with robot pose
+.IP "\(bu" 2
+added lookup table for robots with storing in database, grpc build related fixes & added config controller
+.PP
+.SS "Fix"
+.IP "\(bu" 2
+changed raw pointers to shared_ptr
+.IP "\(bu" 2
+\fBspeech\fP: removed unused speech processor
+.PP
+.SH "0\&.2\&.0 (2023-04-30)"
+.PP
+.SS "Feat"
+.IP "\(bu" 2
+\fB\fBNetworkController\fP\fP: Add finding robots by broadcast request
+.IP "\(bu" 2
+\fB\fBNetworkController\fP\fP: Added first arp message via JSON
+.PP
+.SS "Fix"
+.IP "\(bu" 2
+\fBCMakeLists\fP: Fix some problems with compiling SpeechProccessor
+.IP "\(bu" 2
+\fB\fBNetworkController\fP\fP: Removed forgotten include to nonexisted file
+.IP "\(bu" 2
+\fBAmurCore\&.pro\fP: Fix gRPC linking error & add commitizen config
+.IP "\(bu" 2
+\fB\fBCamCalibrate\fP\fP: Fixed waiting new frame with chessboard, changed to std::chrono lib
+.IP "\(bu" 2
+\fBJSONWorker\fP: Disable JSONWorker, for possible building 
+.PP
+

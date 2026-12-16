@@ -1,0 +1,62 @@
+.TH "AxisCurveWidget" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+AxisCurveWidget
+.SH SYNOPSIS
+.br
+.PP
+.PP
+Inherits QWidget\&.
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBAxisCurveWidget\fP (QWidget *parent=nullptr)"
+.br
+.ti -1c
+.RI "void \fBsetResponses\fP (const QVector< \fBjoystick::AxisResponse\fP > &responses, const QVector< int > &raw, int selected)"
+.br
+.in -1c
+.SS "Protected Member Functions"
+
+.in +1c
+.ti -1c
+.RI "void \fBpaintEvent\fP (QPaintEvent *) override"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "QVector< \fBjoystick::AxisResponse\fP > \fBresponses_\fP"
+.br
+.ti -1c
+.RI "QVector< int > \fBraw_\fP"
+.br
+.ti -1c
+.RI "int \fBselected_\fP = \-1"
+.br
+.in -1c
+.SH "Constructor & Destructor Documentation"
+.PP 
+.SS "AxisCurveWidget::AxisCurveWidget (QWidget * parent = \fCnullptr\fP)\fC [inline]\fP, \fC [explicit]\fP"
+
+.SH "Member Function Documentation"
+.PP 
+.SS "void AxisCurveWidget::paintEvent (QPaintEvent *)\fC [inline]\fP, \fC [override]\fP, \fC [protected]\fP"
+
+.SS "void AxisCurveWidget::setResponses (const QVector< \fBjoystick::AxisResponse\fP > & responses, const QVector< int > & raw, int selected)\fC [inline]\fP"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "QVector<int> AxisCurveWidget::raw_\fC [private]\fP"
+
+.SS "QVector<\fBjoystick::AxisResponse\fP> AxisCurveWidget::responses_\fC [private]\fP"
+
+.SS "int AxisCurveWidget::selected_ = \-1\fC [private]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

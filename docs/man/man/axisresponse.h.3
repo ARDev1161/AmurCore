@@ -1,0 +1,68 @@
+.TH "joystick/axisresponse.h" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+joystick/axisresponse.h
+.SH SYNOPSIS
+.br
+.PP
+\fC#include <algorithm>\fP
+.br
+\fC#include <cmath>\fP
+.br
+
+.SS "Classes"
+
+.in +1c
+.ti -1c
+.RI "struct \fBjoystick::AxisResponse\fP"
+.br
+.ti -1c
+.RI "struct \fBjoystick::CenteredInput\fP"
+.br
+.in -1c
+.SS "Namespaces"
+
+.in +1c
+.ti -1c
+.RI " \fBjoystick\fP"
+.br
+.in -1c
+.SS "Functions"
+
+.in +1c
+.ti -1c
+.RI "AxisResponse \fBjoystick::defaultResponse\fP (int axis)"
+.br
+.ti -1c
+.RI "AxisResponse \fBjoystick::sanitized\fP (AxisResponse c)"
+.br
+.ti -1c
+.RI "CenteredInput \fBjoystick::centeredInput\fP (int raw, AxisResponse c)"
+.br
+.ti -1c
+.RI "double \fBjoystick::normalizedInput\fP (int raw, AxisResponse c)"
+.br
+.ti -1c
+.RI "double \fBjoystick::response\fP (int raw, AxisResponse c)"
+.br
+.ti -1c
+.RI "int \fBjoystick::output\fP (int raw, AxisResponse c)"
+.br
+.in -1c
+.SS "Variables"
+
+.in +1c
+.ti -1c
+.RI "constexpr int \fBjoystick::rawMin\fP = \-32768"
+.br
+.ti -1c
+.RI "constexpr int \fBjoystick::rawMax\fP = 32767"
+.br
+.ti -1c
+.RI "constexpr int \fBjoystick::outputMax\fP = 32767"
+.br
+.in -1c
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.
