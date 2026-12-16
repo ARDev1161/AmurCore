@@ -209,6 +209,7 @@ void DashboardWidget::setMapPreview(const MapPreview::Grid &incoming,const MapPr
         occupancy_->publish(MapPreview::image(grid));
         mapUrl_=grid.cells.isEmpty() ? QUrl{} : QUrl(QStringLiteral("image://occupancy/%1").arg(++mapRevision_));
     }
+    if (rasterChanged || transformChanged) emit mapCoordinateFrameChanged();
     mapPose_=point;
     if (refreshLayers) {
         const auto layers=MapPreview::projectZones(grid_,zones_);
@@ -319,18 +320,28 @@ bool DashboardWidget::allowsDraftWaypointAppend(double x, double y, const QStrin
         MapPreview::project(grid_, {true,x,y}).value(QStringLiteral("valid")).toBool();
 }
 
-QVariantMap DashboardWidget::draftPointFromMap(double u, double v, const QString &revision) const
+QVariantMap DashboardWidget::mapCoordinateAt(double u, double v, const QString &frame) const
 {
     // v grows toward the bottom of the vertically flipped occupancy raster.
-    if (!grid_.valid() || revision.isEmpty() || revision != draftAppendRevision_ ||
+    if (!grid_.valid() || frame != mapCoordinateFrame() ||
         !(u >= 0. && u < 1. && v > 0. && v <= 1.)) return {};
     const double east = u * grid_.width * grid_.resolution;
     const double north = (1. - v) * grid_.height * grid_.resolution;
     const double c = std::cos(grid_.yaw), s = std::sin(grid_.yaw);
     const double x = grid_.x + c*east - s*north;
     const double y = grid_.y + s*east + c*north;
-    if (!allowsDraftWaypointAppend(x,y,revision)) return {};
+    if (!MapPreview::project(grid_, {true,x,y}).value(QStringLiteral("valid")).toBool()) return {};
     return {{QStringLiteral("x"),x},{QStringLiteral("y"),y}};
+}
+
+QVariantMap DashboardWidget::draftPointFromMap(double u, double v, const QString &revision) const
+{
+    if (revision.isEmpty() || revision != draftAppendRevision_) return {};
+    const auto point = mapCoordinateAt(u,v,mapCoordinateFrame());
+    if (point.isEmpty() || !allowsDraftWaypointAppend(point.value(QStringLiteral("x")).toDouble(),
+                                                    point.value(QStringLiteral("y")).toDouble(), revision))
+        return {};
+    return point;
 }
 
 bool DashboardWidget::requestDraftWaypointAppend(double x, double y, const QString &revision)

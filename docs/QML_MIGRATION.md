@@ -200,3 +200,8 @@ indicator and does not send robot commands. Use the existing **Joystick**
 settings for device selection and calibration. For a bench input check,
 leave the robot disconnected: opening this dialog does not disable the
 existing teleop loop.
+
+Qt Quick map cursor readout shows map-frame X/Y in metres when the mouse
+is over the painted raster. This is not robot pose or a draft command;
+it is available without an editable route. It uses the same inverse
+transform as point picking and does not issue any request.

@@ -1074,6 +1074,64 @@ private slots:
         QCOMPARE(added.size(),1);
     }
 
+    void mapHoverCoordinatesArePassiveAndCurrent()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(900,650);
+        dashboard.show();
+        auto *scene = dashboard.rootObject();
+        QVERIFY(scene);
+        auto *dialog = scene->findChild<QObject *>("mapPreviewDialog");
+        auto *open = scene->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && open && QMetaObject::invokeMethod(open,"clicked"));
+        auto *raster = dialog->findChild<QQuickItem *>("occupancyImage");
+        auto *readout = dialog->findChild<QQuickItem *>("mapCursorCoordinates");
+        auto *viewport = dialog->findChild<QQuickItem *>("mapViewport");
+        QVERIFY(raster && readout && viewport);
+        MapPreview::Grid grid{20,5,.5,10.,-5.,std::acos(-1.)/2.,QByteArray(100,char(0))};
+        dashboard.setMapPreview(grid,{});
+        QTRY_COMPARE(raster->property("status").toInt(),1);
+        const auto at = [&](double u, double v) {
+            const double w = raster->property("paintedWidth").toDouble();
+            const double h = raster->property("paintedHeight").toDouble();
+            return raster->mapToScene(QPointF((raster->width()-w)/2+u*w,
+                                               (raster->height()-h)/2+v*h)).toPoint();
+        };
+        const auto move = [&](const QPoint &pos) {
+            QMouseEvent e(QEvent::MouseMove,pos,dashboard.mapToGlobal(pos),
+                          Qt::NoButton,Qt::NoButton,Qt::NoModifier);
+            QApplication::sendEvent(&dashboard,&e);
+            QCoreApplication::processEvents();
+        };
+        QSignalSpy appended(&dashboard,&DashboardWidget::draftWaypointAppendRequested);
+        QVERIFY(dashboard.draftAppendRevision().isEmpty());
+        move(at(.55,.47));
+        QTRY_VERIFY(readout->isVisible());
+        auto sample = readout->property("sample").toMap();
+        QVERIFY(std::abs(sample.value("x").toDouble()-8.675)<.04);
+        QVERIFY(std::abs(sample.value("y").toDouble()-.5)<.04);
+        // Geometry can change even though the occupancy image bytes do not.
+        const auto url = dashboard.mapUrl();
+        grid.x += 2.;
+        dashboard.setMapPreview(grid,{});
+        QCOMPARE(dashboard.mapUrl(),url);
+        QTRY_VERIFY(std::abs(readout->property("sample").toMap().value("x").toDouble()-10.675)<.04);
+        move(at(.5,-.18));
+        QTRY_VERIFY(!readout->isVisible());
+        auto *zoom = dialog->findChild<QObject *>("mapZoomIn");
+        QVERIFY(zoom && QMetaObject::invokeMethod(zoom,"clicked"));
+        QVERIFY(viewport->setProperty("contentX",70.));
+        QVERIFY(viewport->setProperty("contentY",45.));
+        move(at(.45,.52));
+        QTRY_VERIFY(readout->isVisible());
+        sample = readout->property("sample").toMap();
+        QVERIFY(std::abs(sample.value("x").toDouble()-10.8)<.04);
+        QVERIFY(std::abs(sample.value("y").toDouble()+.5)<.04);
+        dashboard.setMapPreview({},{});
+        QTRY_VERIFY(!readout->isVisible());
+        QCOMPARE(appended.size(),0);
+    }
+
     void mapClickFillsOnlyTheCurrentDraftForm()
     {
         DashboardWidget dashboard;
