@@ -2065,3 +2065,15 @@ revision gate. Widgets/default, transport and safety remain intact.
 Offscreen Quick checks cover rotation, letterboxing, origin-only
 change, pan/zoom and reset. Physical robot and simulator NOT RUN.
 Check GitHub Actions at the exact head before verified handoff.
+
+### 2026-12-16 Qt Quick metric raster grid
+
+Base 4e03c463fb0bcff492c3942f8bc03741ba48c8fd verified on all three
+jobs of 49706139502. The opt-in occupancy map adds an initially hidden
+grid, aligned explicitly to raster-local axes. Adaptive metric spacing
+and at most 64 visible lines per direction avoid per-cell work even on
+large maps. Grid updates with viewport geometry and map resolution. It
+does not accept input or change draft, Widgets, motion or transport.
+Strict offscreen Quick tests exercise toggling, zoom, pan, rotated
+grid, large metric extent and map loss. Robot and simulator NOT RUN.
+Check the exact new GitHub head and all jobs before verified handoff.

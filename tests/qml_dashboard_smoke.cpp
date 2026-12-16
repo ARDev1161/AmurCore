@@ -484,6 +484,53 @@ private slots:
         QCOMPARE(legacyOpens,1);
     }
 
+    void rasterGridIsOptionalBoundedAndDoesNotSendCommands()
+    {
+        DashboardWidget dashboard;
+        dashboard.resize(860,540);
+        dashboard.show();
+        auto *scene = dashboard.rootObject();
+        auto *dialog = scene->findChild<QObject *>("mapPreviewDialog");
+        auto *open = scene->findChild<QObject *>("navigationButton");
+        QVERIFY(open && dialog && QMetaObject::invokeMethod(open,"clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        QSignalSpy commands(&dashboard,&DashboardWidget::navigationRequested);
+        QSignalSpy edits(&dashboard,&DashboardWidget::draftClearRequested);
+        MapPreview::Grid grid{160,40,.05,10.,20.,M_PI_2,QByteArray(6400,char(0))};
+        dashboard.setMapPreview(grid,{});
+        auto *button = dialog->findChild<QObject *>("zoneLayerToggle");
+        auto *toggle = dialog->findChild<QObject *>("mapRasterGridToggle");
+        auto *overlay = dialog->findChild<QObject *>("mapRasterGrid");
+        auto *viewport = dialog->findChild<QObject *>("mapViewport");
+        auto *zoom = dialog->findChild<QObject *>("mapZoomIn");
+        QVERIFY(button && toggle && overlay && viewport && zoom);
+        QVERIFY(!overlay->property("visible").toBool());
+        QVERIFY(button->setProperty("checked",true));
+        QVERIFY(toggle->setProperty("checked",true));
+        QTRY_VERIFY(overlay->property("visible").toBool());
+        const auto verifyLines = [&] {
+            const double spacing = overlay->property("spacingPixels").toDouble();
+            const auto x = overlay->property("columns").toInt();
+            const auto y = overlay->property("rows").toInt();
+            return spacing >= 23.9 && x > 0 && y > 0 && x+y <= 70;
+        };
+        QVERIFY(verifyLines());
+        const double first = overlay->property("firstColumn").toDouble();
+        QVERIFY(QMetaObject::invokeMethod(zoom,"clicked"));
+        QTRY_VERIFY(verifyLines());
+        const double beforePan = overlay->property("firstColumn").toDouble();
+        QVERIFY(viewport->setProperty("contentX",20.));
+        QTRY_VERIFY(overlay->property("firstColumn").toDouble()!=beforePan);
+        QVERIFY(std::isfinite(first));
+        grid.resolution=10000000.;
+        dashboard.setMapPreview(grid,{});
+        QTRY_VERIFY(verifyLines());
+        dashboard.setMapPreview({},{});
+        QTRY_VERIFY(!overlay->property("visible").toBool());
+        QCOMPARE(commands.count(),0);
+        QCOMPARE(edits.count(),0);
+    }
+
     void mapScaleTracksPaintedMapAndRemainsReadOnly()
     {
         DashboardWidget dashboard;

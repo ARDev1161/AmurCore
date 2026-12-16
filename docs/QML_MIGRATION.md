@@ -205,3 +205,11 @@ Qt Quick map cursor readout shows map-frame X/Y in metres when the mouse
 is over the painted raster. This is not robot pose or a draft command;
 it is available without an editable route. It uses the same inverse
 transform as point picking and does not issue any request.
+
+For a distance reference, open **Zone layers → Metric raster grid**. It is
+off by default and clips lines to the visible part of the map. Spacing is
+shown in metres and becomes coarser at low zoom; at most 64 lines per
+direction are rendered. It follows the occupancy raster's local axes
+even when the map is rotated relative to world X/Y. It is not a zone
+boundary, path overlay or robot command, and it leaves the Widgets grid
+unchanged.
