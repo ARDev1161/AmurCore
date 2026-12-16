@@ -230,6 +230,63 @@ Dialog {
                     fillMode: Image.PreserveAspectFit
                 }
             }
+            Item {
+                id: rasterGrid
+                objectName: "mapRasterGrid"
+                anchors.fill: viewport
+                clip: true
+                readonly property rect raster: zoneOverlay.mapRect
+                readonly property real pixelPerMeter: dashboard.mapWidthMeters > 0 ?
+                    raster.width / dashboard.mapWidthMeters : 0
+                readonly property real spacingMeters: {
+                    if (!isFinite(pixelPerMeter) || pixelPerMeter <= 0)
+                        return 0
+                    const minPixels = Math.max(24, width / 60, height / 60)
+                    const targetMeters = Math.max(1, minPixels / pixelPerMeter)
+                    if (!isFinite(targetMeters))
+                        return 0
+                    const decade = Math.pow(10, Math.floor(Math.log(targetMeters) / Math.LN10))
+                    const ratio = targetMeters / decade
+                    const meters = decade * (ratio <= 1 ? 1 : ratio <= 2 ? 2 : ratio <= 5 ? 5 : 10)
+                    return isFinite(meters * pixelPerMeter) && meters * pixelPerMeter >= minPixels - 0.001 ? meters : 0
+                }
+                readonly property real spacingPixels: spacingMeters > 0 ? spacingMeters * pixelPerMeter : 0
+                visible: gridCheck.checked && occupancy.status === Image.Ready &&
+                         raster.width > 0 && raster.height > 0 && spacingPixels > 0
+                readonly property real leftEdge: Math.max(0, raster.x)
+                readonly property real rightEdge: Math.min(width, raster.x + raster.width)
+                readonly property real topEdge: Math.max(0, raster.y)
+                readonly property real bottomEdge: Math.min(height, raster.y + raster.height)
+                // Anchor to the image's lower-left local origin, including its vertical flip.
+                readonly property real firstColumn: spacingPixels > 0 ?
+                    raster.x + Math.ceil((leftEdge - raster.x) / spacingPixels) * spacingPixels : 0
+                readonly property real firstRow: spacingPixels > 0 ?
+                    raster.y + raster.height - Math.floor((raster.y + raster.height - topEdge) / spacingPixels) * spacingPixels : 0
+                readonly property int columns: !visible || bottomEdge <= topEdge ? 0 :
+                    Math.min(64, Math.max(0, 1 + Math.floor((rightEdge - firstColumn) / spacingPixels)))
+                readonly property int rows: !visible || rightEdge <= leftEdge ? 0 :
+                    Math.min(64, Math.max(0, 1 + Math.floor((bottomEdge - firstRow) / spacingPixels)))
+                Repeater {
+                    model: rasterGrid.columns
+                    Rectangle {
+                        x: rasterGrid.firstColumn + index * rasterGrid.spacingPixels
+                        y: rasterGrid.topEdge
+                        width: 1
+                        height: Math.max(0, rasterGrid.bottomEdge - y)
+                        color: "#663a7191"
+                    }
+                }
+                Repeater {
+                    model: rasterGrid.rows
+                    Rectangle {
+                        x: rasterGrid.leftEdge
+                        y: rasterGrid.firstRow + index * rasterGrid.spacingPixels
+                        width: Math.max(0, rasterGrid.rightEdge - x)
+                        height: 1
+                        color: "#663a7191"
+                    }
+                }
+            }
             MapZoneLayer {
                 id: zoneOverlay
                 objectName: "mapZoneOverlay"
@@ -702,6 +759,12 @@ Dialog {
                     CheckBox { id: fillCheck; objectName: "zoneFill"; text: qsTr("Fill"); checked: true }
                     CheckBox { id: nameCheck; objectName: "zoneNames"; text: qsTr("Names"); checked: true }
                     CheckBox { id: passageCheck; objectName: "zonePassages"; text: qsTr("Passages"); checked: true }
+                    CheckBox { id: gridCheck; objectName: "mapRasterGridToggle"; text: qsTr("Metric raster grid") }
+                    Label {
+                        visible: rasterGrid.visible
+                        text: qsTr("Grid spacing: %1 m").arg(rasterGrid.spacingMeters)
+                        textFormat: Text.PlainText
+                    }
                 }
             }
             Label {

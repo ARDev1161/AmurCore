@@ -539,6 +539,14 @@
 <context>
     <name>MapPreview</name>
     <message>
+        <source>Metric raster grid</source>
+        <translation>Метровая сетка растра</translation>
+    </message>
+    <message>
+        <source>Grid spacing: %1 m</source>
+        <translation>Шаг сетки: %1 м</translation>
+    </message>
+    <message>
         <source>Map cursor: X %1 m, Y %2 m</source>
         <translation>Курсор на карте: X %1 м, Y %2 м</translation>
     </message>
