@@ -391,6 +391,35 @@ Dialog {
                     Rectangle { anchors.right: parent.right; anchors.bottom: parent.bottom; width: 2; height: 5; color: "white" }
                 }
             }
+            HoverHandler {
+                id: mapPointer
+                enabled: preview.visible && occupancy.status === Image.Ready
+            }
+            Label {
+                objectName: "mapCursorCoordinates"
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.rightMargin: 7
+                anchors.bottomMargin: mapScale.visible ? mapScale.height + 12 : 7
+                padding: 5
+                color: "white"
+                textFormat: Text.PlainText
+                readonly property var sample: {
+                    if (!mapPointer.hovered || !mapPointer.enabled || viewport.moving)
+                        return {}
+                    const bounds = zoneOverlay.mapRect
+                    const pos = mapPointer.point.position
+                    if (bounds.width <= 0 || bounds.height <= 0)
+                        return {}
+                    return dashboard.mapCoordinateAt((pos.x - bounds.x) / bounds.width,
+                                                     (pos.y - bounds.y) / bounds.height,
+                                                     dashboard.mapCoordinateFrame)
+                }
+                visible: sample.x !== undefined && sample.y !== undefined
+                text: visible ? qsTr("Map cursor: X %1 m, Y %2 m")
+                    .arg(Number(sample.x).toFixed(2)).arg(Number(sample.y).toFixed(2)) : ""
+                background: Rectangle { color: "#d8111822"; radius: 3 }
+            }
             MouseArea {
                 anchors.fill: viewport
                 acceptedButtons: Qt.RightButton

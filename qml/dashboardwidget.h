@@ -35,6 +35,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QUrl frameUrl READ frameUrl NOTIFY frameChanged)
     Q_PROPERTY(QUrl mapUrl READ mapUrl NOTIFY mapPreviewChanged)
     Q_PROPERTY(double mapWidthMeters READ mapWidthMeters NOTIFY mapMetricScaleChanged)
+    Q_PROPERTY(QString mapCoordinateFrame READ mapCoordinateFrame NOTIFY mapCoordinateFrameChanged)
     Q_PROPERTY(QVariantMap mapPose READ mapPose NOTIFY mapPreviewChanged)
     Q_PROPERTY(QVariantMap mapLayers READ mapLayers NOTIFY mapLayersChanged)
     Q_PROPERTY(QVariantMap mapWaypoints READ mapWaypoints NOTIFY mapWaypointsChanged)
@@ -113,6 +114,8 @@ public:
 
     Q_INVOKABLE void requestDraftClear(const QString &revision);
     Q_INVOKABLE void requestDraftHistory(bool redo, const QString &revision);
+    QString mapCoordinateFrame() const { return QString::number(appendMapEpoch_); }
+    Q_INVOKABLE QVariantMap mapCoordinateAt(double u, double v, const QString &frame) const;
     Q_INVOKABLE QVariantMap draftPointFromMap(double u, double v, const QString &revision) const;
     Q_INVOKABLE bool requestDraftWaypointAppend(double x, double y, const QString &revision);
     bool allowsDraftWaypointAppend(double x, double y, const QString &revision) const;
@@ -135,6 +138,7 @@ signals:
     void frameChanged();
     void navigationRequested();
     void mapPreviewChanged();
+    void mapCoordinateFrameChanged();
     void mapMetricScaleChanged();
     void mapLayersChanged();
     void mapWaypointsChanged();

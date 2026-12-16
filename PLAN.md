@@ -2051,3 +2051,17 @@ Strict offscreen red on missing panel, then 34/34 Quick checks, 10/10
 v2 CTests, Widgets and --qml startups and Russian lrelease passed.
 Physical joystick and robot NOT RUN; verify exact Actions jobs before
 verified handoff. Prefer confirmed operator workflow parity next.
+
+### 2026-12-16 Qt Quick map cursor coordinates
+
+Base f27e4e912c513749826d10c7658d51df3cf36259 passed exact
+CI 49678007916 (P1 gRPC, Qt and protobuf). The opt-in occupancy view
+now shows cursor X/Y in metres, matching the Widgets cursor readout.
+Only the painted raster can produce a value; this is not the robot
+pose, a draft write or a goal. The view reprojects when the map
+geometry changes even with identical image bytes. Its passive handler
+does not capture clicks, and draft edits still use the original
+revision gate. Widgets/default, transport and safety remain intact.
+Offscreen Quick checks cover rotation, letterboxing, origin-only
+change, pan/zoom and reset. Physical robot and simulator NOT RUN.
+Check GitHub Actions at the exact head before verified handoff.
