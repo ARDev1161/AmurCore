@@ -1,14 +1,26 @@
 #include <cmath>
 #include <stdexcept>
 #include <QDir>
+#include <cstring>
+#include <limits>
 #include "amurcore.h"
 #include "network/tls_credentials.h"
 #include <chrono>
 #include "logic/batteryindicator.h"
 #include "logic/basestatus.h"
 #include "ui_AmurCore.h"
+#ifdef AMURCORE_QML_UI
+#include "qml/dashboardwidget.h"
+#include "qml/localdrafthistory.h"
+#include "qml/joystickstatus.h"
+#include <QQmlError>
+#include <QFutureWatcher>
+#include <QtConcurrentRun>
+#include "joystick/joystickprofile.h"
+#include "network/discoveryinvite.h"
+#endif
 
-AmurCore::AmurCore(QWidget *parent) :
+AmurCore::AmurCore(QWidget *parent, bool qml) :
     QMainWindow(parent),
     ui(new Ui::AmurCore)
 {
@@ -18,6 +30,11 @@ AmurCore::AmurCore(QWidget *parent) :
     fillFieldsByConfig(); // Fill fields by config file
 
     this->initialize();
+#ifdef AMURCORE_QML_UI
+    if (qml) setupDashboard();
+#else
+    Q_UNUSED(qml);
+#endif
 }
 
 AmurCore::~AmurCore()
@@ -212,7 +229,7 @@ void AmurCore::mapDialogOpen()
     navigationDialog->show(); // Немодальное открытие
 }
 
-void AmurCore::robotInfoDialogOpen()
+rc::api::v2::RobotInfo AmurCore::robotInfoSnapshot() const
 {
     rc::api::v2::RobotInfo info;
     if (sensors) {
@@ -224,14 +241,22 @@ void AmurCore::robotInfoDialogOpen()
             info.CopyFrom(sensors->robot_info());
         }
     }
-    robotInfoDialog->setRobotInfo(info);
+    return info;
+}
+
+void AmurCore::robotInfoDialogOpen()
+{
+    robotInfoDialog->setRobotInfo(robotInfoSnapshot());
     robotInfoDialog->show(); // Немодальное открытие
 }
 
 void AmurCore::resizeEvent(QResizeEvent *event)
 {    
     QMainWindow::resizeEvent(event);
-    outMat(outputMat);
+#ifdef AMURCORE_QML_UI
+    if (!dashboard_)
+#endif
+        outMat(outputMat);
     if (videoSourceCombo && !updatingVideoSources) {
         if (!videoConfigTimer) {
             videoConfigTimer = new QTimer(this);
@@ -299,6 +324,9 @@ void AmurCore::startCap()
     const QString assets = qEnvironmentVariable("AMURCORE_ASSET_DIR", "data");
     outputMat = imread(QDir(assets).filePath("images/no_picture.jpeg").toStdString());
     outMat(outputMat);
+#ifdef AMURCORE_QML_UI
+    if (dashboard_) dashboard_->setCameraReception(!videoStreamPipeline.empty(), std::nullopt);
+#endif
     if (videoStreamPipeline.empty()) {
         return;
     }
@@ -340,6 +368,10 @@ void AmurCore::startCap()
             if (localCapture.read(frame)) {
                 std::lock_guard<std::mutex> lock(state->mutex);
                 frame.copyTo(state->latest);
+#ifdef AMURCORE_QML_UI
+                if (!state->latest.empty())
+                    state->receivedAt = std::chrono::steady_clock::now();
+#endif
             } else {
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
             }
@@ -352,11 +384,19 @@ void AmurCore::startCap()
 void AmurCore::frameUpdate()
 {
     Mat frame;
+#ifdef AMURCORE_QML_UI
+    std::optional<std::chrono::milliseconds> receiptAge;
+#endif
     auto state = captureState;
     if (state) {
         std::lock_guard<std::mutex> lock(state->mutex);
         if (!state->latest.empty()) {
             state->latest.copyTo(frame);
+#ifdef AMURCORE_QML_UI
+            if (dashboard_ && state->receivedAt != std::chrono::steady_clock::time_point{})
+                receiptAge = std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - state->receivedAt);
+#endif
         }
     }
 
@@ -368,6 +408,9 @@ void AmurCore::frameUpdate()
         outputMat = amurLogic->getOutMat();
         outMat(sourceMat);
     }
+#ifdef AMURCORE_QML_UI
+    if (dashboard_) dashboard_->setCameraReception(static_cast<bool>(state), receiptAge);
+#endif
 
     worker();
 }
@@ -375,6 +418,9 @@ void AmurCore::frameUpdate()
 void AmurCore::outMat(Mat &toOut)
 {
     if (toOut.empty()) {
+#ifdef AMURCORE_QML_UI
+        if (dashboard_) dashboard_->setFrame({});
+#endif
         ui->OutLabel->clear();
         return;
     }
@@ -386,6 +432,22 @@ void AmurCore::outMat(Mat &toOut)
     }
     QImage qimgOut((uchar*) rgb.data, rgb.cols, rgb.rows, rgb.step, QImage::Format_RGB888);
 
+#ifdef AMURCORE_QML_UI
+    if (dashboard_) {
+        if (rgb.channels() == 1 && rgb.depth() == CV_8U) {
+            dashboard_->setFrame(QImage(rgb.data, rgb.cols, rgb.rows, rgb.step, QImage::Format_Grayscale8));
+        } else if (rgb.channels() == 4 && rgb.depth() == CV_8U) {
+            Mat rgba;
+            cv::cvtColor(rgb, rgba, cv::COLOR_BGRA2RGBA);
+            dashboard_->setFrame(QImage(rgba.data, rgba.cols, rgba.rows, rgba.step, QImage::Format_RGBA8888));
+        } else if (rgb.channels() == 3 && rgb.depth() == CV_8U) {
+            dashboard_->setFrame(qimgOut);
+        } else {
+            dashboard_->setFrame({});
+        }
+        return;
+    }
+#endif
     ui->OutLabel->setPixmap(QPixmap::fromImage(qimgOut).scaled(
                                 this->width() - 16,
                                 this->height() - 60
@@ -669,6 +731,9 @@ void AmurCore::updateVideoSources()
     lastVideoSourcesSignature = signature;
     lastVideoActiveType = active_type;
     lastVideoActiveName = active_name;
+#ifdef AMURCORE_QML_UI
+    syncDashboardVideoSources();
+#endif
 }
 
 void AmurCore::applyVideoSelection()
@@ -688,8 +753,15 @@ void AmurCore::applyVideoSelection()
         return;
     }
 
-    int width = ui->OutLabel->width();
-    int height = ui->OutLabel->height();
+    auto viewport = ui->OutLabel->size();
+#ifdef AMURCORE_QML_UI
+    if (dashboard_) viewport = dashboard_->videoSize();
+#endif
+#ifdef AMURCORE_QML_UI
+    if (dashboard_ && (viewport.width() <= 0 || viewport.height() <= 0)) return;
+#endif
+    const int width = viewport.width();
+    const int height = viewport.height();
     if (type == lastVideoSourceType &&
         name == lastVideoSourceName &&
         width == lastVideoWidth &&
@@ -727,5 +799,217 @@ void AmurCore::applyVideoSelection()
 void AmurCore::worker()
 {
     updateStatusMessage();
+#ifdef AMURCORE_QML_UI
+    syncDashboard();
+#endif
     amurLogic->process();
 }
+
+
+#ifdef AMURCORE_QML_UI
+void AmurCore::setupDashboard()
+{
+    auto *widget = new DashboardWidget(ui->centralwidget);
+    if (widget->status() != QQuickWidget::Ready) {
+        qWarning() << "Qt Quick dashboard could not load; keeping Widgets:" << widget->errors();
+        delete widget;
+        return;
+    }
+    dashboard_ = widget;
+    ui->gridLayout->addWidget(widget, 0, 0);
+    ui->OutLabel->hide();
+    ui->statusbar->hide();
+    videoSourceCombo->hide();
+    resize(940, 600);
+
+    connect(widget, &DashboardWidget::navigationRequested, this, &AmurCore::mapDialogOpen);
+    connect(widget, &DashboardWidget::mapPreviewRefreshRequested, this, [this,widget]() {
+        // This snapshot must not consume a reply or advance the Widgets patrol.
+        widget->setNavigationStatus(navigationDialog->navigationStatusForPreview());
+        MapPreview::Grid grid;
+        MapPreview::Pose pose;
+        MapPreview::Zones zones;
+        {
+            std::lock_guard<std::mutex> lock(network->getServerInstance()->getMapMutex());
+            const auto &input=map->map();
+            const auto &data=input.data();
+            if (MapPreview::Grid::validSize(input.width(),input.height(),data.size())) {
+                grid.width=input.width();
+                grid.height=input.height();
+                grid.resolution=input.resolution();
+                const auto yaw = [](const map_service::Pose &q) {
+                    const double x=q.orientation_x(),y=q.orientation_y(),
+                                 z=q.orientation_z(),w=q.orientation_w();
+                    const double norm=x*x+y*y+z*z+w*w;
+                    return std::isfinite(norm) && norm>1e-12
+                        ? std::atan2(2*(w*z+x*y),norm-2*(y*y+z*z))
+                        : std::numeric_limits<double>::quiet_NaN();
+                };
+                const auto &origin=input.origin();
+                grid.x=origin.position_x();
+                grid.y=origin.position_y();
+                if (origin.orientation_x()!=0. || origin.orientation_y()!=0.) {
+                    // This 2-D preview cannot project a tilted occupancy plane.
+                    grid.yaw=std::numeric_limits<double>::quiet_NaN();
+                } else if (origin.orientation_z()!=0. || origin.orientation_w()!=0.) {
+                    grid.yaw=yaw(origin);
+                } // A legacy all-zero origin quaternion means unrotated.
+                const auto &cached=widget->mapCells();
+                grid.cells=std::size_t(cached.size())==data.size() &&
+                           std::memcmp(cached.constData(),data.data(),data.size())==0
+                           ? cached : QByteArray(data.data(),int(data.size()));
+                zones=MapPreview::snapshotZones(map->zone_map());
+                if (map->has_robotpose()) {
+                    const auto &p=map->robotpose();
+                    const double heading=yaw(p);
+                    pose={true,p.position_x(),p.position_y(),std::isfinite(heading),heading};
+                }
+            }
+        }
+        // Convert/upload the image outside the transport lock.
+        const auto draft = grid.valid() && navigationDialog
+            ? navigationDialog->waypointsForPreview(MapPreview::WaypointPreviewLimit+1)
+            : QVector<QPointF>{};
+        const auto revision = navigationDialog && draft.size() <= MapPreview::WaypointPreviewLimit
+            ? navigationDialog->draftEditRevision() : QString{};
+        const auto appendRevision = grid.valid() && navigationDialog
+            ? navigationDialog->draftAppendRevision() : QString{};
+        MapPreview::DraftHistoryChoice undo,redo;
+        if (grid.valid() && navigationDialog) {
+            undo.revision = navigationDialog->draftHistoryTarget(false,undo.target);
+            redo.revision = navigationDialog->draftHistoryTarget(true,redo.target);
+        }
+        widget->setMapPreview(grid,pose,std::move(zones),draft,revision,appendRevision,undo,redo);
+    });
+    bindLocalDraftHistory(*widget, navigationDialog);
+    bindLocalDraftRows(*widget, navigationDialog);
+    bindLocalDraftCoordinate(*widget, navigationDialog);
+    connect(widget, &DashboardWidget::draftWaypointAppendRequested, this,
+            [this,widget](double x, double y, const QString &revision) {
+        emit widget->mapPreviewRefreshRequested();
+        if (navigationDialog && widget->allowsDraftWaypointAppend(x,y,revision) &&
+            navigationDialog->appendDraftWaypoint(QPointF(x,y),widget->draftAppendSourceRevision()))
+            emit widget->mapPreviewRefreshRequested();
+    });
+    connect(widget, &DashboardWidget::connectionRequested, this, &AmurCore::connectDialogOpen);
+    widget->setAuthenticatedMode(authenticatedNetwork_);
+    connect(widget, &DashboardWidget::savedRobotsRefreshRequested, this, [this, widget]() {
+        widget->setSavedRobots(repo ? repo->savedRobotLabels(DashboardWidget::SavedRobotPreviewLimit + 1)
+                                    : std::nullopt);
+    });
+    connect(widget, &DashboardWidget::discoveryRefreshRequested, this, [this]() {
+        QStringList endpoints;
+        if (network && !authenticatedNetwork_) {
+            for (const auto &entry : network->getRobots()) {
+                if (!entry || entry->address().protocol() != QAbstractSocket::IPv4Protocol) continue;
+                // RobotEntry::port() may be the announcement sender's source port.
+                // Suggest only the address; invitation port is validated/defaulted separately.
+                endpoints << entry->address().toString();
+            }
+            endpoints.removeDuplicates();
+        }
+        dashboard_->setDiscoveryEndpoints(endpoints);
+    });
+    connect(widget, &DashboardWidget::discoveryInviteRequested, this, [this](const QString &endpoint) {
+        const auto result = DiscoveryInvite::send(endpoint, authenticatedNetwork_,
+            [this](const QString &host, quint16 port, QString *error) {
+                return network && network->inviteRobot(host, port, error);
+            });
+        dashboard_->setDiscoveryFeedback(result.message);
+    });
+    connect(widget, &DashboardWidget::joystickRequested, this, &AmurCore::joystickDialogOpen);
+    // File I/O stays off the GUI/teleop thread. The task owns no UI, input device or transport.
+    auto *profilesReader = new QFutureWatcher<joystick::ProfilePreview>(widget);
+    auto profilesBusy = std::make_shared<bool>(false);
+    connect(widget, &DashboardWidget::savedJoystickProfilesRequested, widget,
+            [widget, profilesReader, profilesBusy]() {
+        if (*profilesBusy) return;
+        *profilesBusy = true;
+        widget->setSavedJoystickProfiles(tr("Loading saved profiles…"));
+        const joystick::ProfileStore store;
+        profilesReader->setFuture(QtConcurrent::run([store]() { return store.previewProfiles(); }));
+    });
+    connect(profilesReader, &QFutureWatcher<joystick::ProfilePreview>::finished, widget,
+            [widget, profilesReader, profilesBusy]() {
+        *profilesBusy = false;
+        const auto preview = profilesReader->result();
+        if (!preview.available) {
+            widget->setSavedJoystickProfiles(tr("Saved joystick profiles are unavailable."));
+            return;
+        }
+        QStringList lines;
+        for (const auto &row : preview.rows)
+            lines << tr("%1 · %2  (%3 axes, %4 buttons, %5 hats)")
+                         .arg(row.name, row.deviceName, QString::number(row.axes),
+                              QString::number(row.buttons), QString::number(row.hats));
+        if (lines.isEmpty())
+            lines << (preview.more ? tr("No valid profiles in the scanned files.")
+                                   : tr("No saved joystick profiles."));
+        if (preview.more)
+            lines << tr("Preview limited to %1 files. Open Joystick settings to see the full list.")
+                         .arg(joystick::ProfileStore::PreviewFileLimit);
+        lines << tr("Preview only. To apply or edit a profile, use Joystick settings.");
+        widget->setSavedJoystickProfiles(lines.join(QLatin1Char('\n')));
+    });
+    connect(widget, &DashboardWidget::robotInfoRequested, this, [this]() {
+        dashboard_->setRobotDetails(RobotInfoDialog::describe(robotInfoSnapshot()));
+    });
+    connect(widget, &DashboardWidget::calibrationRequested, this, &AmurCore::calibDialogOpen);
+    connect(widget, &DashboardWidget::videoSourceRequested, this, [this](int index) {
+        if (index > 0 && index < videoSourceCombo->count())
+            videoSourceCombo->setCurrentIndex(index);
+        syncDashboardVideoSources();
+    });
+    syncDashboard();
+    syncDashboardVideoSources();
+    outMat(outputMat);
+}
+
+void AmurCore::syncDashboard()
+{
+    if (!dashboard_) return;
+    dashboard_->setTelemetry(statusMessage, baseStatusLabel->text(), baseStatusLabel->toolTip(),
+                             batteryIndicator->text(), batteryIndicator->chargeFraction(),
+                             batteryIndicator->charging(), videoFormatLabel->text(),
+                             videoFormatLabel->toolTip());
+    dashboard_->setBatteryDetails(batteryIndicator->summaryText());
+    bool selected, connected, namedProfile;
+    TeleopIntent::Clock::time_point sample;
+    QString device, profile;
+    QVector<int> rawAxes, processedAxes;
+    QVector<bool> buttons;
+    bool truncated = false;
+    const bool monitoring = dashboard_->monitoringJoystickInput();
+    {
+        std::lock_guard<std::mutex> lock(*joyState->mutex);
+        selected = joyState->joyId >= 0;
+        connected = joyState->connected;
+        sample = joyState->sample_time;
+        namedProfile = !joyState->profileId.isEmpty();
+        device = joyState->appliedDeviceName;
+        profile = joyState->appliedProfileName;
+        if (monitoring && selected && connected) {
+            rawAxes = joyState->rawAxes.mid(0, JoystickStatus::AxisLimit);
+            processedAxes = joyState->processedAxes.mid(0, JoystickStatus::AxisLimit);
+            buttons = joyState->buttonVector.mid(0, JoystickStatus::ButtonLimit);
+            truncated = joyState->rawAxes.size()>JoystickStatus::AxisLimit ||
+                        joyState->processedAxes.size()>JoystickStatus::AxisLimit ||
+                        joyState->buttonVector.size()>JoystickStatus::ButtonLimit;
+        }
+    }
+    const auto now = TeleopIntent::Clock::now();
+    dashboard_->setJoystickStatus(JoystickStatus::text(selected, connected, sample,
+                                                       now, device, profile, namedProfile));
+    if (monitoring)
+        dashboard_->setJoystickInputDetails(JoystickStatus::inputDetails(selected, connected, sample,
+                                    now, rawAxes, processedAxes, buttons, truncated));
+}
+
+void AmurCore::syncDashboardVideoSources()
+{
+    if (!dashboard_) return;
+    QStringList labels;
+    for (int i = 0; i < videoSourceCombo->count(); ++i) labels << videoSourceCombo->itemText(i);
+    dashboard_->setVideoSources(labels, videoSourceCombo->currentIndex());
+}
+#endif

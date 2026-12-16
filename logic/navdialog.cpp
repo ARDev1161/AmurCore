@@ -116,6 +116,12 @@ public:
     bool canUndo() const { return currentIndex_ > 0; }
     bool canRedo() const { return currentIndex_ + 1 < history_.size(); }
 
+    const std::vector<QPointF> *target(bool redo) const
+    {
+        if (redo) return canRedo() ? &history_[currentIndex_+1] : nullptr;
+        return canUndo() ? &history_[currentIndex_-1] : nullptr;
+    }
+
     bool undo()
     {
         if(!canUndo())
@@ -157,8 +163,8 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
     controls(controlsPtr),
     sensors(sensorsPtr),
     mapPtr(mapPtr),
-    mapMutex_(mapMutex),
     grpcMutex_(grpcMutex),
+    mapMutex_(mapMutex),
     navCmdBuilder(std::make_unique<NavCommandBuilder>(controlsPtr)),
     timer(new QTimer(this)),
     previousWidth(0),
@@ -332,6 +338,7 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
     commandsLayout->addWidget(patrolCheckBox);
     connect(patrolCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
         isPatrolMode = checked;
+        ++draftRevision_;
     });
 
     sendGoalsButton = new QPushButton("Send goals", this);
@@ -379,12 +386,14 @@ NavDialog::~NavDialog()
 
 void NavDialog::showEvent(QShowEvent *event)
 {
+    ++draftRevision_;
     QDialog::showEvent(event);
     startUpdates();
 }
 
 void NavDialog::hideEvent(QHideEvent *event)
 {
+    ++draftRevision_;
     QDialog::hideEvent(event);
     stopUpdates();
 }
@@ -439,13 +448,19 @@ PoseQuaternion NavDialog::poseToQuaternion(const map_service::Pose &pose) const
 
 void NavDialog::removeSelectedGoal()
 {
-    const int row = goalListWidget->currentRow();
-    if (row < 0 || static_cast<std::size_t>(row) >= navigationGoalsList->size()) return;
+    removeGoalAt(goalListWidget->currentRow());
+}
+
+bool NavDialog::removeGoalAt(int row)
+{
+    if (row < 0 || !navigationGoalsList || static_cast<std::size_t>(row) >= navigationGoalsList->size())
+        return false;
     navigationGoalsList->erase(navigationGoalsList->begin() + row);
     recordGoalsSnapshot();
     refreshGoalList();
     mapWidget->update();
     updateStateFromGoals();
+    return true;
 }
 
 void NavDialog::clearGoals()
@@ -484,6 +499,7 @@ void NavDialog::sendGoals()
 void NavDialog::undoGoals()
 {
     if(navGoalsHistory && navGoalsHistory->undo()) {
+        ++draftRevision_;
         refreshGoalList();
         mapWidget->update();
         updateStateFromGoals();
@@ -493,6 +509,7 @@ void NavDialog::undoGoals()
 void NavDialog::redoGoals()
 {
     if(navGoalsHistory && navGoalsHistory->redo()) {
+        ++draftRevision_;
         refreshGoalList();
         mapWidget->update();
         updateStateFromGoals();
@@ -501,8 +518,125 @@ void NavDialog::redoGoals()
 
 void NavDialog::recordGoalsSnapshot()
 {
+    ++draftRevision_;
     if(navGoalsHistory)
         navGoalsHistory->record();
+}
+
+QVector<QPointF> NavDialog::waypointsForPreview(int limit) const
+{
+    QVector<QPointF> snapshot;
+    if (!navigationGoalsList || limit <= 0) return snapshot;
+    const int count = int(std::min(navigationGoalsList->size(),std::size_t(limit)));
+    snapshot.reserve(count);
+    for (int i=0;i<count;++i)
+        snapshot.push_back((*navigationGoalsList)[std::size_t(i)]);
+    return snapshot;
+}
+
+QString NavDialog::draftEditRevision() const
+{
+    if (isVisible() || navTaskState != NavTaskState::Ready || !pendingNavId.empty() ||
+        awaitingNavCancel || isPatrolMode || !navigationGoalsList || navigationGoalsList->empty())
+        return {};
+    if (!std::all_of(navigationGoalsList->begin(), navigationGoalsList->end(), [](const QPointF &point) {
+        return std::isfinite(point.x()) && std::isfinite(point.y());
+    })) return {};
+    return QString::number(draftRevision_);
+}
+
+QString NavDialog::draftAppendRevision() const
+{
+    if (!navigationGoalsList || navigationGoalsList->size() >= 128) return {};
+    if (!navigationGoalsList->empty()) return draftEditRevision();
+    if (isVisible() || navTaskState != NavTaskState::Idle || !pendingNavId.empty() ||
+        awaitingNavCancel || isPatrolMode) return {};
+    return QString::number(draftRevision_);
+}
+
+bool NavDialog::appendDraftWaypoint(const QPointF &point, const QString &revision)
+{
+    if (revision.isEmpty() || revision != draftAppendRevision() ||
+        !std::isfinite(point.x()) || !std::isfinite(point.y())) return false;
+    navigationGoalsList->push_back(point);
+    recordGoalsSnapshot();
+    refreshGoalList();
+    mapWidget->update();
+    updateStateFromGoals();
+    return true;
+}
+
+QString NavDialog::draftHistoryTarget(bool redo, QVector<QPointF> &points) const
+{
+    points.clear();
+    if (isVisible() || !navigationGoalsList || navigationGoalsList->size()>128 || !navGoalsHistory ||
+        navTaskState != (navigationGoalsList->empty() ? NavTaskState::Idle : NavTaskState::Ready) ||
+        !pendingNavId.empty() || awaitingNavCancel || isPatrolMode)
+        return {};
+    const auto *target = navGoalsHistory->target(redo);
+    if (!target || target->size()>128 || !std::all_of(target->begin(),target->end(),[](const QPointF &p) {
+            return std::isfinite(p.x()) && std::isfinite(p.y());
+        }))
+        return {};
+    points = QVector<QPointF>(target->begin(),target->end());
+    return (redo ? QStringLiteral("r") : QStringLiteral("u")) + QString::number(draftRevision_);
+}
+
+bool NavDialog::applyDraftHistory(bool redo, const QString &revision)
+{
+    if (revision.isEmpty()) return false;
+    QVector<QPointF> target;
+    if (revision != draftHistoryTarget(redo,target)) return false;
+    if (redo) redoGoals();
+    else undoGoals();
+    return true;
+}
+
+bool NavDialog::reorderDraftWaypoint(int ordinal, int direction, const QString &revision)
+{
+    if (revision.isEmpty() || revision != draftEditRevision() ||
+        ordinal < 1 || (direction != -1 && direction != 1)) return false;
+    const auto from = std::size_t(ordinal - 1);
+    if (from >= navigationGoalsList->size() || (from == 0 && direction == -1)) return false;
+    const auto to = direction == -1 ? from - 1 : from + 1;
+    if (to >= navigationGoalsList->size()) return false;
+    auto &goals = *navigationGoalsList;
+    // Exact comparison keeps distinct (even very close) coordinates reorderable.
+    if (goals[from].x() == goals[to].x() && goals[from].y() == goals[to].y()) return false;
+    std::swap(goals[from], goals[to]);
+    recordGoalsSnapshot();
+    refreshGoalList();
+    mapWidget->update();
+    return true;
+}
+
+bool NavDialog::removeDraftWaypoint(int ordinal, const QString &revision)
+{
+    if (ordinal < 1 || revision.isEmpty() || revision != draftEditRevision()) return false;
+    return removeGoalAt(ordinal - 1);
+}
+
+bool NavDialog::clearDraftWaypoints(const QString &revision)
+{
+    if (!navGoalsHistory || revision.isEmpty() || revision != draftEditRevision() ||
+        navigationGoalsList->size() > 128) return false;
+    clearGoals();
+    return true;
+}
+
+bool NavDialog::editDraftWaypoint(int ordinal, const QPointF &point, const QString &revision)
+{
+    if (ordinal < 1 || revision.isEmpty() || revision != draftEditRevision() ||
+        !std::isfinite(point.x()) || !std::isfinite(point.y())) return false;
+    const auto index = std::size_t(ordinal - 1);
+    if (index >= navigationGoalsList->size()) return false;
+    auto &old = (*navigationGoalsList)[index];
+    if (old.x() == point.x() && old.y() == point.y()) return false;
+    old = point;
+    recordGoalsSnapshot();
+    refreshGoalList();
+    mapWidget->update();
+    return true;
 }
 
 void NavDialog::refreshGoalList()
@@ -536,71 +670,102 @@ void NavDialog::updateStateFromGoals()
     }
 }
 
+NavDialog::NavReply NavDialog::readNavReplyLocked() const
+{
+    if (!sensors->has_robot_info() || controls->navcontrol().command_id() != pendingNavId)
+        return {NavReplyPhase::SessionLost, {}};
+
+    const auto &reply = sensors->navcontrolstatus();
+    if (reply.command_id() != pendingNavId) {
+        if (!navReplySeen && navCommandSent.isValid() && navCommandSent.elapsed() >= kNavReplyTimeoutMs)
+            return {NavReplyPhase::NoReply, {}};
+        return {NavReplyPhase::Missing, {}};
+    }
+    switch (reply.status()) {
+    case Navigation::IN_PROGRESS:
+        if (!awaitingNavCancel && reply.has_response() && reply.response().has_follow_waypoints_feedback())
+            return {NavReplyPhase::InProgress,
+                    quint64(reply.response().follow_waypoints_feedback().current_waypoint()) + 1};
+        return {NavReplyPhase::InProgress, {}};
+    case Navigation::SUCCESS: return {NavReplyPhase::Succeeded, {}};
+    case Navigation::CANCELED: return {NavReplyPhase::Canceled, {}};
+    default: return {NavReplyPhase::Failed, {}, QString::fromStdString(reply.detail())};
+    }
+}
+
+QString NavDialog::describeNavReply(const NavReply &reply) const
+{
+    switch (reply.phase) {
+    case NavReplyPhase::Missing:
+        return awaitingNavCancel ? tr("Waiting for cancellation result")
+                                 : tr("Waiting for navigation result");
+    case NavReplyPhase::NoReply:
+        return tr("Navigation not accepted: the robot did not answer "
+                  "(rc_agent without navigation support or not allowed without TLS)");
+    case NavReplyPhase::SessionLost:
+        return tr("Connection lost; navigation result unavailable");
+    case NavReplyPhase::InProgress:
+        if (awaitingNavCancel) return tr("Waiting for cancellation result");
+        if (reply.waypoint) return tr("Navigating to waypoint %1").arg(*reply.waypoint);
+        return tr("Robot reports navigation in progress");
+    case NavReplyPhase::Succeeded:
+        return awaitingNavCancel ? tr("Navigation completed; cancellation not confirmed")
+                                 : tr("Navigation completed");
+    case NavReplyPhase::Canceled:
+        return tr("Navigation canceled");
+    case NavReplyPhase::Failed:
+        if (!reply.detail.isEmpty()) return tr("Navigation failed: %1").arg(reply.detail);
+        return awaitingNavCancel ? tr("Cancellation result: failure") : tr("Navigation failed");
+    }
+    return {};
+}
+
+QString NavDialog::navigationStatusForPreview() const
+{
+    // No timer, command acknowledgement or patrol side effects from Qt Quick.
+    if (pendingNavId.empty()) {
+        if (!lastNavOutcome.isEmpty()) return tr("Last command: %1").arg(lastNavOutcome);
+        return tr("No navigation command from this workstation");
+    }
+    const auto reply = [this]() {
+        std::scoped_lock lock(grpcMutex_);
+        return readNavReplyLocked();
+    }();
+    return describeNavReply(reply);
+}
+
 void NavDialog::updateStateFromStatus()
 {
     if (pendingNavId.empty()) return;
 
-    Navigation::NavCommandResponse reply;
-    bool sessionLost = false;
-    bool noReply = false;
+    NavReply reply;
     {
         std::scoped_lock lock(grpcMutex_);
-        if (!sensors->has_robot_info() || controls->navcontrol().command_id() != pendingNavId) {
-            sessionLost = true;
-        } else {
-            const auto &status = sensors->navcontrolstatus();
-            if (status.command_id() != pendingNavId) {
-                if (navReplySeen || navCommandSent.elapsed() < kNavReplyTimeoutMs) return;
-                noReply = true;
-                controls->clear_navcontrol();
-            } else {
-                navReplySeen = true;
-                reply = status;
-                if (reply.status() != Navigation::IN_PROGRESS) controls->clear_navcontrol();
-            }
-        }
+        reply = readNavReplyLocked();
+        if (reply.phase == NavReplyPhase::Missing) return;
+        if (reply.phase == NavReplyPhase::InProgress) navReplySeen = true;
+        if (reply.phase != NavReplyPhase::InProgress && reply.phase != NavReplyPhase::SessionLost)
+            controls->clear_navcontrol();
     }
 
-    if (noReply) {
-        pendingNavId.clear();
-        awaitingNavCancel = false;
-        setTaskState(navigationGoalsList->empty() ? NavTaskState::Idle : NavTaskState::Ready);
-        statusTaskLabel->setText(tr("Navigation not accepted: the robot did not answer "
-                                    "(rc_agent without navigation support or not allowed without TLS)"));
+    if (reply.phase == NavReplyPhase::InProgress) {
+        if (reply.waypoint) statusTaskLabel->setText(describeNavReply(reply));
         return;
     }
 
-    if (!sessionLost && reply.status() == Navigation::IN_PROGRESS) {
-        if (!awaitingNavCancel && reply.has_response() && reply.response().has_follow_waypoints_feedback()) {
-            statusTaskLabel->setText(tr("Navigating to waypoint %1")
-                .arg(reply.response().follow_waypoints_feedback().current_waypoint() + 1));
-        }
-        return;
-    }
-
-    const bool patrolAgain = !sessionLost && reply.status() == Navigation::SUCCESS &&
+    const bool patrolAgain = reply.phase == NavReplyPhase::Succeeded &&
                              isPatrolMode && !awaitingNavCancel;
+    lastNavOutcome = describeNavReply(reply);
     pendingNavId.clear();
     awaitingNavCancel = false;
     setTaskState(navigationGoalsList->empty() ? NavTaskState::Idle : NavTaskState::Ready);
-    if (sessionLost) {
-        statusTaskLabel->setText(tr("Connection lost; navigation result unavailable"));
-    } else {
-        switch (reply.status()) {
-            case Navigation::SUCCESS: statusTaskLabel->setText(tr("Navigation completed")); break;
-            case Navigation::CANCELED: statusTaskLabel->setText(tr("Navigation canceled")); break;
-            default:
-                statusTaskLabel->setText(reply.detail().empty()
-                    ? tr("Navigation failed")
-                    : tr("Navigation failed: %1").arg(QString::fromStdString(reply.detail())));
-                break;
-        }
-    }
+    statusTaskLabel->setText(lastNavOutcome);
     if (patrolAgain) sendGoals();
 }
 
 void NavDialog::setTaskState(NavTaskState state)
 {
+    if (navTaskState != state) ++draftRevision_;
     navTaskState = state;
     if(sendGoalsButton) {
         switch (state) {
