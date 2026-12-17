@@ -47,6 +47,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QString draftRedoRevision READ draftRedoRevision NOTIFY draftHistoryChanged)
     Q_PROPERTY(QString navigationStatus READ navigationStatus NOTIFY navigationStatusChanged)
     Q_PROPERTY(QString joystickStatus READ joystickStatus NOTIFY joystickStatusChanged)
+    Q_PROPERTY(QString localDeadmanStatus READ localDeadmanStatus NOTIFY localDeadmanStatusChanged)
     Q_PROPERTY(QString joystickInputDetails READ joystickInputDetails NOTIFY joystickInputDetailsChanged)
     Q_PROPERTY(QString savedJoystickProfiles READ savedJoystickProfiles NOTIFY savedJoystickProfilesChanged)
 
@@ -93,6 +94,8 @@ public:
     void setNavigationStatus(const QString &status);
     QString joystickStatus() const { return joystickStatus_; }
     void setJoystickStatus(const QString &status);
+    QString localDeadmanStatus() const { return localDeadmanStatus_; }
+    void setLocalDeadmanStatus(const QString &status);
     QString joystickInputDetails() const { return joystickInputDetails_; }
     bool monitoringJoystickInput() const { return monitoringJoystickInput_; }
     void setJoystickInputDetails(const QString &details);
@@ -163,6 +166,7 @@ signals:
     void savedRobotsRefreshRequested();
     void discoveryInviteRequested(const QString &endpoint);
     void joystickStatusChanged();
+    void localDeadmanStatusChanged();
     void joystickInputDetailsChanged();
     void savedJoystickProfilesChanged();
     void savedJoystickProfilesRequested();
@@ -183,7 +187,7 @@ private:
                              {QStringLiteral("more"), false},
                              {QStringLiteral("rows"), QStringList{}}};
     QString batteryDetails_, robotDetails_, videoFormat_, videoEncoderTarget_, navigationStatus_;
-    QString joystickStatus_, savedJoystickProfiles_, joystickInputDetails_;
+    QString joystickStatus_, savedJoystickProfiles_, joystickInputDetails_, localDeadmanStatus_;
     bool monitoringJoystickInput_ = false;
     QStringList videoSources_;
     int activeVideoSource_ = -1;

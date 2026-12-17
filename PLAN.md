@@ -1763,3 +1763,15 @@ New headless integration tests complement the earlier protobuf-only and full-bui
 
 ## Handoff — 2026-12-13, development moves to dev
 - feat/rc-api-v2 was fast-forward merged into dev in both AmurCore and rc_agent (AmurCore af5c425, rc_agent ce0c4aa, CI green including the ASan jobs) and is removed. Work on dev; CI runs on pushes to dev and on PRs; the peer checkouts in CI use the other repository's dev. The old API stays on master. Older handoffs above that say "feat/rc-api-v2" refer to what is now dev.
+
+### 2026-12-17 — QML local deadman preview (opt-in candidate)
+- Adds a read-only label for the evaluated local deadman, tied to the current
+  input device/profile generation. Missing, stale and disconnected readings are
+  cleared; the existing control path is still authoritative.
+- This does not show a lease, send commands, change the release rule or modify
+  transport, protocol, configuration, or the default Widgets interface.
+- Test: `rc_api_v2_qml_dashboard_test localDeadmanShowsProcessedInputAndNotAuthority`
+  exercises the real ManualControl evaluator with no robot descriptor, strict
+  offscreen QML binding, and stale, future, switched-generation and disconnected
+  cases. Separate authenticated lease receipt/session visibility, physical
+  device operation and real robot movement are not part of this change.

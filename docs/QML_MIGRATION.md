@@ -190,6 +190,11 @@ points. This never changes the draft, follows the robot, or sends a goal.
 
 ### Inspect local joystick input
 
+The dashboard shows the existing controller's evaluated **local deadman**:
+engaged, released, or no current reading. The status clears for stale,
+disconnected or replaced input and does not report a robot lease,
+motion permission, or whether the robot is moving. It does not issue a request.
+
 The **Input monitor** dialog shows raw and profile-processed axis counts
 side by side, plus currently pressed button numbers, using the existing
 selected device snapshot. Axes and buttons are numbered from 1 in this
