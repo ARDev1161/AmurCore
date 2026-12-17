@@ -13,6 +13,7 @@
 #include "qml/dashboardwidget.h"
 #include "qml/localdrafthistory.h"
 #include "qml/joystickstatus.h"
+#include "qml/leaseobservation.h"
 #include <QQmlError>
 #include <QFutureWatcher>
 #include <QtConcurrentRun>
@@ -1003,11 +1004,17 @@ void AmurCore::syncDashboard()
     dashboard_->setJoystickStatus(JoystickStatus::text(selected, connected, sample,
                                                        now, device, profile, namedProfile));
     TeleopIntent evaluated;
+    auto leaseObservation = LeaseObservation::State::Unavailable;
     {
         // Never hold joystick and transport locks together.
         std::lock_guard<std::mutex> lock(*grpcMutex);
-        evaluated = network->getServerInstance()->getTeleopIntent();
+        const auto &server = network->getServerInstance();
+        evaluated = server->getTeleopIntent();
+        if (sensors && (authenticatedNetwork_ || insecureControl_))
+            leaseObservation = LeaseObservation::classify(server->telemetryReceiptLocked(), *sensors,
+                                                          Telemetry::Clock::now());
     }
+    dashboard_->setLeaseObservation(LeaseObservation::text(leaseObservation));
     dashboard_->setLocalDeadmanStatus(JoystickStatus::deadmanText(
         selected, connected, inputGeneration, sample, evaluated, now));
     if (monitoring)

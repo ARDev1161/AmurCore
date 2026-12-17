@@ -388,6 +388,13 @@ void DashboardWidget::setJoystickStatus(const QString &status)
     emit joystickStatusChanged();
 }
 
+void DashboardWidget::setLeaseObservation(const QString &status)
+{
+    if (leaseObservation_ == status) return;
+    leaseObservation_ = status;
+    emit leaseObservationChanged();
+}
+
 void DashboardWidget::setLocalDeadmanStatus(const QString &status)
 {
     if (localDeadmanStatus_ == status) return;

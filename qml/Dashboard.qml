@@ -210,6 +210,17 @@ Rectangle {
             Accessible.description: qsTr("Local input only. This does not show permission to drive.")
         }
 
+        Label {
+            objectName: "leaseObservationText"
+            Layout.fillWidth: true
+            text: dashboard.leaseObservation
+            textFormat: Text.PlainText
+            color: "#ced7e3"
+            elide: Text.ElideRight
+            Accessible.name: text
+            Accessible.description: qsTr("Last robot report only. This does not show permission to drive.")
+        }
+
         Rectangle {
             objectName: "videoViewport"
             Layout.fillWidth: true

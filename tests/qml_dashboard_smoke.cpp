@@ -3,6 +3,7 @@
 #include "qml/localdrafthistory.h"
 #include "qml/mappreview.h"
 #include "qml/joystickstatus.h"
+#include "qml/leaseobservation.h"
 #include "logic/movements.h"
 #include "network/discoveryinvite.h"
 #include "network/robotrepository.h"
@@ -149,6 +150,57 @@ private slots:
         QCOMPARE(label->property("text").toString(), receipt);
         QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
         QCOMPARE(settings.count(), 1);
+    }
+
+    void leaseObservationIsReadOnlyAndBoundToFreshPacket()
+    {
+        using namespace std::chrono_literals;
+        using LeaseObservation::State;
+        const auto now = Telemetry::Clock::time_point{} + 10s;
+        Telemetry::Receipt receipt{now - 180ms, "", true, true};
+        Robot::Sensors sensors;
+        sensors.mutable_robot_info()->set_robot_id("alpha");
+        auto state = [&] { return LeaseObservation::classify(receipt, sensors, now); };
+        QVERIFY(state() == State::NotReported);
+        auto *lease = sensors.mutable_velocity_lease();
+        lease->set_robot_id("bravo");
+        lease->set_session_id("stream");
+        lease->set_lease_id("token");
+        lease->set_granted(true);
+        lease->set_duration_ms(100);
+        QVERIFY(state() == State::NotReported);
+        lease->set_robot_id("alpha");
+        QVERIFY(state() == State::ReportedGrant); // This is not an expiry timer.
+        lease->clear_lease_id();
+        QVERIFY(state() == State::NotReported);
+        lease->set_lease_id("token");
+        lease->clear_session_id();
+        QVERIFY(state() == State::NotReported);
+        lease->set_session_id("stream");
+        receipt.updated = now - 3001ms;
+        QVERIFY(state() == State::Stale);
+        receipt.updated = now + 1ms;
+        QVERIFY(state() == State::Unavailable);
+        receipt.updated = now;
+        receipt.authenticated = false;
+        QVERIFY(state() == State::Unavailable);
+        receipt.authenticated = true;
+        lease->set_granted(false);
+        QVERIFY(state() == State::NotReported);
+        lease->set_rejection_reason("peer <text> must not be displayed");
+        QVERIFY(state() == State::ReportedDenial);
+        DashboardWidget dashboard;
+        QTRY_COMPARE(dashboard.status(), QQuickWidget::Ready);
+        auto *label = dashboard.rootObject()->findChild<QObject *>("leaseObservationText");
+        QVERIFY(label);
+        dashboard.setLeaseObservation(LeaseObservation::text(state()));
+        QCOMPARE(label->property("text").toString(), QStringLiteral("Last drive lease report: declined"));
+        QVERIFY(!dashboard.metaObject()->property(
+            dashboard.metaObject()->indexOfProperty("leaseObservation")).isWritable());
+        sensors.Clear();
+        receipt = {};
+        dashboard.setLeaseObservation(LeaseObservation::text(state()));
+        QCOMPARE(label->property("text").toString(), QStringLiteral("Drive lease report: no trusted telemetry"));
     }
 
     void localDeadmanShowsProcessedInputAndNotAuthority()
