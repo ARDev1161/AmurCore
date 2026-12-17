@@ -974,6 +974,7 @@ void AmurCore::syncDashboard()
                              videoFormatLabel->toolTip());
     dashboard_->setBatteryDetails(batteryIndicator->summaryText());
     bool selected, connected, namedProfile;
+    std::uint64_t inputGeneration;
     TeleopIntent::Clock::time_point sample;
     QString device, profile;
     QVector<int> rawAxes, processedAxes;
@@ -985,6 +986,7 @@ void AmurCore::syncDashboard()
         selected = joyState->joyId >= 0;
         connected = joyState->connected;
         sample = joyState->sample_time;
+        inputGeneration = joyState->generation;
         namedProfile = !joyState->profileId.isEmpty();
         device = joyState->appliedDeviceName;
         profile = joyState->appliedProfileName;
@@ -1000,6 +1002,14 @@ void AmurCore::syncDashboard()
     const auto now = TeleopIntent::Clock::now();
     dashboard_->setJoystickStatus(JoystickStatus::text(selected, connected, sample,
                                                        now, device, profile, namedProfile));
+    TeleopIntent evaluated;
+    {
+        // Never hold joystick and transport locks together.
+        std::lock_guard<std::mutex> lock(*grpcMutex);
+        evaluated = network->getServerInstance()->getTeleopIntent();
+    }
+    dashboard_->setLocalDeadmanStatus(JoystickStatus::deadmanText(
+        selected, connected, inputGeneration, sample, evaluated, now));
     if (monitoring)
         dashboard_->setJoystickInputDetails(JoystickStatus::inputDetails(selected, connected, sample,
                                     now, rawAxes, processedAxes, buttons, truncated));

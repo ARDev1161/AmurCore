@@ -681,6 +681,10 @@
 <context>
     <name>Dashboard</name>
     <message>
+        <source>Local input only. This does not show permission to drive.</source>
+        <translation>Только локальный ввод. Это не разрешение на движение.</translation>
+    </message>
+    <message>
         <source>No current joystick input.</source>
         <translation>Нет свежих данных от джойстика.</translation>
     </message>
@@ -727,6 +731,18 @@
 </context>
 <context>
     <name>JoystickStatus</name>
+    <message>
+        <source>Deadman (local): no current reading</source>
+        <translation>Локальный deadman: нет актуальных данных</translation>
+    </message>
+    <message>
+        <source>Deadman (local): released</source>
+        <translation>Локальный deadman: отпущен</translation>
+    </message>
+    <message>
+        <source>Deadman (local): engaged</source>
+        <translation>Локальный deadman: активен</translation>
+    </message>
     <message>
         <source>Preview limited to 16 axes and 64 buttons.</source>
         <translation>Показано не более 16 осей и 64 кнопок.</translation>

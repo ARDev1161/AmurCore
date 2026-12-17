@@ -75,6 +75,7 @@ void ManualControl::baseControlProcess(const JoyState &input)
         pressed = input.buttonVector[deadmanButton_];
     }
     intent_.sample_time = input.sample_time;
+    intent_.input_generation = input.generation;
     intent_.deadman_released = !pressed;
     if (!pressed) { releaseSeen_ = true; return; }
     if (!releaseSeen_ || !sensors->has_robot_info() || !sensors->robot_info().has_base()) return;

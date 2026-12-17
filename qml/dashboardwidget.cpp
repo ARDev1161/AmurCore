@@ -388,6 +388,13 @@ void DashboardWidget::setJoystickStatus(const QString &status)
     emit joystickStatusChanged();
 }
 
+void DashboardWidget::setLocalDeadmanStatus(const QString &status)
+{
+    if (localDeadmanStatus_ == status) return;
+    localDeadmanStatus_ = status;
+    emit localDeadmanStatusChanged();
+}
+
 void DashboardWidget::setJoystickInputVisible(bool visible)
 {
     monitoringJoystickInput_ = visible;

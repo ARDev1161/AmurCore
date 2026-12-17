@@ -30,6 +30,22 @@ inline bool fresh(bool selected, bool connected, TeleopIntent::Clock::time_point
            sample <= now && now - sample < TeleopIntent::max_age;
 }
 
+// Reports only the existing controller's local evaluation, never a lease.
+inline QString deadmanText(bool selected, bool connected, std::uint64_t currentGeneration,
+                          TeleopIntent::Clock::time_point currentSample,
+                          const TeleopIntent &evaluated,
+                          TeleopIntent::Clock::time_point now)
+{
+    const auto tr = [](const char *s) { return QCoreApplication::translate("JoystickStatus", s); };
+    if (!fresh(selected, connected, currentSample, now) ||
+        !fresh(selected, connected, evaluated.sample_time, now) ||
+        evaluated.input_generation != currentGeneration ||
+        evaluated.sample_time > currentSample)
+        return tr("Deadman (local): no current reading");
+    return evaluated.deadman_released ? tr("Deadman (local): released")
+                                      : tr("Deadman (local): engaged");
+}
+
 inline constexpr int AxisLimit = 16;
 inline constexpr int ButtonLimit = 64;
 

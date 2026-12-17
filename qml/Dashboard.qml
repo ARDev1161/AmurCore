@@ -199,6 +199,17 @@ Rectangle {
             }
         }
 
+        Label {
+            objectName: "localDeadmanStatusText"
+            Layout.fillWidth: true
+            text: dashboard.localDeadmanStatus
+            textFormat: Text.PlainText
+            color: "#ced7e3"
+            elide: Text.ElideRight
+            Accessible.name: text
+            Accessible.description: qsTr("Local input only. This does not show permission to drive.")
+        }
+
         Rectangle {
             objectName: "videoViewport"
             Layout.fillWidth: true

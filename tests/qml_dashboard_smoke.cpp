@@ -3,6 +3,7 @@
 #include "qml/localdrafthistory.h"
 #include "qml/mappreview.h"
 #include "qml/joystickstatus.h"
+#include "logic/movements.h"
 #include "network/discoveryinvite.h"
 #include "network/robotrepository.h"
 #include <QTemporaryDir>
@@ -148,6 +149,59 @@ private slots:
         QCOMPARE(label->property("text").toString(), receipt);
         QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
         QCOMPARE(settings.count(), 1);
+    }
+
+    void localDeadmanShowsProcessedInputAndNotAuthority()
+    {
+        using namespace std::chrono_literals;
+        auto input = std::make_shared<JoyState>();
+        auto controls = std::make_shared<Robot::Controls>();
+        auto sensors = std::make_shared<Robot::Sensors>();
+        std::mutex mutex;
+        TeleopIntent intent;
+        ManualControl manual(input, controls, sensors, mutex, intent, 0);
+        input->connected = true;
+        input->generation = 12;
+        input->sample_time = TeleopIntent::Clock::now();
+        input->buttonVector = {false};
+        manual.update();
+        QVERIFY(!controls->has_velocity_command());
+        QVERIFY(!controls->request_velocity_lease());
+        const auto show = [&](std::uint64_t generation, auto now) {
+            return JoystickStatus::deadmanText(true, true, generation, input->sample_time, intent, now);
+        };
+        const auto unavailable = QStringLiteral("Deadman (local): no current reading");
+        QCOMPARE(show(12, input->sample_time + 1ms), QStringLiteral("Deadman (local): released"));
+        input->buttonVector[0] = true;
+        input->sample_time = TeleopIntent::Clock::now();
+        manual.update();
+        const auto engaged = show(12, input->sample_time + 1ms);
+        QCOMPARE(engaged, QStringLiteral("Deadman (local): engaged"));
+        QVERIFY(!controls->has_velocity_command());
+        QVERIFY(!controls->request_velocity_lease());
+        QCOMPARE(show(13, input->sample_time + 1ms), unavailable);
+        QCOMPARE(show(12, input->sample_time + TeleopIntent::max_age), unavailable);
+        QCOMPARE(show(12, input->sample_time - 1ms), unavailable);
+        QCOMPARE(JoystickStatus::deadmanText(true, false, 12, input->sample_time, intent,
+                                             input->sample_time + 1ms), unavailable);
+        DashboardWidget dashboard;
+        QVERIFY(dashboard.status() == QQuickWidget::Ready);
+        auto *label = dashboard.rootObject()->findChild<QObject *>("localDeadmanStatusText");
+        QVERIFY(label);
+        QSignalSpy settings(&dashboard, &DashboardWidget::joystickRequested);
+        QSignalSpy changes(&dashboard, &DashboardWidget::localDeadmanStatusChanged);
+        dashboard.setLocalDeadmanStatus(engaged);
+        dashboard.setLocalDeadmanStatus(engaged);
+        QCOMPARE(changes.count(), 1);
+        QCOMPARE(label->property("text").toString(), engaged);
+        dashboard.setLocalDeadmanStatus(unavailable);
+        QCOMPARE(label->property("text").toString(), unavailable);
+        QCOMPARE(settings.count(), 0);
+        QVERIFY(!dashboard.metaObject()->property(
+                    dashboard.metaObject()->indexOfProperty("localDeadmanStatus")).isWritable());
+        input->sample_time -= TeleopIntent::max_age;
+        manual.update();
+        QCOMPARE(show(12, TeleopIntent::Clock::now()), unavailable);
     }
 
     void liveJoystickInspectorIsReadOnly()
