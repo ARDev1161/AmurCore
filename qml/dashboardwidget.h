@@ -48,6 +48,7 @@ class DashboardWidget final : public QQuickWidget
     Q_PROPERTY(QString navigationStatus READ navigationStatus NOTIFY navigationStatusChanged)
     Q_PROPERTY(QString joystickStatus READ joystickStatus NOTIFY joystickStatusChanged)
     Q_PROPERTY(QString localDeadmanStatus READ localDeadmanStatus NOTIFY localDeadmanStatusChanged)
+    Q_PROPERTY(QString leaseObservation READ leaseObservation NOTIFY leaseObservationChanged)
     Q_PROPERTY(QString joystickInputDetails READ joystickInputDetails NOTIFY joystickInputDetailsChanged)
     Q_PROPERTY(QString savedJoystickProfiles READ savedJoystickProfiles NOTIFY savedJoystickProfilesChanged)
 
@@ -96,6 +97,8 @@ public:
     void setJoystickStatus(const QString &status);
     QString localDeadmanStatus() const { return localDeadmanStatus_; }
     void setLocalDeadmanStatus(const QString &status);
+    QString leaseObservation() const { return leaseObservation_; }
+    void setLeaseObservation(const QString &status);
     QString joystickInputDetails() const { return joystickInputDetails_; }
     bool monitoringJoystickInput() const { return monitoringJoystickInput_; }
     void setJoystickInputDetails(const QString &details);
@@ -167,6 +170,7 @@ signals:
     void discoveryInviteRequested(const QString &endpoint);
     void joystickStatusChanged();
     void localDeadmanStatusChanged();
+    void leaseObservationChanged();
     void joystickInputDetailsChanged();
     void savedJoystickProfilesChanged();
     void savedJoystickProfilesRequested();
@@ -187,7 +191,7 @@ private:
                              {QStringLiteral("more"), false},
                              {QStringLiteral("rows"), QStringList{}}};
     QString batteryDetails_, robotDetails_, videoFormat_, videoEncoderTarget_, navigationStatus_;
-    QString joystickStatus_, savedJoystickProfiles_, joystickInputDetails_, localDeadmanStatus_;
+    QString joystickStatus_, savedJoystickProfiles_, joystickInputDetails_, localDeadmanStatus_, leaseObservation_;
     bool monitoringJoystickInput_ = false;
     QStringList videoSources_;
     int activeVideoSource_ = -1;

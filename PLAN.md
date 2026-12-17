@@ -1775,3 +1775,15 @@ New headless integration tests complement the earlier protobuf-only and full-bui
   offscreen QML binding, and stale, future, switched-generation and disconnected
   cases. Separate authenticated lease receipt/session visibility, physical
   device operation and real robot movement are not part of this change.
+
+### 2026-12-18 — QML last drive-lease observation (opt-in)
+- Base: `feat/qml-local-deadman` at `4682c218`. The new line is display-only:
+  it separates absent, stale or unavailable telemetry from an explicit last
+  matching robot report. The reported duration is not a countdown or current
+  permission. No peer-provided text, session token or lease identifier is rendered.
+- Local validation: strict offscreen Qt Quick 38 passed, RC v2 CTest 10/10,
+  both startup modes with networking deliberately disabled and SQLite healthy,
+  Russian catalog built. The tests include stale/future/untrusted packets,
+  cross-robot values, explicit denial, and clearing the indication on stream loss.
+- No transport, proto, joystick or robot-control behavior changed. Widgets
+  remains default. No new AppImage, live hardware or full CI acceptance.

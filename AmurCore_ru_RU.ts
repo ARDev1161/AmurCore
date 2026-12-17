@@ -681,6 +681,10 @@
 <context>
     <name>Dashboard</name>
     <message>
+        <source>Last robot report only. This does not show permission to drive.</source>
+        <translation>Только последнее сообщение робота, не разрешение на движение.</translation>
+    </message>
+    <message>
         <source>Local input only. This does not show permission to drive.</source>
         <translation>Только локальный ввод. Это не разрешение на движение.</translation>
     </message>
@@ -770,6 +774,29 @@
     <message>
         <source>No current joystick input.</source>
         <translation>Нет свежих данных от джойстика.</translation>
+    </message>
+</context>
+<context>
+    <name>LeaseObservation</name>
+    <message>
+        <source>Drive lease report: telemetry stale</source>
+        <translation>Доступ к движению: телеметрия устарела</translation>
+    </message>
+    <message>
+        <source>Drive lease report: not reported</source>
+        <translation>Доступ к движению: робот не сообщил статус</translation>
+    </message>
+    <message>
+        <source>Last drive lease report: granted</source>
+        <translation>Последнее сообщение робота: доступ выдан</translation>
+    </message>
+    <message>
+        <source>Last drive lease report: declined</source>
+        <translation>Последнее сообщение робота: в доступе отказано</translation>
+    </message>
+    <message>
+        <source>Drive lease report: no trusted telemetry</source>
+        <translation>Доступ к движению: нет доверенной телеметрии</translation>
     </message>
 </context>
 </TS>
