@@ -25,7 +25,7 @@
 
 function(build_appimage)
     # We expect user to pass these named arguments:
-    set(optional_args)
+    set(optional_args WITH_QML)
     set(single_args
         APP_NAME
         APP_VERSION
@@ -190,7 +190,29 @@ Categories=${APPIMG_DESKTOP_CATEGORIES}
     if(EXISTS "${QT_PLUGINS_DIR}/platforms/libqwayland-egl.so")
         file(COPY "${QT_PLUGINS_DIR}/platforms/libqwayland-egl.so" DESTINATION "${APPDIR}/usr/plugins/platforms")
     endif()
-    file(WRITE "${APPDIR}/usr/bin/qt.conf" "[Paths]\nPrefix=..\nPlugins=plugins\n")
+    if(APPIMG_WITH_QML)
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E env "QT_SELECT=5"
+            "$ENV{QMAKE}" -query QT_INSTALL_QML
+            OUTPUT_VARIABLE qt_qml_dir OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE rc)
+        if(NOT rc STREQUAL "0" OR NOT IS_DIRECTORY "${qt_qml_dir}")
+            message(FATAL_ERROR "Cannot query Qt5 QML module directory: ${qt_qml_dir}")
+        endif()
+        foreach(module IN ITEMS QtQuick.2 QtQuick/Layouts QtQuick/Window.2
+                                QtQuick/Controls.2 QtQuick/Templates.2)
+            if(NOT EXISTS "${qt_qml_dir}/${module}/qmldir")
+                message(FATAL_ERROR "Missing required Qt5 QML module: ${module}")
+            endif()
+            get_filename_component(group "${module}" DIRECTORY)
+            file(COPY "${qt_qml_dir}/${module}" DESTINATION "${APPDIR}/usr/qml/${group}")
+        endforeach()
+        # Imagine is optional and uses GraphicalEffects; do not ship a broken style.
+        if(EXISTS "${qt_qml_dir}/QtGraphicalEffects/qmldir")
+            file(COPY "${qt_qml_dir}/QtGraphicalEffects" DESTINATION "${APPDIR}/usr/qml")
+        else()
+            file(REMOVE_RECURSE "${APPDIR}/usr/qml/QtQuick/Controls.2/Imagine")
+        endif()
+    endif()
+    file(WRITE "${APPDIR}/usr/bin/qt.conf" "[Paths]\nPrefix=..\nPlugins=plugins\nQml2Imports=qml\n")
 
     # linuxdeploy does not reliably scan plugins in usr/plugins. Explicitly
     # deploy their complete Qt dependency closure from the *build* Qt, never
@@ -200,7 +222,7 @@ Categories=${APPIMG_DESKTOP_CATEGORIES}
     if(NOT rc STREQUAL "0" OR NOT IS_DIRECTORY "${QT_LIBS_DIR}")
         message(FATAL_ERROR "Cannot query Qt5 library directory: ${QT_LIBS_DIR}")
     endif()
-    file(GLOB_RECURSE qt_plugins "${APPDIR}/usr/plugins/*.so")
+    file(GLOB_RECURSE qt_plugins "${APPDIR}/usr/plugins/*.so" "${APPDIR}/usr/qml/*.so")
     set(qt_deploy_args "")
     set(plugin_sonames "")
     file(MAKE_DIRECTORY "${APPDIR}/usr/lib")

@@ -291,12 +291,18 @@ if(BUILD_APPIMAGE AND CMAKE_BUILD_TYPE STREQUAL "Release" AND CMAKE_SYSTEM_NAME 
     endif()
     set(APPIMAGE_QMAKE_LINE "set(ENV{QMAKE} \"${APPIMAGE_QMAKE}\")\n")
 
+    set(APPIMAGE_QML_ARG "")
+    if(AMURCORE_QML_UI)
+        set(APPIMAGE_QML_ARG WITH_QML)
+    endif()
+
     file(WRITE "${CMAKE_BINARY_DIR}/appimage_invoke.cmake" "
 include(\"${CMAKE_SOURCE_DIR}/cmake/linuxdeploy.cmake\")
 set(ENV{NO_STRIP} \"1\")
 ${APPIMAGE_QMAKE_LINE}
 
 build_appimage(
+    ${APPIMAGE_QML_ARG}
     APP_NAME         \"${PROJECT_NAME}\"
     APP_VERSION      \"${PROJECT_VERSION_SEMVER}\"
     EXECUTABLE       \"${PROJECT_NAME}\"

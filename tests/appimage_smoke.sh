@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 image="$(realpath "$1")"
+mode="${2:---widgets}"
+case "$mode" in --qml|--widgets) ;; *) echo "Expected --qml or --widgets" >&2; exit 2 ;; esac
 tmp="$(mktemp -d)"
 weston_pid=""
 cleanup() {
@@ -51,6 +53,14 @@ while IFS= read -r -d '' plugin; do
     check_deps "$plugin"
 done < <(find "$root/usr/plugins" -type f -name '*.so' -print0)
 
+if [[ "$mode" == --qml ]]; then
+    for module in QtQuick.2 QtQuick/Layouts QtQuick/Window.2 QtQuick/Controls.2 QtQuick/Templates.2; do
+        test -s "$root/usr/qml/$module/qmldir"
+    done
+    while IFS= read -r -d '' plugin; do
+        check_deps "$plugin"
+    done < <(find "$root/usr/qml" -type f -name '*.so' -print0)
+fi
 test -s "$root/usr/share/amurcore/data/images/no_picture.jpeg"
 test -s "$root/usr/share/amurcore/AmurCore.cfg"
 test -s "$root/usr/share/X11/locale/en_US.UTF-8/Compose"
@@ -62,7 +72,7 @@ test -s "$root/usr/share/X11/locale/locale.alias"
 # process that is still running while Qt cannot display anything.
 cat > "$tmp/check.py" <<'PY'
 import os, pathlib, re, signal, sqlite3, subprocess, sys, time
-image, platform = sys.argv[1:]
+image, platform, mode = sys.argv[1:]
 cwd = pathlib.Path(platform)
 cwd.mkdir()
 env = dict(os.environ, QT_QPA_PLATFORM=platform, QT_DEBUG_PLUGINS="1",
@@ -73,7 +83,10 @@ for key in ("QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH", "LD_LIBRARY_PATH", 
     env.pop(key, None)
 log = cwd / "startup.log"
 with log.open("w") as output:
-    p = subprocess.Popen([image, "--appimage-smoke-test"], cwd=cwd, env=env,
+    args = [image, "--appimage-smoke-test"]
+    if mode == "--qml":
+        args.append("--qml")
+    p = subprocess.Popen(args, cwd=cwd, env=env,
                          stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
     try:
         deadline = time.monotonic() + 30
@@ -95,6 +108,11 @@ with log.open("w") as output:
                       "Could not load the Qt platform plugin", "xkbcommon: ERROR:"):
             if error in contents:
                 raise RuntimeError(error)
+        if mode == "--qml":
+            if "keeping Widgets" in contents:
+                raise RuntimeError("Qt Quick silently fell back to Widgets")
+            if not re.search(r'loaded library "[^"]*/usr/qml/QtQuick[.]2/[^"]+[.]so"', contents):
+                raise RuntimeError("No bundled QtQuick plugin load observed")
         if re.search(r"(?m)^ERROR [0-9]+:", contents):
             raise RuntimeError("GDAL or image-codec error during startup")
         # The main process must override even explicitly supplied host paths.
@@ -133,7 +151,7 @@ with log.open("w") as output:
             p.wait()
         print(log.read_text(errors="replace"))
 PY
-xvfb-run -a python3 "$tmp/check.py" "$image" xcb
+xvfb-run -a python3 "$tmp/check.py" "$image" xcb "$mode"
 
 export XDG_RUNTIME_DIR="$tmp/wayland-runtime"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
@@ -150,4 +168,4 @@ for i in {1..100}; do
     sleep .1
 done
 test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" || { cat "$tmp/weston.log"; exit 1; }
-python3 "$tmp/check.py" "$image" wayland
+python3 "$tmp/check.py" "$image" wayland "$mode"
