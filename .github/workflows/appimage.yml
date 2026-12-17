@@ -2,7 +2,7 @@ name: Linux AppImage
 
 on:
   push:
-    branches: [dev, master, main, 'fix/appimage-gdal-isolation']
+    branches: [dev, master, main, 'fix/appimage-gdal-isolation', 'test/qml-appimage']
     tags: ['**']
   pull_request:
   workflow_dispatch:
@@ -12,10 +12,11 @@ permissions:
 
 jobs:
   appimage:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 45
     env:
       APPIMAGE_EXTRACT_AND_RUN: '1'
+      QML_CANDIDATE: ${{ github.ref == 'refs/heads/test/qml-appimage' && 'ON' || 'OFF' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
         with:
@@ -30,8 +31,14 @@ jobs:
             patchelf libfuse2 file desktop-file-utils \
             gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             gstreamer1.0-plugins-bad gstreamer1.0-libav xvfb xauth weston
+      - name: Install Qt Quick candidate dependencies
+        if: env.QML_CANDIDATE == 'ON'
+        run: |
+          sudo apt-get -o Acquire::Retries=5 install -y qtdeclarative5-dev qml-module-qtquick2 \
+            qml-module-qtquick-controls2 qml-module-qtquick-layouts qml-module-qtquick-window2 \
+            qml-module-qtgraphicaleffects
       - name: Configure Release
-        run: cmake -S . -B build-appimage -G Ninja -DCMAKE_BUILD_TYPE=Release -DGRPC_FETCHCONTENT=OFF -DBUILD_APPIMAGE=ON
+        run: cmake -S . -B build-appimage -G Ninja -DCMAKE_BUILD_TYPE=Release -DGRPC_FETCHCONTENT=OFF -DBUILD_APPIMAGE=ON -DAMURCORE_QML_UI="$QML_CANDIDATE"
       - name: Build AppImage
         run: cmake --build build-appimage --parallel 2 --target appimage
       - name: Check extracted package and run GUI under X11 and Wayland
@@ -43,13 +50,16 @@ jobs:
           test "${#images[@]}" -eq 1
           image="$(realpath "${images[0]}")"
           bash tests/appimage_smoke.sh "$image"
+          if [[ "$QML_CANDIDATE" == ON ]]; then
+            bash tests/appimage_smoke.sh "$image" --qml
+          fi
       - name: Generate checksum
         run: |
           cd build-appimage
           sha256sum AmurCore-*.AppImage > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: AmurCore-linux-x86_64
+          name: ${{ github.ref == 'refs/heads/test/qml-appimage' && 'AmurCore-QML-candidate-linux-x86_64' || 'AmurCore-linux-x86_64' }}
           path: |
             build-appimage/AmurCore-*.AppImage
             build-appimage/SHA256SUMS
@@ -68,13 +78,14 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
-          name: AmurCore-linux-x86_64
+          name: ${{ github.ref == 'refs/heads/test/qml-appimage' && 'AmurCore-QML-candidate-linux-x86_64' || 'AmurCore-linux-x86_64' }}
           path: dist
       - name: Verify artifact checksum
         run: cd dist && sha256sum -c SHA256SUMS && chmod +x AmurCore-*.AppImage
       - name: Run package in a clean distro without Qt
         env:
           DISTRO: ${{ matrix.distro }}
+          QML_CANDIDATE: ${{ github.ref == 'refs/heads/test/qml-appimage' && 'ON' || 'OFF' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -96,7 +107,8 @@ jobs:
             -v "$PWD/dist:/dist:ro" \
             "$image" bash -ec "$install; \
               if ldconfig -p | grep -q libQt5; then echo 'Unexpected host Qt5'; exit 1; fi; \
-              bash /appimage_smoke.sh /dist/AmurCore-*.AppImage"
+              bash /appimage_smoke.sh /dist/AmurCore-*.AppImage; \
+              if [[ '$QML_CANDIDATE' == ON ]]; then bash /appimage_smoke.sh /dist/AmurCore-*.AppImage --qml; fi"
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')

@@ -7,6 +7,7 @@ APPDIR="${APPDIR:-$HERE}"
 unset QT_QPA_PLATFORM_PLUGIN_PATH QT_QPA_PLATFORMTHEME QT_QPA_GENERIC_PLUGINS QT_STYLE_OVERRIDE
 export QT_PLUGIN_PATH="$APPDIR/usr/plugins"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$APPDIR/usr/plugins/platforms"
+unset QML_IMPORT_PATH
 export QML2_IMPORT_PATH="$APPDIR/usr/qml"
 
 # Keep system Compose tables compatible with the bundled libxkbcommon.
