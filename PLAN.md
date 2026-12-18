@@ -1787,3 +1787,12 @@ New headless integration tests complement the earlier protobuf-only and full-bui
   cross-robot values, explicit denial, and clearing the indication on stream loss.
 - No transport, proto, joystick or robot-control behavior changed. Widgets
   remains default. No new AppImage, live hardware or full CI acceptance.
+
+### 2026-12-18 — QML workstation navigation summary (opt-in)
+- Displays the current workstation's existing navigation status below the
+  main controls, without opening the map. Uses the same read-only NavDialog
+  snapshot; the 500 ms timer pauses while the map uses its own refresh.
+- Strict offscreen Qt Quick 41 passed; 10/10 RC v2 CTest targets passed,
+  both GUI startup modes passed with network disabled, Russian catalog built.
+- No commands, patrol, transport or default interface changed. Feature-branch
+  CI, AppImage for this change, and physical robot acceptance not run.

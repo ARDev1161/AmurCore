@@ -149,6 +149,7 @@ signals:
     void mapLayersChanged();
     void mapWaypointsChanged();
     void navigationStatusChanged();
+    void navigationSummaryRefreshRequested();
     void draftEditRevisionChanged();
     void draftCoordinateRevisionChanged();
     void draftClearRevisionChanged();

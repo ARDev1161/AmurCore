@@ -84,6 +84,15 @@ Rectangle {
         objectName: "mapPreviewDialog"
     }
 
+    Timer {
+        interval: 500
+        repeat: true
+        triggeredOnStart: true
+        // The map already refreshes the same snapshot while open.
+        running: scene.visible && !mapPreview.visible
+        onTriggered: dashboard.navigationSummaryRefreshRequested()
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 12
@@ -155,6 +164,17 @@ Rectangle {
                 text: qsTr("Camera setup")
                 onClicked: dashboard.calibrationRequested()
             }
+        }
+
+        Label {
+            objectName: "dashboardNavigationStatus"
+            Layout.fillWidth: true
+            visible: dashboard.navigationStatus.length > 0
+            text: qsTr("Workstation navigation: %1").arg(dashboard.navigationStatus)
+            color: "#ced7e3"
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            Accessible.name: text
         }
 
         RowLayout {
