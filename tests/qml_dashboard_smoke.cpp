@@ -4,6 +4,7 @@
 #include "qml/mappreview.h"
 #include "qml/joystickstatus.h"
 #include "qml/leaseobservation.h"
+#include "qml/robotinfopreview.h"
 #include "logic/movements.h"
 #include "network/discoveryinvite.h"
 #include "network/robotrepository.h"
@@ -1780,6 +1781,57 @@ private slots:
         QTRY_COMPARE(content->property("text").toString(), QStringLiteral("Base: disconnected"));
         QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
         QTRY_VERIFY(!dialog->property("visible").toBool());
+    }
+
+    void robotInfoPreviewRequiresCurrentDescriptor()
+    {
+        Robot::Sensors sensors;
+        using namespace std::chrono_literals;
+        const auto now = Telemetry::Clock::now();
+        Telemetry::Receipt r{now, "local", true, true};
+        QVERIFY(!RobotInfoPreview::current(r, sensors, now, true));
+        sensors.mutable_robot_info()->set_robot_id("first");
+        QVERIFY(!RobotInfoPreview::current({}, sensors, now, true));
+        QVERIFY(!RobotInfoPreview::current(r, sensors, now - 1ms, true));
+        QVERIFY(!RobotInfoPreview::current(r, sensors, now + 3001ms, true));
+        QCOMPARE(RobotInfoPreview::current(r, sensors, now, true), &sensors.robot_info());
+        r.authenticated = false;
+        QVERIFY(!RobotInfoPreview::current(r, sensors, now, true));
+        QCOMPARE(RobotInfoPreview::current(r, sensors, now, false), &sensors.robot_info());
+        sensors.clear_robot_info();
+        QVERIFY(!RobotInfoPreview::current(r, sensors, now, false));
+    }
+
+    void openRobotInfoRefreshesUntilClosed()
+    {
+        DashboardWidget dashboard;
+        QCOMPARE(dashboard.status(), QQuickWidget::Ready);
+        dashboard.resize(860, 540);
+        dashboard.show();
+        auto *scene = dashboard.rootObject();
+        auto *button = scene->findChild<QObject *>("robotInfoButton");
+        auto *dialog = scene->findChild<QObject *>("robotDetailsDialog");
+        QVERIFY(button && dialog);
+        QString received = QStringLiteral("First robot");
+        int requests = 0;
+        connect(&dashboard, &DashboardWidget::robotInfoRequested, [&] {
+            ++requests;
+            dashboard.setRobotDetails(received);
+        });
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        auto *content = dialog->findChild<QObject *>("detailsText");
+        QVERIFY(content);
+        QCOMPARE(content->property("text").toString(), received);
+        received = QStringLiteral("No v2 robot descriptor received");
+        QTRY_COMPARE_WITH_TIMEOUT(content->property("text").toString(), received, 1500);
+        received = QStringLiteral("Second robot");
+        QTRY_COMPARE_WITH_TIMEOUT(content->property("text").toString(), received, 1500);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        const int closedCount = requests;
+        QTest::qWait(650);
+        QCOMPARE(requests, closedCount);
     }
 
     void liveStateAndLocalActions()
