@@ -1,3 +1,4 @@
+#include "qml/capturedframepending.h"
 #include "qml/dashboardwidget.h"
 #include "logic/navdialog.h"
 #include "qml/localdrafthistory.h"
@@ -69,6 +70,43 @@ private slots:
         widget.setCameraReception(false, std::nullopt);
         QTRY_COMPARE(notice->property("text").toString(), QStringLiteral("No camera stream"));
         QCOMPARE(requests, 0);
+    }
+
+    void oneQmlImagePerNewCaptureWithoutRefreshingReceipt()
+    {
+        using namespace std::chrono_literals;
+        DashboardWidget widget;
+        QmlCameraPreview::CapturedFramePending stream;
+        QImage frame(64, 48, QImage::Format_RGB32);
+        frame.fill(Qt::darkGreen);
+        const auto poll = [&](QmlCameraPreview::CapturedFramePending &pending, auto age) {
+            if (pending.take()) widget.setFrame(frame);
+            widget.setCameraReception(true, age);
+        };
+        widget.setCameraReception(true, std::nullopt);
+        stream.captured();
+        stream.captured();  // Two incoming frames; only the latest can be shown.
+        poll(stream, 0ms);
+        const auto first = widget.frameUrl();
+        QVERIFY(!first.isEmpty());
+        poll(stream, 50ms);
+        QCOMPARE(widget.frameUrl(), first);
+        poll(stream, 1500ms);
+        QCOMPARE(widget.frameUrl(), first);
+        QVERIFY(widget.cameraReception().contains("No recent frames"));
+        stream.captured();
+        poll(stream, 0ms);
+        QVERIFY(widget.frameUrl() != first);
+        QVERIFY(widget.cameraReception().isEmpty());
+
+        QmlCameraPreview::CapturedFramePending replacement;
+        widget.setFrame({});
+        widget.setCameraReception(true, std::nullopt);
+        poll(replacement, std::optional<std::chrono::milliseconds>{});
+        QVERIFY(widget.frameUrl().isEmpty());
+        replacement.captured();
+        poll(replacement, 0ms);
+        QVERIFY(!widget.frameUrl().isEmpty());
     }
 
     void videoDetailsKeepAdvertisedFormatSeparateFromReceipt()
