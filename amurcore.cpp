@@ -371,8 +371,10 @@ void AmurCore::startCap()
                 std::lock_guard<std::mutex> lock(state->mutex);
                 frame.copyTo(state->latest);
 #ifdef AMURCORE_QML_UI
-                if (!state->latest.empty())
+                if (!state->latest.empty()) {
                     state->receivedAt = std::chrono::steady_clock::now();
+                    state->dashboardFramePending.captured();
+                }
 #endif
             } else {
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -388,6 +390,7 @@ void AmurCore::frameUpdate()
     Mat frame;
 #ifdef AMURCORE_QML_UI
     std::optional<std::chrono::milliseconds> receiptAge;
+    bool publishDashboardFrame = false;
 #endif
     auto state = captureState;
     if (state) {
@@ -395,9 +398,12 @@ void AmurCore::frameUpdate()
         if (!state->latest.empty()) {
             state->latest.copyTo(frame);
 #ifdef AMURCORE_QML_UI
-            if (dashboard_ && state->receivedAt != std::chrono::steady_clock::time_point{})
-                receiptAge = std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::steady_clock::now() - state->receivedAt);
+            if (dashboard_) {
+                publishDashboardFrame = state->dashboardFramePending.take();
+                if (state->receivedAt != std::chrono::steady_clock::time_point{})
+                    receiptAge = std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - state->receivedAt);
+            }
 #endif
         }
     }
@@ -408,7 +414,10 @@ void AmurCore::frameUpdate()
         undistortMat(sourceMat, undistortedMat);
         amurLogic->setSrcMat(&undistortedMat);
         outputMat = amurLogic->getOutMat();
-        outMat(sourceMat);
+#ifdef AMURCORE_QML_UI
+        if (!dashboard_ || publishDashboardFrame)
+#endif
+            outMat(sourceMat);
     }
 #ifdef AMURCORE_QML_UI
     if (dashboard_) dashboard_->setCameraReception(static_cast<bool>(state), receiptAge);

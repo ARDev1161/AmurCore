@@ -229,3 +229,13 @@ When a navigation request receives no matched reply within the existing
 five-second deadline, the shared navigation dialog releases the pending
 request and both presentations show the same outcome. This is neither a
 robot-issued cancellation nor evidence that a route ran.
+
+### QML camera repaint cadence
+
+The Quick preview uploads only the newest decoded frame since the last UI
+tick. Polling an unchanged frame no longer reconverts and uploads it, while
+the reception warning still updates from monotonic capture time and can keep
+the last frame visible. Switching streams resets the pending preview through a
+new capture state and retains the existing placeholder path. Widgets drawing,
+video input and selection, calibration and computer-vision processing keep
+their existing paths. This is not a video bitrate or hardware FPS change.

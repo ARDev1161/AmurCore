@@ -21,6 +21,9 @@
 
 #undef main
 #include "pch.h"
+#ifdef AMURCORE_QML_UI
+#include "qml/capturedframepending.h"
+#endif
 #include <atomic>
 #include <chrono>
 #include <mutex>
@@ -113,6 +116,7 @@ class AmurCore : public QMainWindow
         Mat latest;
 #ifdef AMURCORE_QML_UI
         std::chrono::steady_clock::time_point receivedAt; // Under mutex, never refreshed by rendering.
+        QmlCameraPreview::CapturedFramePending dashboardFramePending;
 #endif
     };
     std::shared_ptr<CaptureState> captureState;
