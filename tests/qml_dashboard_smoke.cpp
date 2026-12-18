@@ -1810,6 +1810,68 @@ private slots:
         QVERIFY(!MapPreview::Grid::validSize(2,2,3));
     }
 
+    void compactBaseDetailsRemainsReachable()
+    {
+        DashboardWidget dashboard;
+        QCOMPARE(dashboard.status(), QQuickWidget::Ready);
+        dashboard.resize(540, 440);
+        dashboard.show();
+        dashboard.setTelemetry(QStringLiteral("Test robot"), QStringLiteral("Base: stopped"),
+                               QStringLiteral("Velocity frame: base_link"), QStringLiteral("—"),
+                               0, false, QString());
+        QSignalSpy videoRequests(&dashboard, &DashboardWidget::videoSourceRequested);
+        auto *root = dashboard.rootObject();
+        auto *button = root->findChild<QQuickItem *>("baseDetailsButton");
+        auto *dialog = root->findChild<QObject *>("baseDetailsDialog");
+        QVERIFY(button && dialog);
+        const auto inside = [&](QQuickItem *item) {
+            const auto r = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+            return !r.isEmpty() && QRectF(0, 0, dashboard.width(), dashboard.height()).contains(r);
+        };
+        for (const auto &status : {QString(), QStringLiteral("Executing a local route")}) {
+            dashboard.setNavigationStatus(status);
+            QTRY_VERIFY(inside(button));
+            QTest::mouseClick(&dashboard, Qt::LeftButton, Qt::NoModifier,
+                              button->mapToScene(QPointF(button->width()/2, button->height()/2)).toPoint());
+            QTRY_VERIFY(dialog->property("visible").toBool());
+            QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+            QTRY_VERIFY(!dialog->property("visible").toBool());
+        }
+        const auto *connectButton = root->findChild<QQuickItem *>("connectionButton");
+        const auto *infoButton = root->findChild<QQuickItem *>("robotInfoButton");
+        const auto *mapButton = root->findChild<QQuickItem *>("navigationButton");
+        QVERIFY(connectButton && infoButton && mapButton);
+        for (const int width : {619, 620, 940, 540}) {
+            dashboard.resize(width, width == 940 ? 600 : 440);
+            QTRY_COMPARE(root->size().toSize(), dashboard.size());
+            QTRY_VERIFY(inside(button));
+            QTRY_VERIFY(std::abs(connectButton->y() - mapButton->y()) < 0.5);
+            if (width < 620)
+                QTRY_VERIFY(infoButton->y() > connectButton->y());
+            else
+                QTRY_VERIFY(std::abs(connectButton->y() - infoButton->y()) < 0.5);
+        }
+        const auto navigatesTo = [&](Qt::KeyboardModifier modifier, int key) {
+            auto *battery = root->findChild<QQuickItem *>("batteryButton");
+            if (!battery)
+                return false;
+            battery->forceActiveFocus();
+            dashboard.setFocus(Qt::OtherFocusReason);
+            for (int i = 0; i < 20; ++i) {
+                if (button->hasActiveFocus())
+                    return true;
+                QTest::keyClick(&dashboard, static_cast<Qt::Key>(key), modifier);
+                QCoreApplication::processEvents();
+            }
+            return false;
+        };
+        QVERIFY(navigatesTo(Qt::NoModifier, Qt::Key_Tab));
+        QVERIFY(navigatesTo(Qt::ShiftModifier, Qt::Key_Backtab));
+        QTest::keyClick(&dashboard, Qt::Key_Space);
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        QCOMPARE(videoRequests.count(), 0);
+    }
+
     void baseDetailsStayCurrentWhileOpen()
     {
         DashboardWidget dashboard;

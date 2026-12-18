@@ -96,7 +96,7 @@ Rectangle {
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 12
-        spacing: 8
+        spacing: actions.columns === 3 ? 6 : 8
 
         RowLayout {
             Layout.fillWidth: true
@@ -130,15 +130,27 @@ Rectangle {
         }
 
         GridLayout {
+            id: actions
             Layout.fillWidth: true
-            columns: scene.width < 620 ? 2 : 5
+
+            // With two columns, the extra action row can push Base details
+            // below the window when the navigation summary is visible.
+            // Use the translated buttons' natural widths, not fixed strings.
+            readonly property real availableWidth: Math.max(0, scene.width - 24)
+            readonly property real compactWidth: Math.max(connectAction.implicitWidth, infoAction.implicitWidth)
+                                                 + Math.max(mapAction.implicitWidth, setupAction.implicitWidth)
+                                                 + joystickAction.implicitWidth + 2 * columnSpacing
+            columns: scene.width >= 620 ? 5
+                     : compactWidth <= availableWidth ? 3 : 2
             Button {
                 Layout.fillWidth: true
+                id: connectAction
                 objectName: "connectionButton"
                 text: qsTr("Connect")
                 onClicked: discovery.open()
             }
             Button {
+                id: mapAction
                 objectName: "navigationButton"
                 Layout.fillWidth: true
                 text: qsTr("Map and navigation")
@@ -146,12 +158,14 @@ Rectangle {
             }
             Button {
                 Layout.fillWidth: true
+                id: joystickAction
                 objectName: "joystickSettingsButton"
                 text: qsTr("Joystick")
                 onClicked: dashboard.joystickRequested()
             }
             Button {
                 Layout.fillWidth: true
+                id: infoAction
                 objectName: "robotInfoButton"
                 text: qsTr("Robot info")
                 onClicked: {
@@ -161,6 +175,7 @@ Rectangle {
             }
             Button {
                 Layout.fillWidth: true
+                id: setupAction
                 text: qsTr("Camera setup")
                 onClicked: dashboard.calibrationRequested()
             }

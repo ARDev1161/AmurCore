@@ -1796,3 +1796,18 @@ New headless integration tests complement the earlier protobuf-only and full-bui
   both GUI startup modes passed with network disabled, Russian catalog built.
 - No commands, patrol, transport or default interface changed. Feature-branch
   CI, AppImage for this change, and physical robot acceptance not run.
+
+### 2026-12-18 — QML compact dashboard (opt-in)
+- Based on the fresh-camera-preview candidate at `15260a82`. The former
+  two-column narrow toolbar could add a third row and displace the Base details
+  button with navigation status visible. Below 620 px, use three columns and
+  tighter row spacing when the buttons' text fits; retain two columns when it
+  does not. The previous five-column wide layout is unchanged.
+- The offscreen test covers 540×440 with/without navigation status, resizing
+  through 619/620 px and 940×600, mouse and Tab/Shift+Tab activation, and zero
+  camera source requests. This does not change Widgets defaults, controls,
+  transport, or release packaging.
+- Local verification: strict Qt Quick reported 43 passed and RC v2 CTest
+  passed all 10 targets. The original narrow layout fails the geometry test.
+- Next: manual inspection on the target desktop at its actual font scale;
+  no AppImage, live robot or branch CI acceptance claimed.
