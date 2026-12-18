@@ -822,6 +822,75 @@ private slots:
         QCOMPARE(clear.count(),0);
     }
 
+    void mapViewportKeyboardPanIsScopedAndReadOnly()
+    {
+        DashboardWidget dashboard;
+        QCOMPARE(dashboard.status(), QQuickWidget::Ready);
+        dashboard.resize(896, 600);
+        dashboard.show();
+        auto *root = dashboard.rootObject();
+        auto *dialog = root->findChild<QObject *>("mapPreviewDialog");
+        auto *open = root->findChild<QObject *>("navigationButton");
+        QVERIFY(dialog && open);
+        auto *viewport = dialog->findChild<QQuickItem *>("mapViewport");
+        auto *image = dialog->findChild<QObject *>("occupancyImage");
+        auto *zoomIn = dialog->findChild<QQuickItem *>("mapZoomIn");
+        QVERIFY(dialog && open && viewport && image && zoomIn);
+        QSignalSpy nav(&dashboard, &DashboardWidget::navigationRequested);
+        QSignalSpy video(&dashboard, &DashboardWidget::videoSourceRequested);
+        QVERIFY(QMetaObject::invokeMethod(open, "clicked"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        QVERIFY(!viewport->isEnabled());
+
+        const MapPreview::Grid grid{10, 10, 1., 10., 20., 0., QByteArray(100, char(0))};
+        dashboard.setMapPreview(grid, {}, {}, QVector<QPointF>{{12., 22.}});
+        QTRY_COMPARE(image->property("status").toInt(), 1);
+        QTRY_VERIFY(viewport->width() > 0. && viewport->height() > 0.);
+        QVERIFY(dialog->setProperty("zoom", 2.));
+        auto x = [&] { return viewport->property("contentX").toDouble(); };
+        auto y = [&] { return viewport->property("contentY").toDouble(); };
+        QTRY_VERIFY(viewport->property("contentWidth").toDouble() > viewport->width());
+        zoomIn->forceActiveFocus();
+        dashboard.setFocus(Qt::OtherFocusReason);
+        for (int i = 0; i < 15 && !viewport->hasActiveFocus(); ++i) {
+            QTest::keyClick(&dashboard, Qt::Key_Tab);
+            QCoreApplication::processEvents();
+        }
+        QVERIFY(viewport->hasActiveFocus());
+        QTRY_VERIFY(viewport->height() > 0.);
+        auto *ring = dialog->findChild<QQuickItem *>("mapViewportFocusRing");
+        QVERIFY(ring && ring->isVisible());
+        QTest::keyClick(&dashboard, Qt::Key_Right);
+        QTest::keyClick(&dashboard, Qt::Key_Down);
+        QVERIFY(x() > 0. && y() > 0.);
+        for (int i=0; i<20; ++i) QTest::keyClick(&dashboard, Qt::Key_Right);
+        const auto right = viewport->property("contentWidth").toDouble()-viewport->width();
+        QVERIFY(std::abs(x()-right) < .01);
+        QTest::keyClick(&dashboard, Qt::Key_Left);
+        QVERIFY(x() < right);
+        QTest::keyClick(&dashboard, Qt::Key_Up);
+        QVERIFY(std::abs(y()) < .01);
+        const double old = x();
+        QTest::keyClick(&dashboard, Qt::Key_Left, Qt::ControlModifier);
+        QCOMPARE(x(), old);
+        zoomIn->forceActiveFocus();
+        QVERIFY(!viewport->hasActiveFocus());
+        QTest::keyClick(&dashboard, Qt::Key_Left);
+        QCOMPARE(x(), old);
+        QCOMPARE(dialog->property("selectedDraftWaypoint").toInt(), -1);
+        QCOMPARE(dashboard.mapWaypoints().value("points").toList().size(), 1);
+        QCOMPARE(nav.count(), 0);
+        QCOMPARE(video.count(), 0);
+        viewport->forceActiveFocus();
+        dashboard.setMapPreview({}, {});
+        QTRY_VERIFY(!viewport->isEnabled() && !ring->isVisible());
+        const auto stale = x();
+        QTest::keyClick(&dashboard, Qt::Key_Right);
+        QCOMPARE(x(), stale);
+        QCOMPARE(nav.count(), 0);
+        QCOMPARE(video.count(), 0);
+    }
+
     void nativeDraftWaypointsShowAndSelectWithoutCommands()
     {
         DashboardWidget dashboard;

@@ -82,6 +82,7 @@ Rectangle {
     MapPreview {
         id: mapPreview
         objectName: "mapPreviewDialog"
+        viewportHost: scene
     }
 
     Timer {
