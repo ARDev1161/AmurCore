@@ -825,6 +825,9 @@ void AmurCore::setupDashboard()
     resize(940, 600);
 
     connect(widget, &DashboardWidget::navigationRequested, this, &AmurCore::mapDialogOpen);
+    connect(widget, &DashboardWidget::navigationSummaryRefreshRequested, this, [this,widget]() {
+        widget->setNavigationStatus(navigationDialog->navigationStatusForPreview());
+    });
     connect(widget, &DashboardWidget::mapPreviewRefreshRequested, this, [this,widget]() {
         // This snapshot must not consume a reply or advance the Widgets patrol.
         widget->setNavigationStatus(navigationDialog->navigationStatusForPreview());

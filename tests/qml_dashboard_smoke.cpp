@@ -504,6 +504,32 @@ private slots:
         QSqlDatabase::removeDatabase("RobotConnection");
     }
 
+    void dashboardShowsNavigationWithoutOpeningTheMap()
+    {
+        DashboardWidget dashboard;
+        QCOMPARE(dashboard.status(), QQuickWidget::Ready);
+        auto *scene = dashboard.rootObject();
+        QString state = QStringLiteral("Navigating to waypoint 2");
+        connect(&dashboard, &DashboardWidget::navigationSummaryRefreshRequested, [&] {
+            dashboard.setNavigationStatus(state);
+        });
+        QSignalSpy requests(&dashboard, SIGNAL(navigationRequested()));
+        dashboard.resize(860, 540);
+        dashboard.show();
+        auto *status = scene->findChild<QObject *>("dashboardNavigationStatus");
+        auto *map = scene->findChild<QObject *>("mapPreviewDialog");
+        QVERIFY(status && map);
+        QVERIFY(!map->property("visible").toBool());
+        QTRY_COMPARE(status->property("text").toString(),
+                     QStringLiteral("Workstation navigation: ") + state);
+        state = QStringLiteral("Connection lost; navigation result unavailable");
+        QTRY_COMPARE(status->property("text").toString(),
+                     QStringLiteral("Workstation navigation: ") + state);
+        QVERIFY(status->property("visible").toBool());
+        QVERIFY(!map->property("visible").toBool());
+        QCOMPARE(requests.count(), 0);
+    }
+
     void navigationStatusIsReadOnlyAndIndependentOfTheMap()
     {
         DashboardWidget dashboard;

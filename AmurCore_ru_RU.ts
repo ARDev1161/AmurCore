@@ -681,6 +681,10 @@
 <context>
     <name>Dashboard</name>
     <message>
+        <source>Workstation navigation: %1</source>
+        <translation>Навигация с этой станции: %1</translation>
+    </message>
+    <message>
         <source>Last robot report only. This does not show permission to drive.</source>
         <translation>Только последнее сообщение робота, не разрешение на движение.</translation>
     </message>
