@@ -9,10 +9,14 @@ Dialog {
     title: qsTr("Occupancy map")
     modal: true
     standardButtons: Dialog.Close
-    width: parent ? Math.min(parent.width, 900) : 900
-    height: parent ? Math.min(parent.height, 620) : 620
-    x: parent ? Math.max(0, (parent.width - width)/2) : 0
-    y: parent ? Math.max(0, (parent.height - height)/2) : 0
+    // QQuickWidget's overlay can transiently resize while focus enters it.
+    // Keep the popup sized to its owning dashboard, not its focus overlay.
+    property Item viewportHost
+    readonly property Item layoutHost: viewportHost || parent
+    width: layoutHost ? Math.min(layoutHost.width, 900) : 900
+    height: layoutHost ? Math.min(layoutHost.height, 620) : 620
+    x: layoutHost ? Math.max(0, (layoutHost.width - width)/2) : 0
+    y: layoutHost ? Math.max(0, (layoutHost.height - height)/2) : 0
     property real zoom: 1
     property int selectedDraftWaypoint: -1
     property int waypointMarkerGeneration: 0
@@ -193,6 +197,33 @@ Dialog {
                 contentWidth: width * preview.zoom
                 contentHeight: height * preview.zoom
                 boundsBehavior: Flickable.StopAtBounds
+                activeFocusOnTab: true
+                enabled: occupancy.status === Image.Ready
+                Accessible.name: qsTr("Map viewport")
+                Accessible.description: qsTr("When zoomed in, use the arrow keys to pan the map.")
+                Keys.onPressed: function(event) {
+                    if (!preview.visible || !viewport.activeFocus || occupancy.status !== Image.Ready ||
+                            preview.zoom <= 1 || event.modifiers !== Qt.NoModifier)
+                        return
+                    var dx = 0
+                    var dy = 0
+                    if (event.key === Qt.Key_Left)
+                        dx = -viewport.width / 8
+                    else if (event.key === Qt.Key_Right)
+                        dx = viewport.width / 8
+                    else if (event.key === Qt.Key_Up)
+                        dy = -viewport.height / 8
+                    else if (event.key === Qt.Key_Down)
+                        dy = viewport.height / 8
+                    else
+                        return
+                    viewport.cancelFlick()
+                    viewport.contentX = Math.max(0, Math.min(viewport.contentWidth - viewport.width,
+                                                          viewport.contentX + dx))
+                    viewport.contentY = Math.max(0, Math.min(viewport.contentHeight - viewport.height,
+                                                          viewport.contentY + dy))
+                    event.accepted = true
+                }
                 TapHandler {
                     // Passive until a tap is confirmed. Flickable handles drags,
                     // including a drag that starts directly over a marker.
@@ -229,6 +260,15 @@ Dialog {
                     smooth: false
                     fillMode: Image.PreserveAspectFit
                 }
+            }
+            Rectangle {
+                objectName: "mapViewportFocusRing"
+                anchors.fill: viewport
+                z: 8
+                visible: viewport.activeFocus && occupancy.status === Image.Ready
+                color: "transparent"
+                border.color: "#b3d6ff"
+                border.width: 2
             }
             Item {
                 id: rasterGrid

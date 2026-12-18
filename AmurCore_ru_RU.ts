@@ -539,6 +539,14 @@
 <context>
     <name>MapPreview</name>
     <message>
+        <source>Map viewport</source>
+        <translation>Область просмотра карты</translation>
+    </message>
+    <message>
+        <source>When zoomed in, use the arrow keys to pan the map.</source>
+        <translation>На увеличенной карте используйте стрелки, чтобы сдвигать область просмотра.</translation>
+    </message>
+    <message>
         <source>Metric raster grid</source>
         <translation>Метровая сетка растра</translation>
     </message>

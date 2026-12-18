@@ -1811,3 +1811,16 @@ New headless integration tests complement the earlier protobuf-only and full-bui
   passed all 10 targets. The original narrow layout fails the geometry test.
 - Next: manual inspection on the target desktop at its actual font scale;
   no AppImage, live robot or branch CI acceptance claimed.
+
+### 2026-12-18 — Keyboard pan for the QML occupancy map (opt-in)
+- Base: compact-dashboard candidate `766c1d74`. Tab can enter the available
+  map viewport; focus is indicated by an outline. Plain arrow keys shift the
+  zoomed view by one eighth of the viewport at a time, clamped to map bounds.
+- Size the dialog from its dashboard. The keyboard test reproduced a zero
+  overlay-derived popup height after focus traversal even when the dashboard
+  remained 896×600. No new global shortcuts; when no raster is ready the map
+  viewport does not accept input. The local waypoint selection is unchanged
+  and the key path emits no navigation or camera requests.
+- Verified headless with the native DashboardWidget on Qt 5.15.15. Widgets,
+  joystick, command path and transport unchanged. No AppImage, feature CI
+  or physical robot acceptance claimed.
