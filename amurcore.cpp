@@ -14,6 +14,7 @@
 #include "qml/localdrafthistory.h"
 #include "qml/joystickstatus.h"
 #include "qml/leaseobservation.h"
+#include "qml/robotinfopreview.h"
 #include <QQmlError>
 #include <QFutureWatcher>
 #include <QtConcurrentRun>
@@ -952,8 +953,16 @@ void AmurCore::setupDashboard()
         lines << tr("Preview only. To apply or edit a profile, use Joystick settings.");
         widget->setSavedJoystickProfiles(lines.join(QLatin1Char('\n')));
     });
-    connect(widget, &DashboardWidget::robotInfoRequested, this, [this]() {
-        dashboard_->setRobotDetails(RobotInfoDialog::describe(robotInfoSnapshot()));
+    connect(widget, &DashboardWidget::robotInfoRequested, this, [this,widget]() {
+        rc::api::v2::RobotInfo info;
+        if (grpcMutex && network && network->getServerInstance() && sensors) {
+            std::lock_guard<std::mutex> lock(*grpcMutex);
+            const auto &receipt = network->getServerInstance()->telemetryReceiptLocked();
+            if (const auto *current = RobotInfoPreview::current(receipt, *sensors,
+                        Telemetry::Clock::now(), authenticatedNetwork_ || insecureControl_))
+                info.CopyFrom(*current);
+        }
+        widget->setRobotDetails(RobotInfoDialog::describe(info));
     });
     connect(widget, &DashboardWidget::calibrationRequested, this, &AmurCore::calibDialogOpen);
     connect(widget, &DashboardWidget::videoSourceRequested, this, [this](int index) {

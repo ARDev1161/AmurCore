@@ -38,6 +38,13 @@ Rectangle {
         details: dashboard.robotDetails
     }
 
+    Timer {
+        running: robotDialog.visible
+        repeat: true
+        interval: 500
+        onTriggered: dashboard.robotInfoRequested()
+    }
+
     StatusDetails {
         id: joystickInput
         objectName: "joystickInputDialog"
