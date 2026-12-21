@@ -100,6 +100,7 @@
     <addaction name="actionCamera"/>
     <addaction name="action_Navigation"/>
     <addaction name="actionRobot_Info"/>
+    <addaction name="action_Speech"/>
    </widget>
    <widget class="QMenu" name="menu_About">
     <property name="title">
