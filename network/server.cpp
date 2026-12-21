@@ -109,6 +109,7 @@ grpc::Status grpcServer::DataExchange (grpc::ServerContext* context,
   reply->clear_velocity_command();
   reply->clear_request_velocity_lease();
   reply->clear_navcontrol();
+  reply->clear_speech();
   reply->clear_wheelmotors();
   reply->mutable_handmotors()->set_leftpower(0);
   reply->mutable_handmotors()->set_rightpower(0);
@@ -167,6 +168,7 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
             controls->clear_video_config();
             controls->clear_navcontrol();
             sensors->clear_navcontrolstatus();
+            controls->clear_speech();
         }
     }
     // Clear only this stream's state, on every return path including cancellation.
@@ -207,6 +209,7 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
                 controls->clear_video_config();
                 controls->clear_navcontrol();
                 sensors->clear_navcontrolstatus();
+                controls->clear_speech();
             }
         }
         notifySensorsUpdated();
@@ -252,7 +255,10 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
             telemetry_stream_ = context;
             if (!authenticated) legacy_batteries_.record(telemetry_receipt_, *sensors, context);
             outgoing = *controls;
-            if (!authenticated) outgoing.clear_navcontrol();
+            if (!authenticated) {
+                outgoing.clear_navcontrol();
+                outgoing.clear_speech();
+            }
             // Never leak stale/unleased motion from any legacy GUI writer.
             outgoing.mutable_basecontrol()->set_linearvelocity(0.0);
             outgoing.mutable_basecontrol()->set_angularvelocity(0.0);
