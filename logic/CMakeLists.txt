@@ -13,6 +13,8 @@ set(LOGIC_SOURCES
 
     robotinfodialog.h   robotinfodialog.cpp
     robotinfodialog.ui
+
+    speechwidget.h speechwidget.cpp
 )
 
 add_library(${PROJECT_NAME}
