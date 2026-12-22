@@ -6,6 +6,9 @@
 #include <cmath>
 #include <algorithm>
 #include <QUuid>
+#include <QInputDialog>
+#include <QMessageBox>
+#include <QRegularExpression>
 #include <QToolButton>
 
 namespace {
@@ -188,6 +191,51 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
 
     QVBoxLayout *mapLayout = new QVBoxLayout;
     mapWidget = std::make_shared<MapWidget>(navigationGoalsList, this);
+    connect(mapWidget.get(), &MapWidget::zoneDoubleClicked, this,
+            [this](quint64 id, const QString &oldName) {
+        std::string robot;
+        {
+            std::lock_guard<std::mutex> lock(grpcMutex_);
+            robot = sensors->robot_info().robot_id();
+        }
+        if (robot.empty() || !id) return;
+        bool ok = false;
+        const auto name = QInputDialog::getText(this, tr("Rename zone"), tr("Zone name"),
+                                                QLineEdit::Normal, oldName, &ok).simplified();
+        if (!ok || name == oldName) return;
+        if (name.isEmpty() || name.toUtf8().size() > 128 ||
+            name.contains(QRegularExpression("[\\x00-\\x1f\\x7f]"))) {
+            QMessageBox::warning(this, tr("Rename zone"), tr("Enter a name of 1 to 128 UTF-8 bytes without control characters."));
+            return;
+        }
+        const auto key = QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+        {
+            std::unique_lock<std::mutex> lock(grpcMutex_);
+            if (sensors->robot_info().robot_id() != robot || controls->has_zone_rename()) {
+                lock.unlock();
+                QMessageBox::warning(this, tr("Rename zone"), tr("Robot changed or a rename is pending."));
+                return;
+            }
+            auto *r = controls->mutable_zone_rename();
+            pendingRename_ = key;
+            r->set_request_id(key);
+            r->set_robot_id(robot);
+            r->set_zone_id(id);
+            r->set_expected_name(oldName.toStdString());
+            r->set_name(name.toStdString());
+        }
+        // The label is redrawn only from the robot's confirmed zone snapshot.
+        QTimer::singleShot(5000, this, [this, key, id, name] {
+            {
+                std::scoped_lock lock(grpcMutex_, mapMutex_);
+                if (controls->zone_rename().request_id() != key) return;
+                controls->clear_zone_rename();
+                if (this->mapPtr) for (const auto &z : this->mapPtr->zone_map().zones())
+                    if (z.id() == id && z.name() == name.toStdString()) return;
+            }
+            QMessageBox::warning(this, tr("Rename zone"), tr("The robot did not confirm the new name."));
+        });
+    });
     mapLayout->addWidget(mapWidget.get());
 
     QHBoxLayout *hLayoutMapControl = new QHBoxLayout;
@@ -374,6 +422,10 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
 
 NavDialog::~NavDialog()
 {
+    if (!pendingRename_.empty()) {
+        std::lock_guard<std::mutex> lock(grpcMutex_);
+        if (controls->zone_rename().request_id() == pendingRename_) controls->clear_zone_rename();
+    }
     delete ui;
 }
 
@@ -735,6 +787,19 @@ void NavDialog::onMapUpdated()
 
     if (zonesChanged) {
         mapWidget->setZones(zonesCopy);
+        if (!pendingRename_.empty()) {
+            std::lock_guard<std::mutex> lock(grpcMutex_);
+            const auto &r = controls->zone_rename();
+            if (r.request_id() == pendingRename_) {
+                for (const auto &zone : zonesCopy) {
+                    if (zone.id == r.zone_id() && zone.name.toStdString() == r.name()) {
+                        controls->clear_zone_rename();
+                        pendingRename_.clear();
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     mapWidget->update();

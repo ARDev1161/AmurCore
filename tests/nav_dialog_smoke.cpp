@@ -2,6 +2,8 @@
 #include "logic/navdialog.h"
 
 #include <QApplication>
+#include <QInputDialog>
+#include <QTimer>
 #include <QEventLoop>
 #include <QMouseEvent>
 #include <QCheckBox>
@@ -85,6 +87,24 @@ void exercise() {
     runEvents();
     const QImage named_zones = map->grab().toImage();
     require(named_zones != anonymous_zones, "Metadata-only zone name/centroid did not render");
+
+    QRect changed;
+    for (int y=0;y<named_zones.height();++y)
+        for (int x=0;x<named_zones.width();++x)
+            if (named_zones.pixel(x,y)!=anonymous_zones.pixel(x,y)) changed |= QRect(x,y,1,1);
+    QTimer::singleShot(0, []{
+        auto *input=qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+        if (input) {input->setTextValue(QStringLiteral("Кухня"));input->accept();}
+    });
+    QMouseEvent click(QEvent::MouseButtonDblClick, QPointF(changed.center())/named_zones.devicePixelRatio(),
+                      Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+    QApplication::sendEvent(map,&click);
+    require(controls->zone_rename().zone_id()==1 && controls->zone_rename().name()=="Кухня" &&
+            controls->zone_rename().expected_name()=="Assembly", "Missing rename request");
+    require(zone_a->name()=="Assembly", "Label changed before robot confirmed");
+    zone_a->set_name("Кухня");runEvents();
+    require(!controls->has_zone_rename(), "Confirmed rename not cleared");
+    zone_a->set_name("Assembly");runEvents();
 
     auto *passage = zone_a->add_passages();
     passage->set_to_id(999);
