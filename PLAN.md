@@ -1776,3 +1776,6 @@ New headless integration tests complement the earlier protobuf-only and full-bui
 ## 2026-12-22 — Tracked zone renaming and operator speech
 Controls.zone_rename (field 12) and Controls.speech (field 11) share the operator stream. The map UI waits for confirmation from the robot snapshot. The agent forwards robot-bound edits to the zones topic plus /rename. mapannotator persists the label while keeping the PDDL ID stable.
 Verified matching protobuf descriptors and Qt offscreen tests. Six operator edits were confirmed on the robot in the saved snapshot and ROS output. Loopback transport could not bind in the local sandbox. Verify cross-repo CI before merging.
+
+## 2026-12-22 — Paired CI for zone labels and speech
+PR #14 uses rc_agent #6 at 2a45bd11c5f517fa22507dd4c37d06e057b46dbb for schema and real-peer checks. The original failures compared against pre-speech dev. Local schemas match byte for byte. Check the new Actions run before merging.
