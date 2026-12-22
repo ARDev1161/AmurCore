@@ -43,7 +43,6 @@ ChatWidget::ChatWidget(std::shared_ptr<Robot::Controls> controls,
     input_ = new QLineEdit(this);
     input_->setObjectName("chatInput");
     input_->setPlaceholderText(tr("Message to the robot, e.g. \"Go to the kitchen\""));
-    input_->setClearButtonEnabled(true);
 
     sendButton_ = new QPushButton(tr("Send"), this);
     sendButton_->setObjectName("chatSend");
