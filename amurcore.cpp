@@ -137,7 +137,8 @@ void AmurCore::initialize()
     chatDock->setObjectName("chatDock");
     chatDock->setWidget(chatWidget);
     addDockWidget(Qt::BottomDockWidgetArea, chatDock);
-    tabifyDockWidget(speechDock, chatDock);
+    // Side by side with Speech (not tabbed): both can be open at once.
+    splitDockWidget(speechDock, chatDock, Qt::Horizontal);
     ui->action_Chat->setCheckable(true);
     ui->action_Chat->setChecked(true);
     connect(ui->action_Chat, &QAction::toggled, chatDock, &QDockWidget::setVisible);
