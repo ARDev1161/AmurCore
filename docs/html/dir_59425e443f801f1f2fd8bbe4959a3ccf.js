@@ -12,6 +12,7 @@ var dir_59425e443f801f1f2fd8bbe4959a3ccf =
     [ "proto_cpp_smoke.cpp", "proto__cpp__smoke_8cpp.html", "proto__cpp__smoke_8cpp" ],
     [ "real_peer_smoke.cpp", "real__peer__smoke_8cpp.html", "real__peer__smoke_8cpp" ],
     [ "robot_info_dialog_smoke.cpp", "robot__info__dialog__smoke_8cpp.html", "robot__info__dialog__smoke_8cpp" ],
+    [ "speech_widget_smoke.cpp", "speech__widget__smoke_8cpp.html", "speech__widget__smoke_8cpp" ],
     [ "test_legacy_wire_interop.py", "test__legacy__wire__interop_8py.html", "test__legacy__wire__interop_8py" ],
     [ "test_proto_contract.py", "test__proto__contract_8py.html", [
       [ "LegacyWireContract", "classtest__proto__contract_1_1LegacyWireContract.html", "classtest__proto__contract_1_1LegacyWireContract" ],

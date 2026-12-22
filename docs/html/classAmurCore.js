@@ -70,6 +70,8 @@ var classAmurCore =
     [ "sensorsUpdatePending", "classAmurCore.html#aa1cd195e8b6668066cccc8fffc1fa19d", null ],
     [ "sensorsUpdateTimer", "classAmurCore.html#a84c81ec7dd133a20053f7a31cc0403fd", null ],
     [ "sourceMat", "classAmurCore.html#a66c9bcc7556e86aab98f23ffb499c280", null ],
+    [ "speechDock", "classAmurCore.html#a203a3056fa08d648234465dc0594eebe", null ],
+    [ "speechWidget", "classAmurCore.html#a208c90069f6eaeaffe99a67ac1f7377b", null ],
     [ "statusLabel", "classAmurCore.html#ae650e656152f45f58a8ef668147faa56", null ],
     [ "statusMessage", "classAmurCore.html#ac54cc87ff9f9861f2eaa8c9765378089", null ],
     [ "tmrTimer", "classAmurCore.html#a583dc21e69c49f636232b7c08dcb644c", null ],

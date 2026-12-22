@@ -1,4 +1,4 @@
-.TH "MapWidget" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.TH "MapWidget" 3 "Tue Dec 22 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
 .ad l
 .nh
 .SH NAME
@@ -13,6 +13,9 @@ Inherits QWidget, and QWidget\&.
 .SS "Classes"
 
 .in +1c
+.ti -1c
+.RI "struct \fBLabelHit\fP"
+.br
 .ti -1c
 .RI "struct \fBZoneOverlay\fP"
 .br
@@ -45,6 +48,9 @@ Inherits QWidget, and QWidget\&.
 .SS "Signals"
 
 .in +1c
+.ti -1c
+.RI "void \fBzoneDoubleClicked\fP (quint64 id, QString name)"
+.br
 .ti -1c
 .RI "void \fBgoalAdded\fP (const QPointF &goalWorld, int goalIndex)"
 .br
@@ -112,9 +118,12 @@ Inherits QWidget, and QWidget\&.
 .br
 .RI "Обработчик события прокрутки колесиком мыши\&. "
 .ti -1c
-.RI "void \fBmousePressEvent\fP (QMouseEvent *event) override"
+.RI "void \fBmouseDoubleClickEvent\fP (QMouseEvent *event) override"
 .br
 .RI "Обработчик события нажатия кнопки мыши\&. "
+.ti -1c
+.RI "void \fBmousePressEvent\fP (QMouseEvent *event) override"
+.br
 .ti -1c
 .RI "void \fBmouseMoveEvent\fP (QMouseEvent *event) override"
 .br
@@ -247,6 +256,9 @@ Inherits QWidget, and QWidget\&.
 .RI "bool \fBm_panning\fP"
 .br
 .ti -1c
+.RI "std::vector< \fBLabelHit\fP > \fBlabelHits_\fP"
+.br
+.ti -1c
 .RI "std::vector< \fBZoneOverlay\fP > \fBm_zones\fP"
 .br
 .ti -1c
@@ -314,6 +326,17 @@ Inherits QWidget, and QWidget\&.
 
 .SS "QPointF MapWidget::mapToWidget (const QPointF & mapPt) const\fC [private]\fP"
 
+.SS "void MapWidget::mouseDoubleClickEvent (QMouseEvent * event)\fC [override]\fP, \fC [protected]\fP"
+
+.PP
+Обработчик события нажатия кнопки мыши\&. 
+.PP
+\fBParameters\fP
+.RS 4
+\fIevent\fP Событие нажатия кнопки мыши\&. 
+.RE
+.PP
+
 .SS "void MapWidget::mouseMoved (double x, double y)\fC [signal]\fP"
 
 .SS "void MapWidget::mouseMoveEvent (QMouseEvent * event)\fC [override]\fP, \fC [protected]\fP"
@@ -328,15 +351,6 @@ Inherits QWidget, and QWidget\&.
 .PP
 
 .SS "void MapWidget::mousePressEvent (QMouseEvent * event)\fC [override]\fP, \fC [protected]\fP"
-
-.PP
-Обработчик события нажатия кнопки мыши\&. 
-.PP
-\fBParameters\fP
-.RS 4
-\fIevent\fP Событие нажатия кнопки мыши\&. 
-.RE
-.PP
 
 .SS "void MapWidget::mouseReleaseEvent (QMouseEvent * event)\fC [override]\fP, \fC [protected]\fP"
 
@@ -441,8 +455,12 @@ Inherits QWidget, and QWidget\&.
 
 .SS "QPointF MapWidget::worldToMap (const QPointF & world) const\fC [private]\fP"
 
+.SS "void MapWidget::zoneDoubleClicked (quint64 id, QString name)\fC [signal]\fP"
+
 .SH "Member Data Documentation"
 .PP 
+.SS "std::vector<\fBLabelHit\fP> MapWidget::labelHits_\fC [private]\fP"
+
 .SS "bool MapWidget::m_firstMapLoaded = false\fC [private]\fP"
 
 .SS "std::shared_ptr<std::vector<QPointF> > MapWidget::m_goalsWorld\fC [private]\fP"

@@ -11,6 +11,7 @@ var hierarchy =
     [ "JoyState", "structJoyState.html", null ],
     [ "JoystickDevice", "structJoystickDevice.html", null ],
     [ "JoystickFactory", "classJoystickFactory.html", null ],
+    [ "MapWidget::LabelHit", "structMapWidget_1_1LabelHit.html", null ],
     [ "Telemetry::LegacyBatteryCache", "classTelemetry_1_1LegacyBatteryCache.html", null ],
     [ "Logic", "classLogic.html", null ],
     [ "ManualControl", "classManualControl.html", null ],
@@ -51,7 +52,8 @@ var hierarchy =
     [ "QWidget", null, [
       [ "AxisCurveWidget", "classAxisCurveWidget.html", null ],
       [ "MapWidget", "classMapWidget.html", null ],
-      [ "MapWidget", "classMapWidget.html", null ]
+      [ "MapWidget", "classMapWidget.html", null ],
+      [ "SpeechWidget", "classSpeechWidget.html", null ]
     ] ],
     [ "Telemetry::Receipt", "structTelemetry_1_1Receipt.html", null ],
     [ "RobotEntry", "classRobotEntry.html", null ],

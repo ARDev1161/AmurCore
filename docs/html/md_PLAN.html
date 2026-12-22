@@ -193,6 +193,7 @@ Open decisions and constraints</h1>
 <li>Task state replay/retention policy: define before P4; robot owns logs and canonical task state.</li>
 <li>ROS2 interface types and parameter mapping for nonstandard robots: P2 built-in adapters first; no dynamic script injection.</li>
 <li>OpenRMF integration later through external adapter, not rebuilt inside <a class="el" href="classAmurCore.html">AmurCore</a>.</li>
+<li>Operator speech (2026-12-21, owner decision): an operator text field spoken by the robot TTS is allowed before P4. It is one struct <code>rc.api.v2.SpeechRequest</code> (request_id, text, stop) in <code>Controls.speech = 11</code>, extensible later (voice, volume). Repeat timing stays in the operator; the agent only forwards. The P4 chat/dialogue (<code>ChatMessage</code>, robot replies) is still open.</li>
 </ul>
 <h1><a class="anchor" id="autotoc_md54"></a>
 Handoff (append on each change)</h1>
@@ -2167,8 +2168,24 @@ Handoff — 2026-12-13, AddressSanitizer CI job</h1>
 <h1><a class="anchor" id="autotoc_md325"></a>
 Handoff — 2026-12-13, development moves to dev</h1>
 <ul>
-<li>feat/rc-api-v2 was fast-forward merged into dev in both <a class="el" href="classAmurCore.html">AmurCore</a> and rc_agent (<a class="el" href="classAmurCore.html">AmurCore</a> af5c425, rc_agent ce0c4aa, CI green including the ASan jobs) and is removed. Work on dev; CI runs on pushes to dev and on PRs; the peer checkouts in CI use the other repository's dev. The old API stays on master. Older handoffs above that say "feat/rc-api-v2" refer to what is now dev. </li>
+<li>feat/rc-api-v2 was fast-forward merged into dev in both <a class="el" href="classAmurCore.html">AmurCore</a> and rc_agent (<a class="el" href="classAmurCore.html">AmurCore</a> af5c425, rc_agent ce0c4aa, CI green including the ASan jobs) and is removed. Work on dev; CI runs on pushes to dev and on PRs; the peer checkouts in CI use the other repository's dev. The old API stays on master. Older handoffs above that say "feat/rc-api-v2" refer to what is now dev.</li>
 </ul>
+<h1><a class="anchor" id="autotoc_md326"></a>
+Handoff — 2026-12-21, operator speech (TTS)</h1>
+<ul>
+<li>Owner request: a text field for the active robot with Play/Stop and a Repeat checkbox that shows the interval (seconds or minutes); the protocol carries only the phrase and a stop signal, grouped in one struct.</li>
+<li>Proto (identical in both repos): <code>rc.api.v2.SpeechRequest {request_id=1, text=2, stop=3}</code>, <code>Robot.Controls.speech = 11</code>. Capability <code>speech.tts</code>. Contract tests (<a class="el" href="test__proto__contract_8py.html">test_proto_contract.py</a>, <a class="el" href="proto__cpp__smoke_8cpp.html">proto_cpp_smoke.cpp</a>) extended.</li>
+<li><a class="el" href="classAmurCore.html">AmurCore</a>: <code>logic/SpeechWidget</code> in a bottom dock (Robot &gt; Speech toggles it). Play writes a new request_id; Repeat resends the same text with a new id every N s/min; Stop writes stop=true and ends repeating; repeating also ends when the robot disconnects or lacks <code>speech.tts</code>. Server clears <code>speech</code> on a new trusted stream, on its cleanup, in the unary path and for untrusted peers. Test <code>rc_api_v2_speech_ui</code> (offscreen). Russian strings in AmurCore_ru_RU.ts.</li>
+<li>rc_agent: <code>modules/speech/SpeechBridgeNode</code> (only with <code>Amur.API.speech_say_topic</code> and <code>speech_stop_topic</code> set) polls Controls.speech at 10 Hz; acts once per new request_id (last 64 ids remembered, so a resend after reconnect is ignored); publishes std_msgs/String on the say topic (cut to 500 bytes, UTF-8 safe) or std_msgs/Empty on the stop topic. Untrusted peers and the unary path clear <code>speech</code>. Test <code>speech_bridge_test</code>.</li>
+<li>Robot side: beerbot_audio <code>tts_node.py</code> (piper -&gt; pacat, queue, stop kills the pipeline) on /operator/speech/{say,stop,state}.</li>
+<li>Tests: rc_agent colcon build + ctest in the Humble container, all pass incl. speech_bridge_test; E2E in the container: rc_agent against a loopback operator that keeps the same SpeechRequest in every 20 ms snapshot -&gt; exactly one say per id, one stop. <a class="el" href="classAmurCore.html">AmurCore</a>: speech widget test and proto smoke built on the host (Qt5 offscreen) pass; the full <a class="el" href="classAmurCore.html">AmurCore</a> build with gRPC is left to CI. tts_node on the RB3 (piper ru_RU-ruslan-medium, PulseAudio): ~0.5 s to first audio, stop cuts playback and drops the queue. NOT RUN: <a class="el" href="classAmurCore.html">AmurCore</a> GUI against the real robot, the new rc_agent on the robot (needs an image).</li>
+</ul>
+<h1><a class="anchor" id="autotoc_md327"></a>
+2026-12-22 — Tracked zone renaming and operator speech</h1>
+<p>Controls.zone_rename (field 12) and Controls.speech (field 11) share the operator stream. The map UI waits for confirmation from the robot snapshot. The agent forwards robot-bound edits to the zones topic plus /rename. mapannotator persists the label while keeping the PDDL ID stable. Verified matching protobuf descriptors and Qt offscreen tests. Six operator edits were confirmed on the robot in the saved snapshot and ROS output. Loopback transport could not bind in the local sandbox. Verify cross-repo CI before merging.</p>
+<h1><a class="anchor" id="autotoc_md328"></a>
+2026-12-22 — Paired CI for zone labels and speech</h1>
+<p>PR #14 uses rc_agent #6 at 2a45bd11c5f517fa22507dd4c37d06e057b46dbb for schema and real-peer checks. The original failures compared against pre-speech dev. Local schemas match byte for byte. Check the new Actions run before merging. </p>
 </div></div><!-- contents -->
 </div><!-- PageDoc -->
 </div><!-- doc-content -->

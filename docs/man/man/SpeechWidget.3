@@ -1,0 +1,189 @@
+.TH "SpeechWidget" 3 "Tue Dec 22 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.ad l
+.nh
+.SH NAME
+SpeechWidget \- Operator text the active robot speaks with its TTS (capability 'speech\&.tts')\&.  
+
+.SH SYNOPSIS
+.br
+.PP
+.PP
+\fC#include <speechwidget\&.h>\fP
+.PP
+Inherits QWidget\&.
+.SS "Public Slots"
+
+.in +1c
+.ti -1c
+.RI "void \fBplay\fP ()"
+.br
+.ti -1c
+.RI "void \fBstop\fP ()"
+.br
+.ti -1c
+.RI "void \fBrefreshRobot\fP ()"
+.br
+.RI "Re-read the robot capability (also polled by a timer)\&. "
+.in -1c
+.SS "Public Member Functions"
+
+.in +1c
+.ti -1c
+.RI "\fBSpeechWidget\fP (std::shared_ptr< Robot::Controls > controls, std::shared_ptr< Robot::Sensors > sensors, std::mutex &grpcMutex, QWidget *parent=nullptr)"
+.br
+.ti -1c
+.RI "int \fBrepeatIntervalMs\fP () const"
+.br
+.RI "Repeat period in milliseconds from the spin box and the unit selector\&. "
+.ti -1c
+.RI "bool \fBrepeating\fP () const"
+.br
+.in -1c
+.SS "Static Public Attributes"
+
+.in +1c
+.ti -1c
+.RI "static constexpr const char * \fBkCapability\fP = 'speech\&.tts'"
+.br
+.in -1c
+.SS "Private Member Functions"
+
+.in +1c
+.ti -1c
+.RI "void \fBsend\fP (bool stopRequest, const QString &text)"
+.br
+.ti -1c
+.RI "void \fBupdateStatus\fP ()"
+.br
+.in -1c
+.SS "Private Attributes"
+
+.in +1c
+.ti -1c
+.RI "std::shared_ptr< Robot::Controls > \fBcontrols_\fP"
+.br
+.ti -1c
+.RI "std::shared_ptr< Robot::Sensors > \fBsensors_\fP"
+.br
+.ti -1c
+.RI "std::mutex & \fBgrpcMutex_\fP"
+.br
+.ti -1c
+.RI "QPlainTextEdit * \fBtextEdit_\fP = nullptr"
+.br
+.ti -1c
+.RI "QPushButton * \fBplayButton_\fP = nullptr"
+.br
+.ti -1c
+.RI "QPushButton * \fBstopButton_\fP = nullptr"
+.br
+.ti -1c
+.RI "QCheckBox * \fBrepeatCheck_\fP = nullptr"
+.br
+.ti -1c
+.RI "QWidget * \fBrepeatBox_\fP = nullptr"
+.br
+.ti -1c
+.RI "QSpinBox * \fBintervalSpin_\fP = nullptr"
+.br
+.ti -1c
+.RI "QComboBox * \fBunitCombo_\fP = nullptr"
+.br
+.ti -1c
+.RI "QLabel * \fBstatusLabel_\fP = nullptr"
+.br
+.ti -1c
+.RI "QTimer * \fBrepeatTimer_\fP = nullptr"
+.br
+.ti -1c
+.RI "QTimer * \fBrobotTimer_\fP = nullptr"
+.br
+.ti -1c
+.RI "QTimer * \fBcountdownTimer_\fP = nullptr"
+.br
+.ti -1c
+.RI "QString \fBrepeatText_\fP"
+.br
+.ti -1c
+.RI "QString \fBrobotId_\fP"
+.br
+.ti -1c
+.RI "bool \fBavailable_\fP = false"
+.br
+.ti -1c
+.RI "QString \fBlastSent_\fP"
+.br
+.in -1c
+.SH "Detailed Description"
+.PP 
+Operator text the active robot speaks with its TTS (capability 'speech\&.tts')\&. 
+
+Play writes a rc\&.api\&.v2\&.SpeechRequest with a new request_id into Controls\&.speech; Stop writes one with stop = true\&. With Repeat checked the same text is sent again every N seconds or minutes (a new request_id each time) until Stop, until Repeat is unchecked, or until the robot disconnects or loses the capability\&. 
+.SH "Constructor & Destructor Documentation"
+.PP 
+.SS "SpeechWidget::SpeechWidget (std::shared_ptr< Robot::Controls > controls, std::shared_ptr< Robot::Sensors > sensors, std::mutex & grpcMutex, QWidget * parent = \fCnullptr\fP)"
+
+.SH "Member Function Documentation"
+.PP 
+.SS "void SpeechWidget::play ()\fC [slot]\fP"
+
+.SS "void SpeechWidget::refreshRobot ()\fC [slot]\fP"
+
+.PP
+Re-read the robot capability (also polled by a timer)\&. 
+.SS "bool SpeechWidget::repeating () const"
+
+.SS "int SpeechWidget::repeatIntervalMs () const"
+
+.PP
+Repeat period in milliseconds from the spin box and the unit selector\&. 
+.SS "void SpeechWidget::send (bool stopRequest, const QString & text)\fC [private]\fP"
+
+.SS "void SpeechWidget::stop ()\fC [slot]\fP"
+
+.SS "void SpeechWidget::updateStatus ()\fC [private]\fP"
+
+.SH "Member Data Documentation"
+.PP 
+.SS "bool SpeechWidget::available_ = false\fC [private]\fP"
+
+.SS "std::shared_ptr<Robot::Controls> SpeechWidget::controls_\fC [private]\fP"
+
+.SS "QTimer* SpeechWidget::countdownTimer_ = nullptr\fC [private]\fP"
+
+.SS "std::mutex& SpeechWidget::grpcMutex_\fC [private]\fP"
+
+.SS "QSpinBox* SpeechWidget::intervalSpin_ = nullptr\fC [private]\fP"
+
+.SS "constexpr const char* SpeechWidget::kCapability = 'speech\&.tts'\fC [static]\fP, \fC [constexpr]\fP"
+
+.SS "QString SpeechWidget::lastSent_\fC [private]\fP"
+
+.SS "QPushButton* SpeechWidget::playButton_ = nullptr\fC [private]\fP"
+
+.SS "QWidget* SpeechWidget::repeatBox_ = nullptr\fC [private]\fP"
+
+.SS "QCheckBox* SpeechWidget::repeatCheck_ = nullptr\fC [private]\fP"
+
+.SS "QString SpeechWidget::repeatText_\fC [private]\fP"
+
+.SS "QTimer* SpeechWidget::repeatTimer_ = nullptr\fC [private]\fP"
+
+.SS "QString SpeechWidget::robotId_\fC [private]\fP"
+
+.SS "QTimer* SpeechWidget::robotTimer_ = nullptr\fC [private]\fP"
+
+.SS "std::shared_ptr<Robot::Sensors> SpeechWidget::sensors_\fC [private]\fP"
+
+.SS "QLabel* SpeechWidget::statusLabel_ = nullptr\fC [private]\fP"
+
+.SS "QPushButton* SpeechWidget::stopButton_ = nullptr\fC [private]\fP"
+
+.SS "QPlainTextEdit* SpeechWidget::textEdit_ = nullptr\fC [private]\fP"
+
+.SS "QComboBox* SpeechWidget::unitCombo_ = nullptr\fC [private]\fP"
+
+
+.SH "Author"
+.PP 
+Generated automatically by Doxygen for AmurCore from the source code\&.

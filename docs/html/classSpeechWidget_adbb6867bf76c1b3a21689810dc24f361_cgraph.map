@@ -1,0 +1,6 @@
+<map id="SpeechWidget::play" name="SpeechWidget::play">
+<area shape="rect" id="node1" title=" " alt="" coords="5,56,140,83"/>
+<area shape="rect" id="node2" href="$classSpeechWidget.html#a8dea6eb7b55d0cef6fd267309118c842" title="Repeat period in milliseconds from the spin box and the unit selector." alt="" coords="188,5,397,32"/>
+<area shape="rect" id="node3" href="$classSpeechWidget.html#a347c4cb747667ee35b919073f6c8c7fb" title=" " alt="" coords="223,56,363,83"/>
+<area shape="rect" id="node4" href="$classSpeechWidget.html#a613c5d02e2f2a0b4115ac7c8339ee29a" title=" " alt="" coords="198,107,387,133"/>
+</map>

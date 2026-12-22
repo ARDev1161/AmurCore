@@ -1,5 +1,6 @@
 var classMapWidget =
 [
+    [ "LabelHit", "structMapWidget_1_1LabelHit.html", "structMapWidget_1_1LabelHit" ],
     [ "ZoneOverlay", "structMapWidget_1_1ZoneOverlay.html", "structMapWidget_1_1ZoneOverlay" ],
     [ "ZonePassageOverlay", "structMapWidget_1_1ZonePassageOverlay.html", "structMapWidget_1_1ZonePassageOverlay" ],
     [ "MapWidget", "classMapWidget.html#a3e20d58dec0f6a0cdc28378dd87e17c7", null ],
@@ -23,6 +24,7 @@ var classMapWidget =
     [ "getGoals", "classMapWidget.html#ad505c4c2ed086080eb9ea499f196379c", null ],
     [ "goalAdded", "classMapWidget.html#ac6682a1866597a788f222695b8ba49a2", null ],
     [ "mapToWidget", "classMapWidget.html#a8518fbf06decc676044f9d30a28230b9", null ],
+    [ "mouseDoubleClickEvent", "classMapWidget.html#ae76b470447901f89076b2bb6c652a757", null ],
     [ "mouseMoved", "classMapWidget.html#a8cc3d00414393e42886d551697c8d261", null ],
     [ "mouseMoveEvent", "classMapWidget.html#ac4fa5570db0c7035e90f990ae9c0ea27", null ],
     [ "mousePressEvent", "classMapWidget.html#aa48e5f8c7c771113afef4c63d8c0f6c4", null ],
@@ -49,6 +51,8 @@ var classMapWidget =
     [ "widgetToWorld", "classMapWidget.html#a16e804ddbaddebd3f86e867c69c2afd0", null ],
     [ "withMapTransform", "classMapWidget.html#ad1747e75e160f286c0b6144b62c5f265", null ],
     [ "worldToMap", "classMapWidget.html#a25d1fe9daf239fe16458cb354a987719", null ],
+    [ "zoneDoubleClicked", "classMapWidget.html#ad9fa6fa2470875460387444efa28df79", null ],
+    [ "labelHits_", "classMapWidget.html#a461e8745e9818aca793210a9edb6075e", null ],
     [ "m_firstMapLoaded", "classMapWidget.html#ae4d31a59e214c535a37a425c71762b29", null ],
     [ "m_goalsWorld", "classMapWidget.html#a5d3bd78610fe7f1c235ba7ea2514d39b", null ],
     [ "m_hasRobotPose", "classMapWidget.html#a8a791eadefd37649c51ad27a6e8af0d8", null ],

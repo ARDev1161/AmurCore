@@ -1,6 +1,3 @@
 <map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
-<area shape="rect" id="node1" title=" " alt="" coords="5,78,129,105"/>
-<area shape="rect" id="node2" href="$classtest__legacy__wire__interop_1_1OldNewInterop.html" title=" " alt="" coords="195,5,363,47"/>
-<area shape="rect" id="node3" href="$classtest__proto__contract_1_1LegacyWireContract.html" title=" " alt="" coords="189,71,368,112"/>
-<area shape="rect" id="node4" href="$classtest__proto__contract_1_1V2Contract.html" title=" " alt="" coords="177,137,380,163"/>
+<area shape="rect" id="node1" href="$structTeleopIntent.html" title=" " alt="" coords="5,5,100,32"/>
 </map>

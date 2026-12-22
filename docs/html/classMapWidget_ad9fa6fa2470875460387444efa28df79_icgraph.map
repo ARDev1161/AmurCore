@@ -1,0 +1,5 @@
+<map id="MapWidget::zoneDoubleClicked" name="MapWidget::zoneDoubleClicked">
+<area shape="rect" id="node1" title=" " alt="" coords="255,42,457,69"/>
+<area shape="rect" id="node2" href="$classMapWidget.html#ae76b470447901f89076b2bb6c652a757" title="Обработчик события нажатия кнопки мыши." alt="" coords="5,5,207,47"/>
+<area shape="rect" id="node3" href="$classNavDialog.html#a51cb31ce6e0a5ddf86d7b3ac295ad2dd" title=" " alt="" coords="32,71,180,98"/>
+</map>

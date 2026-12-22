@@ -368,14 +368,17 @@ var NAVTREE =
       [ "Handoff — 2026-12-09, insecure control for plaintext robots; navigation failure reasons", "md_PLAN.html#autotoc_md322", null ],
       [ "Handoff — 2026-12-13, concurrency/lifetime review fixes (two review passes)", "md_PLAN.html#autotoc_md323", null ],
       [ "Handoff — 2026-12-13, AddressSanitizer CI job", "md_PLAN.html#autotoc_md324", null ],
-      [ "Handoff — 2026-12-13, development moves to dev", "md_PLAN.html#autotoc_md325", null ]
+      [ "Handoff — 2026-12-13, development moves to dev", "md_PLAN.html#autotoc_md325", null ],
+      [ "Handoff — 2026-12-21, operator speech (TTS)", "md_PLAN.html#autotoc_md326", null ],
+      [ "2026-12-22 — Tracked zone renaming and operator speech", "md_PLAN.html#autotoc_md327", null ],
+      [ "2026-12-22 — Paired CI for zone labels and speech", "md_PLAN.html#autotoc_md328", null ]
     ] ],
     [ "Amur Core", "md_README.html", [
-      [ "Requirements:", "md_README.html#autotoc_md327", null ],
-      [ "Sensors of robot:", "md_README.html#autotoc_md328", null ],
-      [ "Controls of Robot:", "md_README.html#autotoc_md329", null ],
-      [ "Experimental RC API v2 capability discovery (feature branch)", "md_README.html#autotoc_md330", null ],
-      [ "Linux AppImage", "md_README.html#autotoc_md331", null ]
+      [ "Requirements:", "md_README.html#autotoc_md330", null ],
+      [ "Sensors of robot:", "md_README.html#autotoc_md331", null ],
+      [ "Controls of Robot:", "md_README.html#autotoc_md332", null ],
+      [ "Experimental RC API v2 capability discovery (feature branch)", "md_README.html#autotoc_md333", null ],
+      [ "Linux AppImage", "md_README.html#autotoc_md334", null ]
     ] ],
     [ "Namespaces", "namespaces.html", [
       [ "Namespace List", "namespaces.html", "namespaces_dup" ],
@@ -418,12 +421,12 @@ var NAVTREE =
 var NAVTREEINDEX =
 [
 "amurcore_8cpp.html",
-"classConfigProcessor.html#a3a1a91f6ccb3301bada85030d0b60b52",
-"classMapWidget.html#ae4d31a59e214c535a37a425c71762b29",
-"classgrpcClient.html#a9eebc26e06a3d858a1e5c0975a204b89",
-"md_AGENTS.html#autotoc_md9",
-"md_PLAN.html#autotoc_md53",
-"structTeleopIntent.html#a717a158d8d77316eaf621d1d05c038b4"
+"classConfigProcessor.html",
+"classMapWidget.html#ad9fa6fa2470875460387444efa28df79",
+"classVJoystickAdapter.html#adb85711b6b4ea7c19657564c0640fc98",
+"joystickprofile_8cpp.html#a2e4dfbc0e657f80732d70b3356a359a4",
+"md_PLAN.html#autotoc_md297",
+"structJoyState.html#ab44efe2e2efa7ea72b34d242f3310d5d"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronisation';

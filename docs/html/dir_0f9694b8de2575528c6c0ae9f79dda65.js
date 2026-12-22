@@ -26,6 +26,10 @@ var dir_0f9694b8de2575528c6c0ae9f79dda65 =
     [ "robotinfodialog.h", "robotinfodialog_8h.html", [
       [ "RobotInfoDialog", "classRobotInfoDialog.html", "classRobotInfoDialog" ]
     ] ],
+    [ "speechwidget.cpp", "speechwidget_8cpp.html", null ],
+    [ "speechwidget.h", "speechwidget_8h.html", [
+      [ "SpeechWidget", "classSpeechWidget.html", "classSpeechWidget" ]
+    ] ],
     [ "system.cpp", "system_8cpp.html", null ],
     [ "system.h", "system_8h.html", [
       [ "System", "classSystem.html", "classSystem" ]

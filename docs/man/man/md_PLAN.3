@@ -1,4 +1,4 @@
-.TH "md_PLAN" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.TH "md_PLAN" 3 "Tue Dec 22 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
 .ad l
 .nh
 .SH NAME
@@ -144,6 +144,8 @@ Task state replay/retention policy: define before P4; robot owns logs and canoni
 ROS2 interface types and parameter mapping for nonstandard robots: P2 built-in adapters first; no dynamic script injection\&.
 .IP "\(bu" 2
 OpenRMF integration later through external adapter, not rebuilt inside \fBAmurCore\fP\&.
+.IP "\(bu" 2
+Operator speech (2026-12-21, owner decision): an operator text field spoken by the robot TTS is allowed before P4\&. It is one struct \fCrc\&.api\&.v2\&.SpeechRequest\fP (request_id, text, stop) in \fCControls\&.speech = 11\fP, extensible later (voice, volume)\&. Repeat timing stays in the operator; the agent only forwards\&. The P4 chat/dialogue (\fCChatMessage\fP, robot replies) is still open\&.
 .PP
 .SH "Handoff (append on each change)"
 .PP
@@ -2563,6 +2565,26 @@ Local container run of the exact job (Ubuntu 22\&.04 packages): build OK, GUI al
 .SH "Handoff — 2026-12-13, development moves to dev"
 .PP
 .IP "\(bu" 2
-feat/rc-api-v2 was fast-forward merged into dev in both \fBAmurCore\fP and rc_agent (\fBAmurCore\fP af5c425, rc_agent ce0c4aa, CI green including the ASan jobs) and is removed\&. Work on dev; CI runs on pushes to dev and on PRs; the peer checkouts in CI use the other repository's dev\&. The old API stays on master\&. Older handoffs above that say 'feat/rc-api-v2' refer to what is now dev\&. 
+feat/rc-api-v2 was fast-forward merged into dev in both \fBAmurCore\fP and rc_agent (\fBAmurCore\fP af5c425, rc_agent ce0c4aa, CI green including the ASan jobs) and is removed\&. Work on dev; CI runs on pushes to dev and on PRs; the peer checkouts in CI use the other repository's dev\&. The old API stays on master\&. Older handoffs above that say 'feat/rc-api-v2' refer to what is now dev\&.
 .PP
-
+.SH "Handoff — 2026-12-21, operator speech (TTS)"
+.PP
+.IP "\(bu" 2
+Owner request: a text field for the active robot with Play/Stop and a Repeat checkbox that shows the interval (seconds or minutes); the protocol carries only the phrase and a stop signal, grouped in one struct\&.
+.IP "\(bu" 2
+Proto (identical in both repos): \fCrc\&.api\&.v2\&.SpeechRequest {request_id=1, text=2, stop=3}\fP, \fCRobot\&.Controls\&.speech = 11\fP\&. Capability \fCspeech\&.tts\fP\&. Contract tests (\fBtest_proto_contract\&.py\fP, \fBproto_cpp_smoke\&.cpp\fP) extended\&.
+.IP "\(bu" 2
+\fBAmurCore\fP: \fClogic/SpeechWidget\fP in a bottom dock (Robot > Speech toggles it)\&. Play writes a new request_id; Repeat resends the same text with a new id every N s/min; Stop writes stop=true and ends repeating; repeating also ends when the robot disconnects or lacks \fCspeech\&.tts\fP\&. Server clears \fCspeech\fP on a new trusted stream, on its cleanup, in the unary path and for untrusted peers\&. Test \fCrc_api_v2_speech_ui\fP (offscreen)\&. Russian strings in AmurCore_ru_RU\&.ts\&.
+.IP "\(bu" 2
+rc_agent: \fCmodules/speech/SpeechBridgeNode\fP (only with \fCAmur\&.API\&.speech_say_topic\fP and \fCspeech_stop_topic\fP set) polls Controls\&.speech at 10 Hz; acts once per new request_id (last 64 ids remembered, so a resend after reconnect is ignored); publishes std_msgs/String on the say topic (cut to 500 bytes, UTF-8 safe) or std_msgs/Empty on the stop topic\&. Untrusted peers and the unary path clear \fCspeech\fP\&. Test \fCspeech_bridge_test\fP\&.
+.IP "\(bu" 2
+Robot side: beerbot_audio \fCtts_node\&.py\fP (piper -> pacat, queue, stop kills the pipeline) on /operator/speech/{say,stop,state}\&.
+.IP "\(bu" 2
+Tests: rc_agent colcon build + ctest in the Humble container, all pass incl\&. speech_bridge_test; E2E in the container: rc_agent against a loopback operator that keeps the same SpeechRequest in every 20 ms snapshot -> exactly one say per id, one stop\&. \fBAmurCore\fP: speech widget test and proto smoke built on the host (Qt5 offscreen) pass; the full \fBAmurCore\fP build with gRPC is left to CI\&. tts_node on the RB3 (piper ru_RU-ruslan-medium, PulseAudio): ~0\&.5 s to first audio, stop cuts playback and drops the queue\&. NOT RUN: \fBAmurCore\fP GUI against the real robot, the new rc_agent on the robot (needs an image)\&.
+.PP
+.SH "2026-12-22 — Tracked zone renaming and operator speech"
+.PP
+Controls\&.zone_rename (field 12) and Controls\&.speech (field 11) share the operator stream\&. The map UI waits for confirmation from the robot snapshot\&. The agent forwards robot-bound edits to the zones topic plus /rename\&. mapannotator persists the label while keeping the PDDL ID stable\&. Verified matching protobuf descriptors and Qt offscreen tests\&. Six operator edits were confirmed on the robot in the saved snapshot and ROS output\&. Loopback transport could not bind in the local sandbox\&. Verify cross-repo CI before merging\&.
+.SH "2026-12-22 — Paired CI for zone labels and speech"
+.PP
+PR #14 uses rc_agent #6 at 2a45bd11c5f517fa22507dd4c37d06e057b46dbb for schema and real-peer checks\&. The original failures compared against pre-speech dev\&. Local schemas match byte for byte\&. Check the new Actions run before merging\&. 

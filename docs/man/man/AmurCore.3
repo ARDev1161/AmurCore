@@ -1,4 +1,4 @@
-.TH "AmurCore" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.TH "AmurCore" 3 "Tue Dec 22 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
 .ad l
 .nh
 .SH NAME
@@ -180,6 +180,12 @@ Inherits QMainWindow\&.
 .br
 .ti -1c
 .RI "\fBRobotInfoDialog\fP * \fBrobotInfoDialog\fP = nullptr"
+.br
+.ti -1c
+.RI "\fBSpeechWidget\fP * \fBspeechWidget\fP = nullptr"
+.br
+.ti -1c
+.RI "QDockWidget * \fBspeechDock\fP = nullptr"
 .br
 .ti -1c
 .RI "QLabel * \fBstatusLabel\fP"
@@ -424,6 +430,10 @@ Inherits QMainWindow\&.
 .SS "QTimer* AmurCore::sensorsUpdateTimer = nullptr\fC [private]\fP"
 
 .SS "Mat AmurCore::sourceMat\fC [private]\fP"
+
+.SS "QDockWidget* AmurCore::speechDock = nullptr\fC [private]\fP"
+
+.SS "\fBSpeechWidget\fP* AmurCore::speechWidget = nullptr\fC [private]\fP"
 
 .SS "QLabel* AmurCore::statusLabel\fC [private]\fP"
 

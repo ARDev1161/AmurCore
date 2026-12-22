@@ -47,6 +47,7 @@ var classNavDialog =
     [ "navTaskState", "classNavDialog.html#a0778fe063629b669508d5ca2bedc8edf", null ],
     [ "patrolCheckBox", "classNavDialog.html#a9bf383ea2e93bccca0a93831b498df74", null ],
     [ "pendingNavId", "classNavDialog.html#aa956e2394609ff7d17f7b0e3b593a0cb", null ],
+    [ "pendingRename_", "classNavDialog.html#a0a4e0ca8fe519c7d8212ed0990947ef8", null ],
     [ "previousData", "classNavDialog.html#a7026d69bd44b3fbc57fdeae5283fc2de", null ],
     [ "previousHeight", "classNavDialog.html#a85813f32e307a2f3785c9ad46714db7b", null ],
     [ "previousOriginX", "classNavDialog.html#ac6d0f7a3a226916cba36bba1f59b6bbd", null ],

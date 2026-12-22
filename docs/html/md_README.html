@@ -88,20 +88,20 @@ $(document).ready(function(){initNavTree('md_README.html',''); initResizable(); 
 </div><!--header-->
 <div class="contents">
 <div class="textblock"><p>This is application for communicate with robot on RPi base with <a href="https://github.com/ARDev1161/AmurClient">AmurClient</a>.</p>
-<h1><a class="anchor" id="autotoc_md327"></a>
+<h1><a class="anchor" id="autotoc_md330"></a>
 Requirements:</h1>
 <p>1) Qt 5.12.2 + qmake 2) OpenCV 4.0.1 3) Protobuf 3.7.0 4) SDL 2.0 5) PocketSphinx+SphinxBase 5prealpha-2 6) qt5-speech 5.12.2-1</p>
-<h1><a class="anchor" id="autotoc_md328"></a>
+<h1><a class="anchor" id="autotoc_md331"></a>
 Sensors of robot:</h1>
 <p>1) Camera - OV5647 2) Accelerometer &amp; Gyroscope &amp; Magnitometer - MPU-9250 3) Barometer - BMP-280 4) Encoders: left wheel, right wheel &amp; hands 5) Gas sensor - MQ-7 6) Battery voltage</p>
-<h1><a class="anchor" id="autotoc_md329"></a>
+<h1><a class="anchor" id="autotoc_md332"></a>
 Controls of Robot:</h1>
 <p>1) Camera servoX, servoY - MG90S 2) Motors: left wheel, right wheel &amp; hand</p>
-<h1><a class="anchor" id="autotoc_md330"></a>
+<h1><a class="anchor" id="autotoc_md333"></a>
 Experimental RC API v2 capability discovery (feature branch)</h1>
 <p>This branch <b>preserves the legacy gRPC services and all existing map/Navigation/GStreamer messages</b>. <code>Sensors.robot_info = 9</code> is an optional additive field. When a v2-aware <code>rc_agent</code> sends it, open <b>Robot → Robot Info</b> to inspect the advertised robot ID, API version, capabilities and supported velocity axes. This is currently single-session inspection; multi-robot session isolation is P3 in <a class="el" href="md_PLAN.html">PLAN.md</a>. No dynamic UI factory or new motion command transport has been enabled.</p>
 <p>See <a href="https://github.com/ARDev1161/rc_agent/blob/dev/robot.cfg.in">rc_agent/robot.cfg.in</a> for capability declaration. Empty <code>Amur.API.robot_id</code> leaves v2 advertisement disabled to preserve existing deployments. For a robot with a configured ID, legacy controls, Nav2 map and video continue to use the old wire fields.</p>
-<h1><a class="anchor" id="autotoc_md331"></a>
+<h1><a class="anchor" id="autotoc_md334"></a>
 Linux AppImage</h1>
 <p>Build locally in Release mode with Qt5 (including SQLite and Wayland plugins), GStreamer, patchelf and the other development dependencies:</p>
 <div class="fragment"><div class="line">cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGRPC_FETCHCONTENT=OFF -DBUILD_APPIMAGE=ON</div>

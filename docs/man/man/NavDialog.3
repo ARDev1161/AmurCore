@@ -1,4 +1,4 @@
-.TH "NavDialog" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.TH "NavDialog" 3 "Tue Dec 22 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
 .ad l
 .nh
 .SH NAME
@@ -119,6 +119,9 @@ Inherits QDialog\&.
 .RI "QTimer * \fBtimer\fP"
 .br
 .RI "Таймер для периодической проверки обновлений "
+.ti -1c
+.RI "std::string \fBpendingRename_\fP"
+.br
 .ti -1c
 .RI "std::shared_ptr< Controls > \fBcontrols\fP"
 .br
@@ -333,6 +336,8 @@ true, если карта изменилась; иначе false\&.
 .SS "QCheckBox* NavDialog::patrolCheckBox {nullptr}\fC [private]\fP"
 
 .SS "std::string NavDialog::pendingNavId\fC [private]\fP"
+
+.SS "std::string NavDialog::pendingRename_\fC [private]\fP"
 
 .SS "std::vector<int8_t> NavDialog::previousData\fC [private]\fP"
 

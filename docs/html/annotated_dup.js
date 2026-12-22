@@ -61,6 +61,7 @@ var annotated_dup =
     [ "RobotRepository", "classRobotRepository.html", "classRobotRepository" ],
     [ "SdlJoystickService", "classSdlJoystickService.html", "classSdlJoystickService" ],
     [ "Session", "classSession.html", "classSession" ],
+    [ "SpeechWidget", "classSpeechWidget.html", "classSpeechWidget" ],
     [ "System", "classSystem.html", "classSystem" ],
     [ "TeleopIntent", "structTeleopIntent.html", "structTeleopIntent" ],
     [ "VJoystickAdapter", "classVJoystickAdapter.html", "classVJoystickAdapter" ],

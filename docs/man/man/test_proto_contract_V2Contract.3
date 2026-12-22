@@ -1,4 +1,4 @@
-.TH "test_proto_contract.V2Contract" 3 "Wed Dec 16 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
+.TH "test_proto_contract.V2Contract" 3 "Tue Dec 22 2026" "Version 1.0" "AmurCore" \" -*- nroff -*-
 .ad l
 .nh
 .SH NAME
@@ -21,6 +21,12 @@ Inherits unittest\&.TestCase\&.
 .RI "def \fBtest_chat_oneof_clears_other_content\fP (self)"
 .br
 .ti -1c
+.RI "def \fBtest_rename_round_trip\fP (self)"
+.br
+.ti -1c
+.RI "def \fBtest_speech_request_is_one_struct_in_controls\fP (self)"
+.br
+.ti -1c
 .RI "def \fBtest_velocity_roundtrip_and_ttl\fP (self)"
 .br
 .in -1c
@@ -30,7 +36,11 @@ Inherits unittest\&.TestCase\&.
 
 .SS "def test_proto_contract\&.V2Contract\&.test_chat_oneof_clears_other_content ( self)"
 
+.SS "def test_proto_contract\&.V2Contract\&.test_rename_round_trip ( self)"
+
 .SS "def test_proto_contract\&.V2Contract\&.test_robot_info_roundtrip_with_legacy_telemetry ( self)"
+
+.SS "def test_proto_contract\&.V2Contract\&.test_speech_request_is_one_struct_in_controls ( self)"
 
 .SS "def test_proto_contract\&.V2Contract\&.test_velocity_roundtrip_and_ttl ( self)"
 

@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['navtaskstate_1842',['NavTaskState',['../classNavDialog.html#a0f41f4fdaa40dd062ba108ea25036d0f',1,'NavDialog']]]
+  ['navtaskstate_1915',['NavTaskState',['../classNavDialog.html#a0f41f4fdaa40dd062ba108ea25036d0f',1,'NavDialog']]]
 ];

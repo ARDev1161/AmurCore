@@ -1,0 +1,4 @@
+<map id="SpeechWidget::refreshRobot" name="SpeechWidget::refreshRobot">
+<area shape="rect" id="node1" title="Re&#45;read the robot capability (also polled by a timer)." alt="" coords="5,5,192,32"/>
+<area shape="rect" id="node2" href="$classSpeechWidget.html#a613c5d02e2f2a0b4115ac7c8339ee29a" title=" " alt="" coords="240,5,429,32"/>
+</map>
