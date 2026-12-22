@@ -34,6 +34,7 @@ class ChatWidget : public QWidget
 public:
     static constexpr const char *kCapability = "chat.text";
     static constexpr int kOutgoingHistory = 8;
+    static constexpr int kReplyTimeoutS = 30;
 
     ChatWidget(std::shared_ptr<Robot::Controls> controls,
                std::shared_ptr<Robot::Sensors> sensors,
