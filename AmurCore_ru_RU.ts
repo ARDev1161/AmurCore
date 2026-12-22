@@ -542,6 +542,16 @@
         <source>Ready</source>
         <translation>Готово</translation>
     </message>
+    <message>
+        <location filename="logic/chatwidget.cpp" line="0"/>
+        <source>— no reply from the robot in %1 s —</source>
+        <translation>— робот не ответил за %1 с —</translation>
+    </message>
+    <message>
+        <location filename="logic/chatwidget.cpp" line="0"/>
+        <source>No reply</source>
+        <translation>Нет ответа</translation>
+    </message>
 </context>
 <context>
     <name>SpeechWidget</name>

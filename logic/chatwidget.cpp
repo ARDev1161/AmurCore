@@ -200,7 +200,14 @@ void ChatWidget::updateStatus()
         status = tr("Robot has no chat (%1)").arg(kCapability);
     } else if (awaitingReply_) {
         const qint64 waited = (QDateTime::currentMSecsSinceEpoch() - lastSentMs_) / 1000;
-        status = tr("Waiting for the robot… %1 s").arg(waited);
+        if (waited >= kReplyTimeoutS) {
+            // The dialogue node may be down or restarting: say so instead of counting forever.
+            awaitingReply_ = false;
+            append(QString(), tr("— no reply from the robot in %1 s —").arg(kReplyTimeoutS), false, true);
+            status = tr("No reply");
+        } else {
+            status = tr("Waiting for the robot… %1 s").arg(waited);
+        }
     } else {
         status = tr("Ready");
     }
