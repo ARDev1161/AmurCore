@@ -241,6 +241,12 @@ if(RC_API_V2_TESTING)
     target_link_libraries(rc_api_v2_speech_ui_test PRIVATE AMURProtos Qt5::Widgets)
     add_test(NAME rc_api_v2_speech_ui COMMAND rc_api_v2_speech_ui_test)
     set_tests_properties(rc_api_v2_speech_ui PROPERTIES TIMEOUT 12 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    add_executable(rc_api_v2_chat_ui_test tests/chat_widget_smoke.cpp
+        logic/chatwidget.cpp logic/chatwidget.h)
+    target_include_directories(rc_api_v2_chat_ui_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(rc_api_v2_chat_ui_test PRIVATE AMURProtos Qt5::Widgets)
+    add_test(NAME rc_api_v2_chat_ui COMMAND rc_api_v2_chat_ui_test)
+    set_tests_properties(rc_api_v2_chat_ui PROPERTIES TIMEOUT 12 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     add_test(NAME rc_api_v2_ui COMMAND rc_api_v2_ui_test)
     set_tests_properties(rc_api_v2_ui PROPERTIES
         TIMEOUT 12

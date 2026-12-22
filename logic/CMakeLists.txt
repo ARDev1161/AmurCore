@@ -15,6 +15,7 @@ set(LOGIC_SOURCES
     robotinfodialog.ui
 
     speechwidget.h speechwidget.cpp
+    chatwidget.h chatwidget.cpp
 )
 
 add_library(${PROJECT_NAME}
