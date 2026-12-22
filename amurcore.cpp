@@ -6,6 +6,8 @@
 #include <chrono>
 #include "logic/batteryindicator.h"
 #include "logic/basestatus.h"
+#include "logic/speechwidget.h"
+#include <QDockWidget>
 #include "ui_AmurCore.h"
 
 AmurCore::AmurCore(QWidget *parent) :
@@ -114,6 +116,19 @@ void AmurCore::initialize()
                         network->getServerInstance()->getTeleopIntent(), deadmanButton);
     navigationDialog = new NavDialog(controls, sensors, map, *grpcMutex, mapMutex, this);
     robotInfoDialog = new RobotInfoDialog(this);  // child: closing the main window quits
+
+    // Operator text spoken by the active robot (TTS), docked under the video.
+    speechWidget = new SpeechWidget(controls, sensors, *grpcMutex, this);
+    speechDock = new QDockWidget(tr("Speech"), this);
+    speechDock->setObjectName("speechDock");
+    speechDock->setWidget(speechWidget);
+    addDockWidget(Qt::BottomDockWidgetArea, speechDock);
+    ui->action_Speech->setCheckable(true);
+    ui->action_Speech->setChecked(true);
+    connect(ui->action_Speech, &QAction::toggled, speechDock, &QDockWidget::setVisible);
+    connect(speechDock, &QDockWidget::visibilityChanged, ui->action_Speech, [this](bool visible) {
+        if (!isMinimized()) ui->action_Speech->setChecked(visible);
+    });
 
     connMenu();
     setupVideoControls();

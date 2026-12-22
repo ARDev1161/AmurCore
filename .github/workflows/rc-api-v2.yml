@@ -23,6 +23,11 @@ on:
 permissions:
   contents: read
 
+# Test the coordinated schema changes against rc_agent #6.
+# Other PRs, manual runs and pushes to dev track the peer's dev branch.
+env:
+  CONTRACT_PEER_REF: ${{ github.event.pull_request.number == 14 && '2a45bd11c5f517fa22507dd4c37d06e057b46dbb' || 'dev' }}
+
 jobs:
   protobuf-compatibility:
     runs-on: ubuntu-22.04
@@ -33,7 +38,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: ARDev1161/rc_agent
-          ref: dev
+          ref: ${{ env.CONTRACT_PEER_REF }}
           path: contract-peer
           persist-credentials: false
       - name: Check mirrored protocol files
@@ -172,7 +177,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: ARDev1161/rc_agent
-          ref: dev
+          ref: ${{ env.CONTRACT_PEER_REF }}
           path: peer
           persist-credentials: false
       - name: Install C++ gRPC toolchain
