@@ -23,10 +23,10 @@ on:
 permissions:
   contents: read
 
-# Test the coordinated schema changes against rc_agent #6.
+# Test the coordinated chat schema against rc_agent feat/operator-chat.
 # Other PRs, manual runs and pushes to dev track the peer's dev branch.
 env:
-  CONTRACT_PEER_REF: ${{ github.event.pull_request.number == 14 && '2a45bd11c5f517fa22507dd4c37d06e057b46dbb' || 'dev' }}
+  CONTRACT_PEER_REF: ${{ github.head_ref == 'feat/operator-chat' && '894ea7a24cbc2c90f22ef6bff3c915b3ab435603' || 'dev' }}
 
 jobs:
   protobuf-compatibility:
