@@ -370,6 +370,7 @@ std::optional<QPointF> labelAnchor(const QPolygonF &polygon, const std::optional
 void MapWidget::drawZoneAnnotations(QPainter &painter)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
+    labelHits_.clear();
     if (m_mapImage.isNull() || m_zones.empty() || (!m_showZoneNames && !m_showZonePassages)) return;
 
     const auto screen = [this](const QPointF &world) { return mapToWidget(worldToMap(world)); };
@@ -431,6 +432,7 @@ void MapWidget::drawZoneAnnotations(QPainter &painter)
             if (!QRectF(rect()).contains(box) || !interior.contains(box) ||
                 std::any_of(labels.cbegin(), labels.cend(), [&box](const QRectF &other) { return box.intersects(other); }))
                 continue;
+            labelHits_.push_back({box, zone.id, zone.name});
             labels.append(box.adjusted(-3, -3, 3, 3));
             painter.setPen(Qt::NoPen);
             painter.setBrush(QColor(22, 25, 31, 224));
@@ -681,6 +683,21 @@ void MapWidget::wheelEvent(QWheelEvent* event)
     m_offset += delta.toPoint();
 
     update();
+}
+
+void MapWidget::mouseDoubleClickEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton && m_showZoneNames) {
+        for (const auto &hit : labelHits_) {
+            if (!hit.box.contains(event->localPos())) continue;
+            m_panning = false;
+            setCursor(Qt::ArrowCursor);
+            event->accept();
+            emit zoneDoubleClicked(hit.id, hit.name);
+            return;
+        }
+    }
+    QWidget::mouseDoubleClickEvent(event);
 }
 
 void MapWidget::mousePressEvent(QMouseEvent* event)

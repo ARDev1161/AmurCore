@@ -78,6 +78,7 @@ private:
     std::shared_ptr<MapWidget> mapWidget;
     QTimer *timer; ///< Таймер для периодической проверки обновлений
 
+    std::string pendingRename_;
     std::shared_ptr<Controls> controls;
     std::shared_ptr<Sensors> sensors;
     std::shared_ptr<map_service::GetMapResponse> mapPtr;

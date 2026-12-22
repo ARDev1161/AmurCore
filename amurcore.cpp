@@ -6,6 +6,8 @@
 #include <chrono>
 #include "logic/batteryindicator.h"
 #include "logic/basestatus.h"
+#include "logic/speechwidget.h"
+#include <QDockWidget>
 #include "ui_AmurCore.h"
 
 AmurCore::AmurCore(QWidget *parent) :
@@ -115,6 +117,19 @@ void AmurCore::initialize()
     navigationDialog = new NavDialog(controls, sensors, map, *grpcMutex, mapMutex, this);
     robotInfoDialog = new RobotInfoDialog(this);  // child: closing the main window quits
 
+    // Operator text spoken by the active robot (TTS), docked under the video.
+    speechWidget = new SpeechWidget(controls, sensors, *grpcMutex, this);
+    speechDock = new QDockWidget(tr("Speech"), this);
+    speechDock->setObjectName("speechDock");
+    speechDock->setWidget(speechWidget);
+    addDockWidget(Qt::BottomDockWidgetArea, speechDock);
+    ui->action_Speech->setCheckable(true);
+    ui->action_Speech->setChecked(true);
+    connect(ui->action_Speech, &QAction::toggled, speechDock, &QDockWidget::setVisible);
+    connect(speechDock, &QDockWidget::visibilityChanged, ui->action_Speech, [this](bool visible) {
+        if (!isMinimized()) ui->action_Speech->setChecked(visible);
+    });
+
     connMenu();
     setupVideoControls();
     if (!sensorsUpdateTimer) {
@@ -181,7 +196,11 @@ void AmurCore::connectDialogOpen()
 //       tcpThread->addThread();
 //    }
 
-    connectDialog->exec();
+    // Non-modal: on Wayland a modal dialog can end up minimized or behind the main
+    // window (no QWindow::requestActivate), and the main window then ignores the mouse.
+    connectDialog->show();
+    connectDialog->raise();
+    connectDialog->activateWindow();
 }
 
 void AmurCore::calibDialogOpen()
