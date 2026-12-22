@@ -99,6 +99,7 @@ grpc::Status grpcServer::DataExchange (grpc::ServerContext* context,
   if (!sensors || !controls)
       return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "transport state unavailable");
   *sensors = *request;
+  sensors->clear_chat();  // robot chat only over the authenticated stream
   telemetry_receipt_ = {std::chrono::steady_clock::now(), context->peer(), false};
   telemetry_stream_ = nullptr;
   legacy_batteries_.record(telemetry_receipt_, *sensors, nullptr);
@@ -110,6 +111,7 @@ grpc::Status grpcServer::DataExchange (grpc::ServerContext* context,
   reply->clear_request_velocity_lease();
   reply->clear_navcontrol();
   reply->clear_speech();
+  reply->clear_chat();
   reply->clear_zone_rename();
   reply->clear_wheelmotors();
   reply->mutable_handmotors()->set_leftpower(0);
@@ -170,6 +172,7 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
             controls->clear_navcontrol();
             sensors->clear_navcontrolstatus();
             controls->clear_speech();
+            controls->clear_chat();
             controls->clear_zone_rename();
         }
     }
@@ -212,6 +215,7 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
                 controls->clear_navcontrol();
                 sensors->clear_navcontrolstatus();
                 controls->clear_speech();
+            controls->clear_chat();
                 controls->clear_zone_rename();
             }
         }
@@ -226,7 +230,10 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
     while (stream->Read(&incoming))
     {
         const bool first_authenticated_snapshot = authenticated && bound_robot_id.empty();
-        if (!authenticated) incoming.clear_navcontrolstatus();
+        if (!authenticated) {
+            incoming.clear_navcontrolstatus();
+            incoming.clear_chat();
+        }
         if (authenticated) {
             if (!incoming.has_robot_info() ||
                 (tls && !peerMatchesRobot(context, incoming.robot_info().robot_id())) ||
@@ -261,6 +268,7 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
             if (!authenticated) {
                 outgoing.clear_navcontrol();
                 outgoing.clear_speech();
+                outgoing.clear_chat();
                 outgoing.clear_zone_rename();
             }
             // Never leak stale/unleased motion from any legacy GUI writer.

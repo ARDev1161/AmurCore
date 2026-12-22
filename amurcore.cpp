@@ -7,6 +7,7 @@
 #include "logic/batteryindicator.h"
 #include "logic/basestatus.h"
 #include "logic/speechwidget.h"
+#include "logic/chatwidget.h"
 #include <QDockWidget>
 #include "ui_AmurCore.h"
 
@@ -128,6 +129,20 @@ void AmurCore::initialize()
     connect(ui->action_Speech, &QAction::toggled, speechDock, &QDockWidget::setVisible);
     connect(speechDock, &QDockWidget::visibilityChanged, ui->action_Speech, [this](bool visible) {
         if (!isMinimized()) ui->action_Speech->setChecked(visible);
+    });
+
+    // Text dialogue with the active robot (e.g. robot_planner nl_goal + LLM).
+    chatWidget = new ChatWidget(controls, sensors, *grpcMutex, this);
+    chatDock = new QDockWidget(tr("Chat"), this);
+    chatDock->setObjectName("chatDock");
+    chatDock->setWidget(chatWidget);
+    addDockWidget(Qt::BottomDockWidgetArea, chatDock);
+    tabifyDockWidget(speechDock, chatDock);
+    ui->action_Chat->setCheckable(true);
+    ui->action_Chat->setChecked(true);
+    connect(ui->action_Chat, &QAction::toggled, chatDock, &QDockWidget::setVisible);
+    connect(chatDock, &QDockWidget::visibilityChanged, ui->action_Chat, [this](bool visible) {
+        if (!isMinimized()) ui->action_Chat->setChecked(visible);
     });
 
     connMenu();

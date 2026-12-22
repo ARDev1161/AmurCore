@@ -70,6 +70,11 @@
     </message>
     <message>
         <location filename="AmurCore.ui" line="157"/>
+        <source>&amp;Chat</source>
+        <translation>&amp;Чат</translation>
+    </message>
+    <message>
+        <location filename="AmurCore.ui" line="157"/>
         <source>&amp;About</source>
         <translation type="unfinished"></translation>
     </message>
@@ -478,6 +483,64 @@
         <location filename="logic/robotinfodialog.ui" line="81"/>
         <source>Map</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ChatWidget</name>
+    <message>
+        <location filename="logic/chatwidget.cpp" line="0"/>
+        <source>Message to the robot, e.g. &quot;Go to the kitchen&quot;</source>
+        <translation>Сообщение роботу, например «Поезжай на кухню»</translation>
+    </message>
+    <message>
+        <location filename="logic/chatwidget.cpp" line="0"/>
+        <source>Send</source>
+        <translation>Отправить</translation>
+    </message>
+    <message>
+        <location filename="logic/chatwidget.cpp" line="0"/>
+        <source>Clear</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <location filename="logic/chatwidget.cpp" line="0"/>
+        <source>Clear the conversation shown here</source>
+        <translation>Очистить показанный диалог</translation>
+    </message>
+    <message>
+        <location filename="logic/chatwidget.cpp" line="0"/>
+        <source>You</source>
+        <translation>Вы</translation>
+    </message>
+    <message>
+        <location filename="logic/chatwidget.cpp" line="0"/>
+        <source>Robot</source>
+        <translation>Робот</translation>
+    </message>
+    <message>
+        <location filename="logic/chatwidget.cpp" line="0"/>
+        <source>— connected to %1 —</source>
+        <translation>— подключён %1 —</translation>
+    </message>
+    <message>
+        <location filename="logic/chatwidget.cpp" line="0"/>
+        <source>No robot connected</source>
+        <translation>Робот не подключён</translation>
+    </message>
+    <message>
+        <location filename="logic/chatwidget.cpp" line="0"/>
+        <source>Robot has no chat (%1)</source>
+        <translation>У робота нет чата (%1)</translation>
+    </message>
+    <message>
+        <location filename="logic/chatwidget.cpp" line="0"/>
+        <source>Waiting for the robot… %1 s</source>
+        <translation>Ждём ответа робота… %1 с</translation>
+    </message>
+    <message>
+        <location filename="logic/chatwidget.cpp" line="0"/>
+        <source>Ready</source>
+        <translation>Готово</translation>
     </message>
 </context>
 <context>
