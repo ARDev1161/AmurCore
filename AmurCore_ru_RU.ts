@@ -480,4 +480,67 @@
         <translation type="unfinished"></translation>
     </message>
 </context>
+<context>
+    <name>SpeechWidget</name>
+    <message>
+        <location filename="logic/speechwidget.cpp" line="0"/>
+        <source>Text for the robot to say</source>
+        <translation>Текст, который скажет робот</translation>
+    </message>
+    <message>
+        <location filename="logic/speechwidget.cpp" line="0"/>
+        <source>Play</source>
+        <translation>Озвучить</translation>
+    </message>
+    <message>
+        <location filename="logic/speechwidget.cpp" line="0"/>
+        <source>Stop</source>
+        <translation>Стоп</translation>
+    </message>
+    <message>
+        <location filename="logic/speechwidget.cpp" line="0"/>
+        <source>Repeat</source>
+        <translation>Повторять</translation>
+    </message>
+    <message>
+        <location filename="logic/speechwidget.cpp" line="0"/>
+        <source>sec</source>
+        <translation>сек</translation>
+    </message>
+    <message>
+        <location filename="logic/speechwidget.cpp" line="0"/>
+        <source>min</source>
+        <translation>мин</translation>
+    </message>
+    <message>
+        <location filename="logic/speechwidget.cpp" line="0"/>
+        <source>every</source>
+        <translation>каждые</translation>
+    </message>
+    <message>
+        <location filename="logic/speechwidget.cpp" line="0"/>
+        <source>stopped at %1</source>
+        <translation>остановлено в %1</translation>
+    </message>
+    <message>
+        <location filename="logic/speechwidget.cpp" line="0"/>
+        <source>sent at %1</source>
+        <translation>отправлено в %1</translation>
+    </message>
+    <message>
+        <location filename="logic/speechwidget.cpp" line="0"/>
+        <source>No robot connected</source>
+        <translation>Робот не подключён</translation>
+    </message>
+    <message>
+        <location filename="logic/speechwidget.cpp" line="0"/>
+        <source>Robot has no speech (%1)</source>
+        <translation>У робота нет речи (%1)</translation>
+    </message>
+    <message>
+        <location filename="logic/speechwidget.cpp" line="0"/>
+        <source>Repeating, next in %1 s</source>
+        <translation>Повтор, следующий через %1 с</translation>
+    </message>
+</context>
 </TS>
