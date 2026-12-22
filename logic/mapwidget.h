@@ -82,6 +82,7 @@ public:
     const std::shared_ptr<std::vector<QPointF> > &getGoals() const;
 
 signals:
+    void zoneDoubleClicked(quint64 id, QString name);
     // Можно, например, сигнализировать о добавлении цели
     void goalAdded(const QPointF &goalWorld, int goalIndex);    
     void mouseMoved(double x, double y);
@@ -117,6 +118,7 @@ protected:
      * @brief Обработчик события нажатия кнопки мыши.
      * @param event Событие нажатия кнопки мыши.
      */
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
 
     /**
@@ -181,6 +183,8 @@ private:
     QPoint m_lastMousePos;  // Последняя позиция мыши для панорамирования
     QPoint m_offset;        // Текущий сдвиг (панорамирование)
     bool m_panning;         // Флаг, указывающий на активное панорамирование
+    struct LabelHit { QRectF box; quint64 id; QString name; };
+    std::vector<LabelHit> labelHits_;
     std::vector<ZoneOverlay> m_zones;
 
     // Переменные для положения робота
