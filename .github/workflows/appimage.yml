@@ -6,6 +6,11 @@ on:
     tags: ['**']
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_tag:
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -20,6 +25,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          ref: ${{ inputs.release_tag || github.sha }}
       - name: Install build and runtime dependencies
         run: |
           sudo apt-get -o Acquire::Retries=5 update
@@ -66,6 +72,8 @@ jobs:
         distro: [arch, arch-gdal, ubuntu-24.04]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.release_tag || github.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: AmurCore-linux-x86_64
@@ -99,7 +107,7 @@ jobs:
               bash /appimage_smoke.sh /dist/AmurCore-*.AppImage"
 
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    if: inputs.release_tag != '' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
     needs: [appimage, portable-runtime]
     runs-on: ubuntu-22.04
     permissions:
@@ -113,7 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
         shell: bash
         run: |
           set -euo pipefail
