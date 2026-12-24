@@ -23,10 +23,10 @@ on:
 permissions:
   contents: read
 
-# Test the coordinated schema changes against rc_agent #6.
+# The robot microphone PR is tested against the rc_agent branch of the same name.
 # Other PRs, manual runs and pushes to dev track the peer's dev branch.
 env:
-  CONTRACT_PEER_REF: ${{ github.event.pull_request.number == 14 && '2a45bd11c5f517fa22507dd4c37d06e057b46dbb' || 'dev' }}
+  CONTRACT_PEER_REF: ${{ github.head_ref == 'feat/robot-audio' && 'feat/robot-audio' || 'dev' }}
 
 jobs:
   protobuf-compatibility:
@@ -78,7 +78,8 @@ jobs:
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y ninja-build cmake pkg-config qtbase5-dev qttools5-dev qttools5-dev-tools \
             libopencv-dev libsdl2-dev libconfig++-dev libgrpc++-dev protobuf-compiler \
-            protobuf-compiler-grpc libprotobuf-dev
+            protobuf-compiler-grpc libprotobuf-dev \
+            libgstreamer1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good
       - name: Configure with system gRPC
         run: cmake -S . -B build-ci -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGRPC_FETCHCONTENT=OFF -DBUILD_APPIMAGE=OFF -DRC_API_V2_TESTING=ON
       - name: Compile AmurCore and Qt UI
@@ -117,7 +118,8 @@ jobs:
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y ninja-build cmake pkg-config qtbase5-dev qttools5-dev qttools5-dev-tools \
             libopencv-dev libsdl2-dev libconfig++-dev libgrpc++-dev protobuf-compiler \
-            protobuf-compiler-grpc libprotobuf-dev
+            protobuf-compiler-grpc libprotobuf-dev \
+            libgstreamer1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good
       # GRPC_ASAN_SUPPRESSED: with ASan, grpc 1.30 headers add a leak_checker
       # member to gpr_mu (sync_posix.h), so ASan-built code disagrees with the
       # distro libgrpc++ (built without ASan) on the layout of ClientContext:
