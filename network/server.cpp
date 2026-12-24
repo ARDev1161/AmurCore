@@ -110,6 +110,7 @@ grpc::Status grpcServer::DataExchange (grpc::ServerContext* context,
   reply->clear_request_velocity_lease();
   reply->clear_navcontrol();
   reply->clear_speech();
+  reply->clear_audio();
   reply->clear_zone_rename();
   reply->clear_wheelmotors();
   reply->mutable_handmotors()->set_leftpower(0);
@@ -170,6 +171,8 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
             controls->clear_navcontrol();
             sensors->clear_navcontrolstatus();
             controls->clear_speech();
+            controls->clear_audio();
+            sensors->clear_audio();
             controls->clear_zone_rename();
         }
     }
@@ -212,6 +215,8 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
                 controls->clear_navcontrol();
                 sensors->clear_navcontrolstatus();
                 controls->clear_speech();
+                controls->clear_audio();
+                sensors->clear_audio();
                 controls->clear_zone_rename();
             }
         }
@@ -261,6 +266,7 @@ grpc::Status grpcServer::DataStreamExchange ([[maybe_unused]] grpc::ServerContex
             if (!authenticated) {
                 outgoing.clear_navcontrol();
                 outgoing.clear_speech();
+                outgoing.clear_audio();
                 outgoing.clear_zone_rename();
             }
             // Never leak stale/unleased motion from any legacy GUI writer.

@@ -4,6 +4,16 @@
 <context>
     <name>AmurCore</name>
     <message>
+        <location filename="AmurCore.ui" line="0"/>
+        <source>Robot &amp;audio</source>
+        <translation>&amp;Звук робота</translation>
+    </message>
+    <message>
+        <location filename="amurcore.cpp" line="0"/>
+        <source>Robot audio</source>
+        <translation>Звук робота</translation>
+    </message>
+    <message>
         <location filename="AmurCore.ui" line="26"/>
         <source>AmurCore</source>
         <translation type="unfinished"></translation>
@@ -478,6 +488,74 @@
         <location filename="logic/robotinfodialog.ui" line="81"/>
         <source>Map</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RobotAudioWidget</name>
+    <message>
+        <location filename="logic/robotaudiowidget.cpp" line="0"/>
+        <source>Listen</source>
+        <translation>Слушать</translation>
+    </message>
+    <message>
+        <location filename="logic/robotaudiowidget.cpp" line="0"/>
+        <source>Stream the robot microphone to this workstation</source>
+        <translation>Передавать звук с микрофона робота на этот компьютер</translation>
+    </message>
+    <message>
+        <location filename="logic/robotaudiowidget.cpp" line="0"/>
+        <source>Playback volume on this workstation</source>
+        <translation>Громкость воспроизведения на этом компьютере</translation>
+    </message>
+    <message>
+        <location filename="logic/robotaudiowidget.cpp" line="0"/>
+        <source>Level of the received sound</source>
+        <translation>Уровень принимаемого звука</translation>
+    </message>
+    <message>
+        <location filename="logic/robotaudiowidget.cpp" line="0"/>
+        <source>Volume</source>
+        <translation>Громкость</translation>
+    </message>
+    <message>
+        <location filename="logic/robotaudiowidget.cpp" line="0"/>
+        <source>No robot connected</source>
+        <translation>Робот не подключён</translation>
+    </message>
+    <message>
+        <location filename="logic/robotaudiowidget.cpp" line="0"/>
+        <source>Robot has no microphone (%1)</source>
+        <translation>У робота нет микрофона (%1)</translation>
+    </message>
+    <message>
+        <location filename="logic/robotaudiowidget.cpp" line="0"/>
+        <source>Off (%1, %2 kHz)</source>
+        <translation>Выключено (%1, %2 кГц)</translation>
+    </message>
+    <message>
+        <location filename="logic/robotaudiowidget.cpp" line="0"/>
+        <source>Off</source>
+        <translation>Выключено</translation>
+    </message>
+    <message>
+        <location filename="logic/robotaudiowidget.cpp" line="0"/>
+        <source>Robot: %1</source>
+        <translation>Робот: %1</translation>
+    </message>
+    <message>
+        <location filename="logic/robotaudiowidget.cpp" line="0"/>
+        <source>Waiting for the robot...</source>
+        <translation>Ожидание робота...</translation>
+    </message>
+    <message>
+        <location filename="logic/robotaudiowidget.cpp" line="0"/>
+        <source>No sound arriving on UDP %1 (firewall?)</source>
+        <translation>Звук не приходит на UDP %1 (брандмауэр?)</translation>
+    </message>
+    <message>
+        <location filename="logic/robotaudiowidget.cpp" line="0"/>
+        <source>Listening (%1, %2 kHz)</source>
+        <translation>Слушаю (%1, %2 кГц)</translation>
     </message>
 </context>
 <context>

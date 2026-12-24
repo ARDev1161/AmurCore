@@ -1779,3 +1779,10 @@ Verified matching protobuf descriptors and Qt offscreen tests. Six operator edit
 
 ## 2026-12-22 — Paired CI for zone labels and speech
 PR #14 uses rc_agent #6 at 2a45bd11c5f517fa22507dd4c37d06e057b46dbb for schema and real-peer checks. The original failures compared against pre-speech dev. Local schemas match byte for byte. Check the new Actions run before merging.
+
+## Handoff — 2026-12-24, robot microphone to the operator (feat/robot-audio)
+- Owner request: listen to the robot from AmurCore; microphone device and parameters in the rc_agent config, on/off and a volume slider in the AmurCore UI.
+- Proto (identical in both repos): `rc.api.v2.AudioCodec {L16=1, PCMU=2, OPUS=3}`, `AudioConfig {enabled=1}` in `Robot.Controls.audio = 14`, `AudioStatus {streaming, codec, sample_rate, channels, port, payload_type, error}` in `Robot.Sensors.audio = 13`. Controls 13 / Sensors 12 are left to chat (feat/operator-chat). Capability `audio.microphone`.
+- AmurCore: `logic/AudioReceiver` (udpsrc with RTP caps from AudioStatus ! rtpjitterbuffer 150 ms ! depay [! decoder] ! level ! volume ! autoaudiosink; elements built one by one, no robot pipeline text) and `logic/RobotAudioWidget` in a "Robot audio" dock under Speech (Robot > Robot audio): Listen checkbox writes Controls.audio.enabled while the active robot has `audio.microphone`, volume slider 0..200 % (local playback only, saved in ~/.config/AmurCore/RobotAudio.ini), level bar, status (format, robot error, "no sound arriving on UDP <port> (firewall?)"). Listening pauses with the robot connection/capability and resumes while Listen stays checked. Server clears Controls.audio / Sensors.audio with the other stream state, in the unary path and for untrusted peers. GStreamer is optional at build time (pkg-config gstreamer-1.0). Test `rc_api_v2_robot_audio_ui` (offscreen; with GStreamer plays a real L16 RTP stream into fakesink and checks the level). Russian strings added.
+- Firewall: the workstation must accept UDP 5602 (default) from the robot, like 5600 for video.
+- NOT RUN: real robot microphone, GUI against the robot, CI.

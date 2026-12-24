@@ -7,6 +7,7 @@
 #include "logic/batteryindicator.h"
 #include "logic/basestatus.h"
 #include "logic/speechwidget.h"
+#include "logic/robotaudiowidget.h"
 #include <QDockWidget>
 #include "ui_AmurCore.h"
 
@@ -128,6 +129,20 @@ void AmurCore::initialize()
     connect(ui->action_Speech, &QAction::toggled, speechDock, &QDockWidget::setVisible);
     connect(speechDock, &QDockWidget::visibilityChanged, ui->action_Speech, [this](bool visible) {
         if (!isMinimized()) ui->action_Speech->setChecked(visible);
+    });
+
+    // Robot microphone: Listen on/off and the local playback volume, under Speech.
+    robotAudioWidget = new RobotAudioWidget(controls, sensors, *grpcMutex, this);
+    robotAudioDock = new QDockWidget(tr("Robot audio"), this);
+    robotAudioDock->setObjectName("robotAudioDock");
+    robotAudioDock->setWidget(robotAudioWidget);
+    addDockWidget(Qt::BottomDockWidgetArea, robotAudioDock);
+    splitDockWidget(speechDock, robotAudioDock, Qt::Vertical);
+    ui->action_RobotAudio->setCheckable(true);
+    ui->action_RobotAudio->setChecked(true);
+    connect(ui->action_RobotAudio, &QAction::toggled, robotAudioDock, &QDockWidget::setVisible);
+    connect(robotAudioDock, &QDockWidget::visibilityChanged, ui->action_RobotAudio, [this](bool visible) {
+        if (!isMinimized()) ui->action_RobotAudio->setChecked(visible);
     });
 
     connMenu();

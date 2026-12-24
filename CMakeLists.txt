@@ -98,6 +98,19 @@ find_package(SDL2 REQUIRED)
 include_directories(${SDL2_INCLUDE_DIRS})
 
 find_package(OpenCV REQUIRED)
+
+# Robot microphone playback (logic/audioreceiver). Optional: without the
+# GStreamer development files the Robot audio dock says so instead.
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(GST IMPORTED_TARGET gstreamer-1.0)
+endif()
+function(amurcore_use_gstreamer target)
+    if(GST_FOUND)
+        target_compile_definitions(${target} PRIVATE AMURCORE_HAVE_GSTREAMER=1)
+        target_link_libraries(${target} PRIVATE PkgConfig::GST)
+    endif()
+endfunction()
 include_directories( ${OpenCV_INCLUDE_DIRS} )
 
 set(TS_FILES AmurCore_ru_RU.ts)
@@ -240,6 +253,14 @@ if(RC_API_V2_TESTING)
     target_include_directories(rc_api_v2_speech_ui_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
     target_link_libraries(rc_api_v2_speech_ui_test PRIVATE AMURProtos Qt5::Widgets)
     add_test(NAME rc_api_v2_speech_ui COMMAND rc_api_v2_speech_ui_test)
+    add_executable(rc_api_v2_robot_audio_ui_test tests/robot_audio_widget_smoke.cpp
+        logic/robotaudiowidget.cpp logic/robotaudiowidget.h
+        logic/audioreceiver.cpp logic/audioreceiver.h)
+    target_include_directories(rc_api_v2_robot_audio_ui_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(rc_api_v2_robot_audio_ui_test PRIVATE AMURProtos Qt5::Widgets)
+    amurcore_use_gstreamer(rc_api_v2_robot_audio_ui_test)
+    add_test(NAME rc_api_v2_robot_audio_ui COMMAND rc_api_v2_robot_audio_ui_test)
+    set_tests_properties(rc_api_v2_robot_audio_ui PROPERTIES TIMEOUT 20 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     set_tests_properties(rc_api_v2_speech_ui PROPERTIES TIMEOUT 12 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     add_test(NAME rc_api_v2_ui COMMAND rc_api_v2_ui_test)
     set_tests_properties(rc_api_v2_ui PROPERTIES
