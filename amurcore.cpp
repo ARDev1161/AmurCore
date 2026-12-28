@@ -361,8 +361,13 @@ void AmurCore::startCap()
         localCapture.set(cv::CAP_PROP_OPEN_TIMEOUT_MSEC, 2000);
         localCapture.set(cv::CAP_PROP_READ_TIMEOUT_MSEC, 200);
 
-        if (!localCapture.open(pipeline, cv::CAP_GSTREAMER)) {
-            return;
+        // A stream the robot just switched on (e.g. the OAK-D's own H.265, which
+        // needs a key frame first) may not deliver within the open timeout: keep
+        // trying while this pipeline is still the selected one.
+        while (!localCapture.open(pipeline, cv::CAP_GSTREAMER)) {
+            if (state->stop.load()) return;
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            if (state->stop.load()) return;
         }
 
         cv::Mat frame;
