@@ -79,7 +79,9 @@ bool AudioReceiver::start(const Format &format)
         gst_caps_unref(caps);
     }
     GstElement *jitter = make("rtpjitterbuffer");
-    if (jitter) g_object_set(jitter, "latency", 150u, "drop-on-latency", TRUE, nullptr);
+    // 400 ms and no drops: over a VPN the robot's packets arrive 80-280 ms apart in
+    // delay; a late packet played late is a short pause, a dropped one is a gap.
+    if (jitter) g_object_set(jitter, "latency", 400u, "drop-on-latency", FALSE, nullptr);
     make(depayName);
     if (decoderName) make(decoderName);
     make("audioconvert");
