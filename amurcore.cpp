@@ -8,6 +8,7 @@
 #include "logic/basestatus.h"
 #include "logic/speechwidget.h"
 #include "logic/chatwidget.h"
+#include "logic/robotaudiowidget.h"
 #include <QDockWidget>
 #include "ui_AmurCore.h"
 
@@ -144,6 +145,20 @@ void AmurCore::initialize()
     connect(ui->action_Chat, &QAction::toggled, chatDock, &QDockWidget::setVisible);
     connect(chatDock, &QDockWidget::visibilityChanged, ui->action_Chat, [this](bool visible) {
         if (!isMinimized()) ui->action_Chat->setChecked(visible);
+    });
+
+    // Robot microphone: Listen on/off and the local playback volume, under Speech.
+    robotAudioWidget = new RobotAudioWidget(controls, sensors, *grpcMutex, this);
+    robotAudioDock = new QDockWidget(tr("Robot audio"), this);
+    robotAudioDock->setObjectName("robotAudioDock");
+    robotAudioDock->setWidget(robotAudioWidget);
+    addDockWidget(Qt::BottomDockWidgetArea, robotAudioDock);
+    splitDockWidget(speechDock, robotAudioDock, Qt::Vertical);
+    ui->action_RobotAudio->setCheckable(true);
+    ui->action_RobotAudio->setChecked(true);
+    connect(ui->action_RobotAudio, &QAction::toggled, robotAudioDock, &QDockWidget::setVisible);
+    connect(robotAudioDock, &QDockWidget::visibilityChanged, ui->action_RobotAudio, [this](bool visible) {
+        if (!isMinimized()) ui->action_RobotAudio->setChecked(visible);
     });
 
     connMenu();
@@ -362,8 +377,13 @@ void AmurCore::startCap()
         localCapture.set(cv::CAP_PROP_OPEN_TIMEOUT_MSEC, 2000);
         localCapture.set(cv::CAP_PROP_READ_TIMEOUT_MSEC, 200);
 
-        if (!localCapture.open(pipeline, cv::CAP_GSTREAMER)) {
-            return;
+        // A stream the robot just switched on (e.g. the OAK-D's own H.265, which
+        // needs a key frame first) may not deliver within the open timeout: keep
+        // trying while this pipeline is still the selected one.
+        while (!localCapture.open(pipeline, cv::CAP_GSTREAMER)) {
+            if (state->stop.load()) return;
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            if (state->stop.load()) return;
         }
 
         cv::Mat frame;

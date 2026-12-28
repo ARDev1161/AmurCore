@@ -39,6 +39,7 @@ using namespace Robot;
 class BatteryIndicator;
 class SpeechWidget;
 class ChatWidget;
+class RobotAudioWidget;
 class QDockWidget;
 
 namespace Ui {
@@ -77,6 +78,8 @@ class AmurCore : public QMainWindow
     QDockWidget *speechDock = nullptr;
     ChatWidget *chatWidget = nullptr;
     QDockWidget *chatDock = nullptr;
+    RobotAudioWidget *robotAudioWidget = nullptr;
+    QDockWidget *robotAudioDock = nullptr;
     QLabel *statusLabel;
     BatteryIndicator *batteryIndicator = nullptr;
     QLabel *baseStatusLabel = nullptr;

@@ -52,6 +52,8 @@ message Controls{
      ZoneRename zone_rename = 12;
      // Operator chat messages, the most recent last (capability "chat.text").
      repeated .rc.api.v2.ChatMessage chat = 13;
+     // Robot microphone on/off for this operator (capability "audio.microphone").
+     .rc.api.v2.AudioConfig audio = 14;
 }
 
 message Sensors{
@@ -72,6 +74,7 @@ message Sensors{
      .rc.api.v2.VelocityLease velocity_lease = 11;
      // Robot chat messages (replies and details), the most recent last.
      repeated .rc.api.v2.ChatMessage chat = 12;
+     .rc.api.v2.AudioStatus audio = 13;
 }
 
 service ClientOnRobot{

@@ -102,6 +102,7 @@
     <addaction name="actionRobot_Info"/>
     <addaction name="action_Speech"/>
     <addaction name="action_Chat"/>
+    <addaction name="action_RobotAudio"/>
    </widget>
    <widget class="QMenu" name="menu_About">
     <property name="title">
@@ -157,6 +158,11 @@
   <action name="action_Chat">
    <property name="text">
     <string>&amp;Chat</string>
+   </property>
+  </action>
+  <action name="action_RobotAudio">
+   <property name="text">
+    <string>Robot &amp;audio</string>
    </property>
   </action>
   <action name="action_About">

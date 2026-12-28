@@ -16,6 +16,8 @@ set(LOGIC_SOURCES
 
     speechwidget.h speechwidget.cpp
     chatwidget.h chatwidget.cpp
+    audioreceiver.h audioreceiver.cpp
+    robotaudiowidget.h robotaudiowidget.cpp
 )
 
 add_library(${PROJECT_NAME}
@@ -36,3 +38,4 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
                     Qt${QT_VERSION_MAJOR}::Widgets
                     Qt${QT_VERSION_MAJOR}::Network
                 )
+amurcore_use_gstreamer(${PROJECT_NAME})
