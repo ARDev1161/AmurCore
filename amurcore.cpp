@@ -662,7 +662,8 @@ void AmurCore::updateVideoSources()
     signature_parts.reserve(status.sources_size());
     for (int i = 0; i < status.sources_size(); ++i) {
         const auto &src = status.sources(i);
-        signature_parts << QString("%1:%2").arg(src.type()).arg(QString::fromStdString(src.name()));
+        signature_parts << QString("%1:%2:%3").arg(src.type())
+                               .arg(QString::fromStdString(src.name()), QString::fromStdString(src.label()));
     }
     const QString signature = signature_parts.join("|");
 
@@ -686,7 +687,9 @@ void AmurCore::updateVideoSources()
     for (int i = 0; i < status.sources_size(); ++i) {
         const auto &src = status.sources(i);
         QString label;
-        if (src.type() == video::V4L2_DEVICE) {
+        if (!src.label().empty()) {
+            label = QString::fromStdString(src.label());  // robot.cfg Amur.API.video.list
+        } else if (src.type() == video::V4L2_DEVICE) {
             label = QString("Device: %1").arg(QString::fromStdString(src.name()));
         } else {
             label = QString::fromStdString(src.name());
@@ -695,6 +698,7 @@ void AmurCore::updateVideoSources()
         int index = videoSourceCombo->count() - 1;
         videoSourceCombo->setItemData(index, static_cast<int>(src.type()), Qt::UserRole);
         videoSourceCombo->setItemData(index, QString::fromStdString(src.name()), Qt::UserRole + 1);
+        videoSourceCombo->setItemData(index, QString::fromStdString(src.name()), Qt::ToolTipRole);
 
         if (!status.active_source().name().empty() &&
             status.active_source().name() == src.name() &&
