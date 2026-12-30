@@ -339,6 +339,32 @@ int main() {
             update.Clear();
             require(stream->Write(update) && stream->Read(&ack),
                     "Pose service did not acknowledge empty update");
+            // A Nav2 plan rides the pose stream; a pose-only frame keeps it,
+            // a present empty plan clears both paths.
+            auto *plan = update.mutable_plan();
+            plan->set_frame_id("map");
+            plan->add_points()->set_x(1.0);
+            plan->add_points()->set_x(2.0);
+            update.mutable_local_plan()->add_points()->set_y(0.5);
+            update.set_plan_seq(3);
+            require(stream->Write(update) && stream->Read(&ack), "Plan update not acknowledged");
+            update.Clear();
+            update.mutable_pose()->set_position_x(-2.5f);
+            require(stream->Write(update) && stream->Read(&ack), "Pose after plan not acknowledged");
+            {
+                std::lock_guard<std::mutex> lock(service.getMapMutex());
+                require(map->plan().points_size() == 2 && map->local_plan().points_size() == 1 &&
+                        map->plan_seq() == 3, "Plan was not retained across a pose-only update");
+            }
+            update.Clear();
+            update.mutable_plan()->set_frame_id("map");
+            update.set_plan_seq(4);
+            require(stream->Write(update) && stream->Read(&ack), "Plan clear not acknowledged");
+            {
+                std::lock_guard<std::mutex> lock(service.getMapMutex());
+                require(map->has_plan() && map->plan().points_size() == 0 &&
+                        map->local_plan().points_size() == 0, "Empty plan did not clear the paths");
+            }
             stream->WritesDone();
             require(stream->Finish().ok(), "Pose stream RPC failed");
             std::lock_guard<std::mutex> lock(service.getMapMutex());

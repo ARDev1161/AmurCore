@@ -170,6 +170,50 @@ void MapWidget::setZones(const std::vector<ZoneOverlay> &zones)
     update();
 }
 
+void MapWidget::setPaths(const QVector<QPointF> &plan, const QVector<QPointF> &localPlan)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_plan = plan;
+    m_localPlan = localPlan;
+    update();
+}
+
+void MapWidget::drawPathLayer(QPainter &painter)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (!m_showPath || m_mapImage.isNull() || (m_plan.size() < 2 && m_localPlan.size() < 2))
+        return;
+
+    // Drawn in widget coordinates like the robot marker, so the line keeps
+    // its width at any zoom.
+    const auto toWidget = [this](const QVector<QPointF> &world) {
+        QPolygonF line;
+        line.reserve(world.size());
+        for (const auto &p : world) line << mapToWidget(worldToMap(p));
+        return line;
+    };
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setBrush(Qt::NoBrush);
+    if (m_plan.size() >= 2) {
+        QPen pen(QColor(0, 170, 255, 220));
+        pen.setWidthF(3.0);
+        pen.setCapStyle(Qt::RoundCap);
+        pen.setJoinStyle(Qt::RoundJoin);
+        painter.setPen(pen);
+        painter.drawPolyline(toWidget(m_plan));
+    }
+    if (m_localPlan.size() >= 2) {
+        QPen pen(QColor(255, 140, 0, 230));
+        pen.setWidthF(2.0);
+        pen.setCapStyle(Qt::RoundCap);
+        pen.setJoinStyle(Qt::RoundJoin);
+        painter.setPen(pen);
+        painter.drawPolyline(toWidget(m_localPlan));
+    }
+    painter.restore();
+}
+
 const std::shared_ptr<std::vector<QPointF> > &MapWidget::getGoals() const
 {
     return m_goalsWorld;
@@ -626,6 +670,12 @@ void MapWidget::setShowZonePassages(bool enable)
     update();
 }
 
+void MapWidget::setShowPath(bool enable)
+{
+    m_showPath = enable;
+    update();
+}
+
 void MapWidget::setupLayers()
 {
     m_layers.clear();
@@ -634,6 +684,7 @@ void MapWidget::setupLayers()
     m_layers.emplace_back([this](QPainter& painter){ drawGridLayer(painter); });
     m_layers.emplace_back([this](QPainter& painter){ drawAxisLayer(painter); });
     m_layers.emplace_back([this](QPainter& painter){ drawZoneAnnotations(painter); });
+    m_layers.emplace_back([this](QPainter& painter){ drawPathLayer(painter); });
     m_layers.emplace_back([this](QPainter& painter){ drawRobotLayer(painter); });
     m_layers.emplace_back([this](QPainter& painter){ drawWaypointsLayer(painter); });
 }

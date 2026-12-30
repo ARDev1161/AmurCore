@@ -112,6 +112,7 @@ private:
     double previousOriginX{0.0};
     double previousOriginY{0.0};
     std::string previousZoneSnapshot;
+    std::string previousPathSnapshot;
     QElapsedTimer lastUpdateTimer;
 
     /**

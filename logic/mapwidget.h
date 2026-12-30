@@ -77,6 +77,9 @@ public:
         QVector<ZonePassageOverlay> passages;
     };
     void setZones(const std::vector<ZoneOverlay> &zones);
+    /// Nav2 global and local plan of the robot, world (map frame) metres.
+    /// Empty vectors remove the line (no active goal).
+    void setPaths(const QVector<QPointF> &plan, const QVector<QPointF> &localPlan);
 
     // Возвращает список целей (в мировых координатах)
     const std::shared_ptr<std::vector<QPointF> > &getGoals() const;
@@ -94,6 +97,7 @@ public slots:
     void setShowZoneOutlines(bool enable);
     void setShowZoneNames(bool enable);
     void setShowZonePassages(bool enable);
+    void setShowPath(bool enable);
 
 protected:
     /**
@@ -148,6 +152,7 @@ private:
     bool m_showZoneOutlines = true;
     bool m_showZoneNames = true;
     bool m_showZonePassages = true;
+    bool m_showPath = true;
 
     void drawGrid(QPainter &painter);
     void drawAxis(QPainter &painter);
@@ -161,6 +166,7 @@ private:
     void drawRobotLayer(QPainter &painter);
     void drawWaypointsLayer(QPainter &painter);
     void drawZones(QPainter &painter);
+    void drawPathLayer(QPainter &painter);
     void withMapTransform(QPainter &painter, const std::function<void(QPainter&)> &drawFn);
 
     void setupLayers();
@@ -186,6 +192,8 @@ private:
     struct LabelHit { QRectF box; quint64 id; QString name; };
     std::vector<LabelHit> labelHits_;
     std::vector<ZoneOverlay> m_zones;
+    QVector<QPointF> m_plan;
+    QVector<QPointF> m_localPlan;
 
     // Переменные для положения робота
     QPixmap m_robotPixmap; // Изображение робота (треугольник)

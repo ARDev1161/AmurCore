@@ -250,6 +250,12 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
     drawAxisCheckBox->setChecked(true);
     hLayoutMapControl->addWidget(drawAxisCheckBox);
 
+    QCheckBox *drawPathCheckBox = new QCheckBox(tr("Draw path"));
+    drawPathCheckBox->setObjectName(QStringLiteral("drawPathCheckBox"));
+    drawPathCheckBox->setToolTip(tr("Current Nav2 plan of the robot (global and local)"));
+    drawPathCheckBox->setChecked(true);
+    hLayoutMapControl->addWidget(drawPathCheckBox);
+
     QPushButton *buttonCenter = new QPushButton("Go to robot");
     hLayoutMapControl->addWidget(buttonCenter);
 
@@ -297,6 +303,9 @@ NavDialog::NavDialog(std::shared_ptr<Controls> controlsPtr,
 
     connect(drawGridCheckBox, &QCheckBox::toggled,
             mapWidget.get(), &MapWidget::setShowGrid);
+
+    connect(drawPathCheckBox, &QCheckBox::toggled,
+            mapWidget.get(), &MapWidget::setShowPath);
 
     connect(mapWidget.get(), &MapWidget::goalAdded,
             this, [this](const QPointF &, int){
@@ -697,6 +706,9 @@ void NavDialog::onMapUpdated()
     bool hasPose = false;
     bool zonesChanged = false;
     std::vector<MapWidget::ZoneOverlay> zonesCopy;
+    bool pathsChanged = false;
+    QVector<QPointF> planCopy;
+    QVector<QPointF> localPlanCopy;
 
     {
         std::scoped_lock lock(mapMutex_);
@@ -711,8 +723,18 @@ void NavDialog::onMapUpdated()
         poseChanged = hasPoseChanged();
         auto zoneSnapshot = mapPtr->zone_map().SerializeAsString();
         zonesChanged = zoneSnapshot != previousZoneSnapshot;
-        if (!mapChanged && !poseChanged && !zonesChanged) {
+        // Paths are compared by content, not plan_seq: a restarted robot
+        // starts its sequence again.
+        auto pathSnapshot = mapPtr->plan().SerializeAsString() + '\n' +
+                            mapPtr->local_plan().SerializeAsString();
+        pathsChanged = pathSnapshot != previousPathSnapshot;
+        if (!mapChanged && !poseChanged && !zonesChanged && !pathsChanged) {
             return;
+        }
+        if (pathsChanged) {
+            planCopy = zoneGeometry(mapPtr->plan().points());
+            localPlanCopy = zoneGeometry(mapPtr->local_plan().points());
+            previousPathSnapshot = std::move(pathSnapshot);
         }
 
         if (mapChanged) {
@@ -783,6 +805,10 @@ void NavDialog::onMapUpdated()
         // Обновляем позицию робота в MapWidget
         if (hasPose) mapWidget->setRobotPose(robotX, robotY, robotQuat);
         else mapWidget->clearRobotPose();
+    }
+
+    if (pathsChanged) {
+        mapWidget->setPaths(planCopy, localPlanCopy);
     }
 
     if (zonesChanged) {

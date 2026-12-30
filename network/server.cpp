@@ -418,6 +418,14 @@ grpc::Status grpcServer::PoseStream(grpc::ServerContext* context,
           if (map && state.has_pose()) {
               *map->mutable_robotpose() = state.pose();
           }
+          // Nav2 paths arrive only when they changed, always both together.
+          // A present plan without points means no active goal (clear).
+          if (map && state.has_plan()) {
+              *map->mutable_plan() = state.plan();
+              if (state.has_local_plan()) *map->mutable_local_plan() = state.local_plan();
+              else map->clear_local_plan();
+              map->set_plan_seq(state.plan_seq());
+          }
       }
       if (!stream->Write(request)) {
           return context->IsCancelled() ? grpc::Status(grpc::StatusCode::CANCELLED, "client disconnected")
